@@ -346,7 +346,7 @@ def ceil_text(value):
 
 def euro_text(value):
     if value in (None, ""): return "-"
-    return f"{float(value):,.2f}".replace(",", " ").replace(".", ",") + " €"
+    return ceil_text(value) + " €"
 
 
 def num_text(value, suffix=""):

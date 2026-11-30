@@ -1,5 +1,6 @@
 """T2-T6 manufacturing sheet. Text overrides are separate from calculation."""
 from io import BytesIO
+from math import ceil
 from datetime import date
 from pathlib import Path
 from reportlab.pdfgen import canvas
@@ -56,7 +57,7 @@ def generate_pdf(data,result,info,adjustments):
     paint_sheet_background(); head(); bar(x,65,w,'DIMENSIONS DE LA CAISSE ET FABRICATION')
     dw=230; fw=(w-dw-8)/5
     for i,k in enumerate(('interieures','exterieures')):
-        ds=[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')];field(x,83+i*28,dw,28,('Intérieur' if i==0 else 'Extérieur')+' — L × Ep × H (cm)',' × '.join(map(fmt,ds)))
+        ds=[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')];field(x,83+i*28,dw,28,('Intérieur' if i==0 else 'Extérieur')+' — L × Ep × H (cm)',' × '.join(fmt(ceil(v) if i==1 else v) for v in ds))
     for i,(k,l,v) in enumerate(f['commun']):field(x+dw+8+(i%5)*fw,83+(i//5)*28,fw,28,l,val(k,v))
     y=144
     if f['cuvettes']:
@@ -80,7 +81,7 @@ def generate_pdf(data,result,info,adjustments):
     if y+135>H-12:c.showPage();paint_sheet_background();head();y=68
     bar(x,y,w,'IDENTIFICATION DU DOSSIER ET DONNÉES LOGISTIQUES — MARQUAGE FRANÇAIS');y+=18
     l,e,h=[result['dimensions_exterieures_'+a] for a in ('longueur','epaisseur','hauteur')]
-    vals=[('Dossier',info.get('dossier','')),('N° caisse',info.get('numero','')),('Exposition',info.get('exposition','')),('Prêteur',info.get('preteur','')),('Chargé de projet',info.get('charge','')),('Poids / Volume / Surface',fmt(result['poids_caisse'])+' kg / '+fmt(l*e*h/1e6)+' m³ / '+fmt(l*e/1e4)+' m²')]
+    vals=[('Dossier',info.get('dossier','')),('N° caisse',info.get('numero','')),('Exposition',info.get('exposition','')),('Prêteur',info.get('preteur','')),('Chargé de projet',info.get('charge','')),('Poids / Volume / Surface',fmt(ceil(result['poids_caisse']))+' kg / '+fmt(l*e*h/1e6)+' m³ / '+fmt(l*e/1e4)+' m²')]
     for i,(lab,v) in enumerate(vals):field(x+(i%3)*w/3,y+(i//3)*25,w/3,25,lab,v)
     y+=50;field(x,y,w,23,'Observations fabrication',info.get('observations',''));y+=25
     bar(x,y,w,'RÉSERVÉ À LA SOCIÉTÉ ESI - CONTRÔLE QUALITÉ');y+=18

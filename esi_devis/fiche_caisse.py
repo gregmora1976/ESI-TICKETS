@@ -1,5 +1,6 @@
 """T1 manufacturing sheet, based on the 2026 calculation, with explicit fabrication-only adjustments."""
 from io import BytesIO
+from math import ceil
 from pathlib import Path
 from datetime import date
 from reportlab.pdfgen import canvas
@@ -59,12 +60,12 @@ def generate_pdf(data, result, info):
     txt(140,49,'FICHE DE CAISSE - TABLEAUX',20,True,BLUE)
     txt(655,38,'Version 07',10,True);txt(655,53,date.today().strftime('%d/%m/%Y'),9)
     x=20; right=490; lw=460; rw=W-right-20
-    header(x,76,lw,'DIMENSIONS - cm (sans arrondi au cm)' )
+    header(x,76,lw,'DIMENSIONS - cm' )
     for i,label in enumerate(['Longueur','Épaisseur','Hauteur']):txt(190+i*90,110,label,10,True)
     rows=[('Œuvre',[f[a] for a in ('C29','D29','E29')])]+[(title,[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')]) for title,k in [('Intérieur','interieures'),('Extérieur','exterieures')]]
     for i,(title,ds) in enumerate(rows):
         y=117+i*22;rect(x,y,lw,22,PALE if i==2 else '#ffffff');txt(x+8,y+15,title,11,True)
-        for j,v in enumerate(ds):txt(190+j*90,y+15,num(v),11,True)
+        for j,v in enumerate(ds):txt(190+j*90,y+15,num(ceil(v) if i==2 else v),11,True)
     header(right,76,rw,'CARACTÉRISTIQUES DE FABRICATION')
     for i,(label,a) in enumerate([('Contreplaqué','C13'),('Barres','C15'),('Valsem','F15'),('Isolant','C17'),('Fermetures','C19'),('Peinture','F19'),('Poignées','C21'),('Tyvek','F21'),('Skis','C23'),('Option','F23')]):
         y=96+i*17;rect(right,y,rw,17,'#f8fafc' if i%2==0 else '#ffffff');field(right+7,y+12,label,display(a),rw-14)
@@ -104,7 +105,7 @@ def generate_pdf(data, result, info):
         txt(x+370,y+33,display('C38',num(f['C38'])),12,True,BLUE,maxw=80)
     header(right,274,rw,'DONNÉES LOGISTIQUES')
     l,e,h=rows[-1][1]
-    for i,(label,v) in enumerate([('Poids estimatif',num(result['poids_caisse'])+' kg'),('Volume',num(l*e*h/1e6)+' m³'),('Surface au sol',num(l*e/1e4)+' m²'),('Marquage','Français')]):
+    for i,(label,v) in enumerate([('Poids estimatif',num(ceil(result['poids_caisse']))+' kg'),('Volume',num(l*e*h/1e6)+' m³'),('Surface au sol',num(l*e/1e4)+' m²'),('Marquage','Français')]):
         y=294+i*23;rect(right,y,rw,23,'#f8fafc' if i%2==0 else '#ffffff');field(right+7,y+15,label,v,rw-14)
     # Historical identification block at bottom of the technical sheet.
     header(x,396,W-40,'IDENTIFICATION DU DOSSIER')
