@@ -15952,6 +15952,29 @@ from esi_devis.routes import devis_bp
 app.extensions['esi_fabrication_ticket'] = create_fabrication_ticket
 app.register_blueprint(devis_bp)
 
+# Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
+@app.after_request
+def esi_navigation_theme(response):
+    if (response.status_code != 200 or response.mimetype != 'text/html'
+            or response.direct_passthrough or response.is_streamed
+            or response.headers.get('Content-Disposition')
+            or response.headers.get('Content-Encoding')):
+        return response
+    body = response.get_data()
+    if b'esi-navigation.js' in body or b'<html' not in body.lower():
+        return response
+    assets = (b'<link rel="stylesheet" href="/static/esi-navigation.css?v=1">'
+              b'<script defer src="/static/esi-navigation.js?v=1"></script>')
+    pos = body.lower().find(b'</head>')
+    if pos < 0:
+        pos = body.lower().find(b'</body>')
+    if pos < 0:
+        pos = len(body)
+    response.set_data(body[:pos] + assets + body[pos:])
+    response.headers.pop('ETag', None)
+    return response
+
+
 if __name__ == '__main__':
       app.run(host='127.0.0.1', port=5050, debug=False)
 
