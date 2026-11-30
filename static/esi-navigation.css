@@ -2,3 +2,7 @@ html body .esi-nav-close{background:#fce8e8!important;color:#963c3c!important;bo
 html body .esi-nav-close:hover{background:#f8dada!important;}
 html body .esi-nav-back{background:#e5f4e9!important;color:#28633e!important;border-color:#c3e1cb!important;}
 html body .esi-nav-back:hover{background:#d7eddf!important;}
+
+/* Secondary actions: same light blue as the ESI input fields. */
+html body .esi-nav-secondary:not(.esi-nav-close):not(.esi-nav-back){background-color:#eaf6ff!important;}
+html body .esi-nav-secondary:not(.esi-nav-close):not(.esi-nav-back):hover:not(:disabled){background-color:#dbeeff!important;}
