@@ -15963,8 +15963,8 @@ def esi_navigation_theme(response):
     body = response.get_data()
     if b'esi-navigation.js' in body or b'<html' not in body.lower():
         return response
-    assets = (b'<link rel="stylesheet" href="/static/esi-navigation.css?v=1">'
-              b'<script defer src="/static/esi-navigation.js?v=1"></script>')
+    assets = (b'<link rel="stylesheet" href="/static/esi-navigation.css?v=2">'
+              b'<script defer src="/static/esi-navigation.js?v=2"></script>')
     pos = body.lower().find(b'</head>')
     if pos < 0:
         pos = body.lower().find(b'</body>')
