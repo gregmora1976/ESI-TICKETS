@@ -62,16 +62,14 @@ def generate_pdf(data, result, info):
     x=20; right=490; lw=460; rw=W-right-20
     header(x,76,lw,'DIMENSIONS - cm' )
     for i,label in enumerate(['Longueur','Épaisseur','Hauteur']):txt(190+i*90,110,label,10,True)
-    rows=[('Œuvre',[f[a] for a in ('C29','D29','E29')])]+[(title,[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')]) for title,k in [('Intérieur','interieures'),('Extérieur','exterieures')]]
+    rows=[(' / '.join(v for v in (val('esi').strip(),val('inventaire').strip()) if v) or 'Œuvre',[f[a] for a in ('C29','D29','E29')])]+[(title,[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')]) for title,k in [('Intérieur','interieures'),('Extérieur','exterieures')]]
     for i,(title,ds) in enumerate(rows):
-        y=117+i*22;rect(x,y,lw,22,PALE if i==2 else '#ffffff');txt(x+8,y+15,title,11,True)
+        y=117+i*22;rect(x,y,lw,22,PALE if i==2 else '#ffffff');txt(x+8,y+15,title,11,True,maxw=152)
         for j,v in enumerate(ds):txt(190+j*90,y+15,num(ceil(v) if i==2 else v),11,True)
     header(right,76,rw,'CARACTÉRISTIQUES DE FABRICATION')
     for i,(label,a) in enumerate([('Contreplaqué','C13'),('Barres','C15'),('Valsem','F15'),('Isolant','C17'),('Fermetures','C19'),('Peinture','F19'),('Poignées','C21'),('Tyvek','F21'),('Skis','C23'),('Option','F23')]):
         y=96+i*17;rect(right,y,rw,17,'#f8fafc' if i%2==0 else '#ffffff');field(right+7,y+12,label,display(a),rw-14)
-    rect(x,183,lw,24,'#f8fafc')
-    field(x+8,199,'Inventaire de l’œuvre',val('inventaire'),lw-16)
-    header(x,216,lw,'CALAGE INTÉRIEUR')
+    header(x,192,lw,'CALAGE INTÉRIEUR')
     # Two matching white cards; retain the historical conditional fields.
     def positive(v):return isinstance(v,(int,float)) and v>0
     r=[f.get(k) for k in ('C41','D41','E41')]
@@ -81,7 +79,7 @@ def generate_pdf(data, result, info):
     if positive(f.get('E39')) and positive(f.get('C39')):
         details.append('BF : '+str(display('C39',num(f['C39'])))+' x '+str(display('E39',num(f['E39'])))+' cm')
     show_dd=f['B34'] in ('Bandes de mousse','Sous verre / bandes de mousse','Mousse à ras')
-    y=236
+    y=212
     h=46+(22 if show_dd else 0)+(15 if f['B34']=='Mousse à ras' else 0)+15*len(details)
     rect(x,y,lw,h,'#ffffff')
     txt(x+10,y+15,'Type de calage',9,False,'#475569')

@@ -67,9 +67,10 @@ def generate_pdf(data,result,info,adjustments):
     cw=(w-8)/2; ch=78
     for i,o in enumerate(f['oeuvres']):
         xx=x+(i%2)*(cw+8);yy=y+(i//2)*(ch+5);rect(xx,yy,cw,ch)
-        rect(xx,yy,cw,16,pale);txt(xx+6,yy+11,'TABLEAU '+str(o['numero']),9,True,blue)
+        rect(xx,yy,cw,16,pale)
         ids=info.get('oeuvres',{}).get(str(o['numero']),{})
-        txt(xx+80,yy+11,'N° ESI : '+str(ids.get('esi','')),8,maxw=105);txt(xx+190,yy+11,'Inventaire : '+str(ids.get('inventaire','')),8,maxw=cw-196)
+        ref=' / '.join(v for v in (str(ids.get('esi') or '').strip(),str(ids.get('inventaire') or '').strip()) if v)
+        txt(xx+6,yy+11,ref or 'TABLEAU '+str(o['numero']),9,True,blue,cw-12)
         txt(xx+6,yy+25,'L × Ep × H (cm) : '+' × '.join(map(fmt,o['dimensions'])),9,True)
         fields={k.split('_',1)[1]:val(k,v) for k,l,v in o['champs']}
         txt(xx+6,yy+36,'Calage : '+fields['calage'],9,True,blue,cw-12)
