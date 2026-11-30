@@ -108,7 +108,7 @@ def generate_pdf(data, result, info):
     # Historical identification block at bottom of the technical sheet.
     header(x,396,W-40,'IDENTIFICATION DU DOSSIER')
     width=(W-40-12)/3
-    for i,(label,v) in enumerate([('Dossier',val('dossier',data.get('dossier',''))),('N° caisse',val('numero')),('Exposition',val('exposition')),('Prêteur',val('preteur')),('Chargé de projet',val('charge'))]):
+    for i,(label,v) in enumerate([('Dossier',val('dossier',data.get('dossier',''))),('N° Packing',val('numero')),('Prêteur',val('preteur')),('Titre de l’expo',val('exposition')),('Chargé de projet',val('charge')),('Date mise à dispo',val('date_dispo'))]):
         col=i%3; row=i//3
         xx=x+col*(width+6); yy=416+row*24
         rect(xx,yy,width,24,'#f8fafc');field(xx+7,yy+15,label,v,width-14)
