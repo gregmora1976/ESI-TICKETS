@@ -10755,6 +10755,67 @@ def api_ticket_reception_bl(ticket_id):
         return send_file(BytesIO(data), mimetype='application/pdf', download_name=filename)
 
 
+
+# Creation depuis la fiche de fabrication ESI DEVIS (serveur a serveur).
+_fabrication_ticket_lock = threading.Lock()
+
+
+def create_fabrication_ticket(sheet, data, result, info, adjustments, pdf, filename):
+    dossier = _as_text(info.get('dossier')).strip()
+    numero = _packing_local_number(dossier, info.get('numero'))
+    if not dossier or not numero:
+        raise ValueError('N° dossier et N° caisse obligatoires.')
+    def value(key):
+        v = result.get(key)
+        return str(round(v, 2)) if isinstance(v, (int, float)) else _as_text(v)
+    def dims(kind):
+        return [value('dimensions_' + kind + '_' + axis) for axis in ('longueur', 'epaisseur', 'hauteur')]
+    ext, interior = dims('exterieures'), dims('interieures')
+    def joined(values):
+        return ' x '.join(values) if all(values) else ''
+    def work_dims(values):
+        return joined([str(round(v, 2)) if isinstance(v, (int, float)) else _as_text(v) for v in values])
+    if sheet == 'T1':
+        f = result.get('fabrication_t1', {})
+        dimensions_oeuvres = work_dims([f.get(k) for k in ('C29', 'D29', 'E29')])
+    else:
+        dimensions_oeuvres = '; '.join('Œuvre ' + str(o['numero']) + ': ' + work_dims(o['dimensions']) for o in result.get('fabrication_t26', {}).get('oeuvres', []))
+    with _fabrication_ticket_lock:
+        # Le numero local normalise permet de retrouver aussi 3 / 03 / C-dossier-03.
+        rows = supabase_rest_request('GET', 'tickets', 'select=id,ref&module=eq.' + urllib.parse.quote('Fiche de caisse', safe='') + '&dossier=eq.' + urllib.parse.quote(dossier, safe='')) or []
+        existing = next((row for row in rows if _packing_local_number(dossier, row.get('ref')) == numero), None)
+        if existing:
+            return jsonify(ok=False, error='Un ticket existe déjà pour cette caisse : ' + existing['id'], id=existing['id']), 409
+        ticket_id = next_id('DEM')
+        storage_path = f'{ticket_id}/{uuid.uuid4().hex}_{safe_filename(filename)}'
+        supabase_upload_bytes(storage_path, pdf, 'application/pdf')
+        now = datetime.now().isoformat()
+        user = getattr(g, 'esi_user', None) or {}
+        ticket = {
+            'id': ticket_id, 'module': 'Fiche de caisse', 'status': 'En cours',
+            'createdAt': now, 'updatedAt': now,
+            'created_by_email': _as_text(user.get('email')).strip().lower(),
+            'dossier': dossier, 'ref': numero,
+            'preteur': info.get('preteur') or '-', 'expo': info.get('exposition') or '-',
+            'objet': info.get('exposition') or info.get('inventaire') or '-',
+            'chargeProjet': info.get('charge') or '-', 'typeCaisse': sheet,
+            'dimensions': dimensions_oeuvres or '-', 'dateEmballage': '-',
+            'prixDevis': value('prix_cession') or '-',
+            'commentaire': info.get('observations') or '',
+            'files': [],
+            'managerSheets': [{'name': filename, 'size': len(pdf), 'path': storage_path}],
+            'fiche': {'longueur': ext[0], 'largeur': ext[1], 'hauteur': ext[2],
+                      'dimensionsExt': joined(ext), 'prixAchat': value('prix_achat'),
+                      'prixCession': value('prix_cession'), 'typeCaisseFiche': sheet,
+                      'bilanCarbone': value('bilan_carbone'), 'poids': value('poids_caisse'),
+                      'choixCaissier': '', 'localisation': ''},
+            'fabricationDevis': {'typologie': sheet, 'data': data, 'info': info,
+                                 'result': result, 'adjustments': adjustments,
+                                 'dimensionsInterieures': joined(interior)},
+        }
+        save_ticket(ticket)
+        return jsonify(ok=True, id=ticket_id)
+
 @app.route('/api/tickets', methods=['POST'])
 def api_create_ticket():
     form = request.form
@@ -15885,6 +15946,7 @@ ESI_SECURITY = register_security(
     app, supabase_rest_request, load_ticket
 )
 from esi_devis.routes import devis_bp
+app.extensions['esi_fabrication_ticket'] = create_fabrication_ticket
 app.register_blueprint(devis_bp)
 
 if __name__ == '__main__':
