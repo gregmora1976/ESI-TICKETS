@@ -12,6 +12,7 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from datetime import datetime, timedelta
 import html
+from math import ceil
 
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = APP_DIR / 'data'
@@ -10767,6 +10768,8 @@ def create_fabrication_ticket(sheet, data, result, info, adjustments, pdf, filen
         raise ValueError('N° dossier et N° caisse obligatoires.')
     def value(key):
         v = result.get(key)
+        if isinstance(v, (int, float)) and (key.startswith('dimensions_exterieures_') or key in ('prix_achat', 'prix_cession', 'poids_caisse', 'bilan_carbone')):
+            return str(ceil(v))
         return str(round(v, 2)) if isinstance(v, (int, float)) else _as_text(v)
     def dims(kind):
         return [value('dimensions_' + kind + '_' + axis) for axis in ('longueur', 'epaisseur', 'hauteur')]
