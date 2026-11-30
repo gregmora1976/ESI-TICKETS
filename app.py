@@ -10805,7 +10805,7 @@ def create_fabrication_ticket(sheet, data, result, info, adjustments, pdf, filen
             'preteur': info.get('preteur') or '-', 'expo': info.get('exposition') or '-',
             'objet': info.get('exposition') or info.get('inventaire') or '-',
             'chargeProjet': info.get('charge') or '-', 'typeCaisse': sheet,
-            'dimensions': dimensions_oeuvres or '-', 'dateEmballage': '-',
+            'dimensions': dimensions_oeuvres or '-', 'dateEmballage': info.get('date_dispo') or '-',
             'prixDevis': value('prix_cession') or '-',
             'commentaire': info.get('observations') or '',
             'files': [],
