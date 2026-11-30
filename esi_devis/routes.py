@@ -1,7 +1,7 @@
 """Flask bridge for the existing ESI DEVIS request handlers, without a second server."""
 from io import BytesIO
 import json
-from flask import Blueprint, Response, g, request, jsonify
+from flask import Blueprint, Response, g, request, jsonify, current_app
 from urllib.parse import quote
 import os
 from . import app as legacy
@@ -20,6 +20,22 @@ def prefix_notice_links(value):
     if isinstance(value, str) and value.startswith(('/assets/notices/', 'assets/notices/')):
         return PREFIX + '/' + value.lstrip('/')
     return value
+
+
+def fabrication_response(pdf, sheet, data, result, info, adjustments, create_ticket):
+    dossier = str(info.get('dossier') or '').strip()
+    numero = str(info.get('numero') or '').strip()
+    def clean(value):
+        return ''.join(c if c.isalnum() or c in '-_.' else '_' for c in value).strip('.')
+    filename = f'{clean(dossier)}-{clean(numero)}.pdf' if clean(dossier) and clean(numero) else f'fiche_caisse_{sheet}.pdf'
+    if create_ticket is True:
+        if not clean(dossier) or not clean(numero):
+            raise ValueError('Renseignez le N° dossier et le N° caisse avant de créer le ticket.')
+        return current_app.extensions['esi_fabrication_ticket'](sheet, data, legacy.enrich_result_with_cession(result), info, adjustments, pdf, filename)
+    return Response(pdf, mimetype='application/pdf', headers={
+        'Cache-Control': 'no-store',
+        'Content-Disposition': "attachment; filename*=UTF-8''" + quote(filename, safe=''),
+    })
 
 
 class FlaskHandler(legacy.Handler):
@@ -108,7 +124,7 @@ def dispatch(subpath):
             result = legacy.calculate_sheet('T1', data)
             result = apply_adjustments(result, payload.get('adjustments', {}), payload.get('confirmed', False))
             pdf = generate_pdf(data, result, info)
-            return Response(pdf, mimetype='application/pdf', headers={'Cache-Control':'no-store','Content-Disposition':'inline; filename="fiche_caisse_T1.pdf"'})
+            return fabrication_response(pdf, 'T1', data, result, info, payload.get('adjustments', {}), payload.get('create_ticket'))
         except (ValueError, TypeError, KeyError) as exc:
             return jsonify(ok=False, error=str(exc)), 400
     if path == '/api/fabrication-t26':
@@ -124,7 +140,7 @@ def dispatch(subpath):
                 raise ValueError('Données invalides')
             result = legacy.calculate_sheet('T1-T6', data)
             pdf = generate_pdf(data, result, info, payload.get('adjustments', {}))
-            return Response(pdf, mimetype='application/pdf', headers={'Cache-Control':'no-store','Content-Disposition':'attachment; filename="fiche_caisse_T2-T6.pdf"'})
+            return fabrication_response(pdf, 'T1-T6', data, result, info, payload.get('adjustments', {}), payload.get('create_ticket'))
         except (ValueError, TypeError, KeyError) as exc:
             return jsonify(ok=False, error=str(exc)), 400
     handler = FlaskHandler(quote(path, safe='/'))
