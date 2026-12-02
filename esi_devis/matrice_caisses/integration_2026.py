@@ -57,6 +57,9 @@ def result(sheet, overrides, materials):
         out['fabrication_t1'] = {a: e.cell(sheet,a) for a in cells}
     if sheet == 'MRT':
         out['fabrication_mrt'] = {a: e.cell(sheet,a) for a in ('B19','C19','D19','E19','C8','C10','C12','C14','F19','G19')}
+    if sheet == 'Objet 1':
+        from ..fiche_objet import extract_fabrication
+        out['fabrication_objet1'] = extract_fabrication(lambda a: e.cell(sheet,a))
     if sheet == 'T1-T6':
         from ..fiche_t26 import extract_fabrication
         out['fabrication_t26'] = extract_fabrication(lambda a: e.cell(sheet,a))

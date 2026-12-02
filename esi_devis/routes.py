@@ -109,6 +109,33 @@ def dispatch(subpath):
     # Refuse persistent mutations when the separate Devis database is not configured.
     if path.startswith('/api/') and path not in {'/api/health'} and not legacy._admin_supabase_enabled() and os.getenv('ESI_DEVIS_LOCAL_TEST') != '1':
         return jsonify(ok=False, error='Connexion Supabase DEVIS non configurée'), 503
+    if path == '/api/fabrication-objet1':
+        if user.get('profil') not in {'GESTIONNAIRE', 'ADMIN'}:
+            return jsonify(ok=False, error='Accès technique requis'), 403
+        if request.method != 'POST':
+            return jsonify(ok=False, error='Méthode non autorisée'), 405
+        from .fiche_objet import generate_pdf
+        try:
+            payload = request.get_json() or {}
+            data, info = payload['data'], payload.get('info', {})
+            if not isinstance(data, dict) or not isinstance(info, dict):
+                raise ValueError('Données invalides')
+            result = legacy.calculate_sheet('Objet 1', data)
+            adjustments = payload.get('adjustments', {})
+            pdf = generate_pdf(data, result, info, adjustments)
+            response = fabrication_response(pdf, 'Objet 1', data, result, info, adjustments, payload.get('create_ticket'))
+            if payload.get('create_ticket') is True and payload.get('download_pdf') is True:
+                ticket_response = current_app.make_response(response)
+                if ticket_response.status_code >= 400:
+                    return ticket_response
+                ticket = ticket_response.get_json() or {}
+                if not ticket.get('ok') or not ticket.get('id'):
+                    return ticket_response
+                response = fabrication_response(pdf, 'Objet 1', data, result, info, adjustments, False)
+                response.headers['X-ESI-Ticket-ID'] = str(ticket['id'])
+            return response
+        except (ValueError, TypeError, KeyError) as exc:
+            return jsonify(ok=False, error=str(exc)), 400
     if path == '/api/fabrication-mrt':
         if user.get('profil') not in {'GESTIONNAIRE', 'ADMIN'}:
             return jsonify(ok=False, error='Accès technique requis'), 403

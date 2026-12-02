@@ -10784,6 +10784,8 @@ def create_fabrication_ticket(sheet, data, result, info, adjustments, pdf, filen
     elif sheet == 'MRT':
         f = result.get('fabrication_mrt', {})
         dimensions_oeuvres = work_dims([f.get(k) for k in ('C19','D19','E19')]) if f.get('B19') != 'Dimensions ext MRT existant' else ''
+    elif sheet == 'Objet 1':
+        dimensions_oeuvres = work_dims(result.get('fabrication_objet1', {}).get('dimensions', []))
     else:
         dimensions_oeuvres = '; '.join('Œuvre ' + str(o['numero']) + ': ' + work_dims(o['dimensions']) for o in result.get('fabrication_t26', {}).get('oeuvres', []))
     with _fabrication_ticket_lock:
