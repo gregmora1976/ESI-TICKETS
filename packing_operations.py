@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit, unquote
 import re, uuid, hmac
-from flask import request, session, g, jsonify, render_template, abort
+from flask import request, session, g, jsonify, render_template, abort, url_for, send_file
 
 ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide'}
 LOCATIONS = set(ACTIONS)
@@ -75,3 +75,76 @@ def register_packing_operations(app, ns):
         a=getpack(request.args.get('esi_id'))
         if not a:return jsonify(error='Packing inconnu'),404
         return jsonify(history=history(a['esi_id']))
+
+    def history_view():
+        u=getattr(g,'esi_user',None)
+        if not u or u.get('profil') not in ('DEMANDEUR','GESTIONNAIRE','ADMIN'): abort(403)
+        a=getpack(request.args.get('esi_id'))
+        if not a: abort(404)
+        from zoneinfo import ZoneInfo
+        import math
+        rows=[]; offset=0
+        while True:
+            batch=db('GET','utilisateurs_esi_audit','select=date_evenement,details&evenement=eq.'+EVENT+'&details->>packing_id=eq.'+quote(a['esi_id'],safe='')+'&order=date_evenement.desc&limit=100&offset='+str(offset)) or []
+            rows.extend(batch)
+            if len(batch)<100: break
+            offset+=len(batch)
+        events=[]
+        for row in rows:
+            e=row.get('details')
+            if not isinstance(e,dict): continue
+            item={k:str(e.get(k) or '') for k in ('action','label','operator','location','state','movement_status')}
+            item['location']=item['location'] or str(e.get('position') or '')
+            stamp=e.get('at') or row.get('date_evenement') or ''
+            try:
+                dt=datetime.fromisoformat(str(stamp).replace('Z','+00:00'))
+                if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+                dt=dt.astimezone(ZoneInfo('Europe/Paris'))
+                item.update(date=dt.strftime('%d/%m/%Y'),time=dt.strftime('%H:%M:%S'))
+            except (ValueError,TypeError): item.update(date='Date non renseignée',time='')
+            item['label']=ACTIONS.get(item['action'],item['label'] or 'Opération')
+            events.append(item)
+        last=events[0] if events else {}
+        dims=None
+        def parse_dims(values):
+            try:
+                nums=[float(str(v).replace(',','.')) for v in values]
+                return nums if all(math.isfinite(v) and v>0 for v in nums) else None
+            except (TypeError,ValueError): return None
+        if a.get('ticket_id'):
+            fiches=db('GET','fiches','select=longueur,largeur,hauteur&ticket_id=eq.'+quote(str(a['ticket_id']),safe='')+'&limit=1') or []
+            if fiches: dims=parse_dims([fiches[0].get(k) for k in ('longueur','largeur','hauteur')])
+        dims=dims or parse_dims([a.get(k) for k in ('longueur_cm','largeur_cm','hauteur_cm')])
+        def fmt(n): return ('%.3f'%n).rstrip('0').rstrip('.').replace('.',',')
+        return dict(esi=a['esi_id'],reference=a.get('reference') or a['esi_id'],dossier=a.get('dossier') or '',projet=a.get('projet') or '',location=last.get('location') or a.get('lieu_stockage') or 'Non renseigné',operation=last.get('label') or 'Aucun scan',state=last.get('state') or 'Non renseigné',movement=last.get('movement_status') or '',dimensions=' × '.join(fmt(v) for v in dims)+' cm' if dims else 'Non renseignées',volume=fmt(math.prod(dims)/1e6)+' m³' if dims else 'Non renseigné',events=events)
+
+    @app.get('/packing/historique')
+    def packing_history_page():
+        d=history_view()
+        origin=request.args.get('source')
+        back='/articles?esi_id='+quote(d['esi'],safe='') if origin=='articles' else '/gestion-packing?dossier='+quote(d['dossier'],safe='')
+        return render_template('packing_history.html',d=d,back=back)
+
+    @app.get('/packing/historique/pdf')
+    def packing_history_pdf():
+        d=history_view()
+        from io import BytesIO
+        from xml.sax.saxutils import escape
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, LongTable, TableStyle, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib import colors
+        out=BytesIO(); styles=getSampleStyleSheet()
+        cell=ParagraphStyle('HistoryCell',fontSize=9,leading=12,spaceAfter=0)
+        head=ParagraphStyle('HistoryHead',parent=cell,textColor=colors.white)
+        def para(v,style=cell): return Paragraph(escape(str(v or '—')),style)
+        story=[para('ESI FINE ART — HISTORIQUE PACKING',styles['Title']),para(d['reference']+' · '+d['esi'],styles['Heading2']),para('Dossier '+d['dossier']+' — '+d['projet']),Spacer(1,8)]
+        for k,label in [('location','Dernier lieu constaté'),('operation','Dernière opération'),('state','État'),('movement','Mouvement'),('dimensions','Dimensions extérieures'),('volume','Volume')]:
+            if d[k]: story.append(para(label+' : '+d[k]))
+        story.append(Spacer(1,14))
+        table=LongTable([[para(h,head) for h in ('Date / heure','Opération','Opérateur','Lieu constaté')]]+[[para(e['date']+' '+e['time']),para(e['label']),para(e['operator']),para(e['location'])] for e in d['events']],colWidths=[103,155,100,165],repeatRows=1)
+        table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#183D59')),('VALIGN',(0,0),(-1,-1),'TOP'),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#F1F5F9')]),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8)]))
+        story.append(table if d['events'] else para('Aucune opération enregistrée.'))
+        SimpleDocTemplate(out,pagesize=A4,leftMargin=36,rightMargin=36,topMargin=36,bottomMargin=36).build(story)
+        out.seek(0)
+        return send_file(out,mimetype='application/pdf',as_attachment=True,download_name='Historique-Packing-'+d['esi']+'.pdf')
