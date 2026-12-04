@@ -241,6 +241,7 @@
                 </div>
               </div>
               <div style="height:14px"></div>
+              <div class="field"><label>Articles associés au Packing</label><button class="btn secondary" type="button" id="packing-article-picker">Rechercher / ajouter des articles</button><div id="packing-article-summary" aria-live="polite"></div></div>
               <div class="field"><label>Commentaire facultatif</label><textarea class="textarea" id="caisse-commentaire"></textarea></div>
               <div style="height:18px"></div>
               <div class="actions"><button class="btn primary" id="sendCaisse" type="button">Envoyer la demande</button></div>
@@ -824,6 +825,14 @@ async function readTicketsFromFolder(){
   return await res.json();
 }
 
+let packingArticleSelection = {}, packingArticleDossier = "";
+document.getElementById("caisse-dossier").addEventListener("input",()=>{if(document.getElementById("caisse-dossier").value.trim()!==packingArticleDossier){packingArticleSelection={};packingArticleDossier="";document.getElementById("packing-article-summary").textContent="";}});
+document.getElementById("packing-article-picker").onclick = async () => {
+  const dossier = document.getElementById("caisse-dossier").value.trim();
+  if(!dossier){showNotice("Renseignez le N° dossier.");return;}
+  const next = await selectPackingArticles(dossier, packingArticleDossier===dossier?packingArticleSelection:{});
+  if(next){packingArticleSelection=next;packingArticleDossier=dossier;document.getElementById("packing-article-summary").textContent=[...next.items.map(a=>[a.oeuvre_reference||a.reference,a.esi_id].join(" / ")),...next.new.map(r=>r+" (à créer)")].join(" ; ");}
+};
 async function sendCaisse(){
   const dossier = document.getElementById('caisse-dossier').value.trim();
   const numero = document.getElementById('caisse-numero').value.trim();
@@ -846,6 +855,7 @@ async function sendCaisse(){
 
     const fd = new FormData();
     fd.append('module','Fiche de caisse');
+    if(packingArticleDossier===dossier)fd.append('packingArticles',JSON.stringify(packingArticleSelection));
     fd.append('dossier', dossier);
     fd.append('ref', numero);
     fd.append('preteur', document.getElementById('caisse-preteur').value.trim());
@@ -868,6 +878,7 @@ async function sendCaisse(){
       return;
     }
 
+    packingArticleSelection={};packingArticleDossier='';document.getElementById('packing-article-summary').textContent='';
     document.getElementById('form-caisse').reset();
     state.filesCaisse.length = 0;
     renderAllFiles();
@@ -2353,5 +2364,6 @@ function esiChatOpen(id,host){
 async function esiChatActivity(){try{const r=await fetch('/api/ticket-messages/activity',{cache:'no-store'});if(r.ok)esiChatState.activity=await r.json();}catch(e){}}
 </script>
 
+<script src="/static/packing-inventory.js"></script>
 </body>
 </html>
