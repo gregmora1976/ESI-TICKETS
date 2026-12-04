@@ -64,6 +64,18 @@ def register_packing_listing(app, ns):
             add(a,t,fiches.get(text(t['id'])) or t.get('fiche'))
         for a in rows:
             if a['categorie_metier']=='PACKING' and text(a.get('esi_id')) not in used: add(a)
+        # Latest scan event is authoritative for the Packing workflow only.
+        events = pages('utilisateurs_esi_audit', 'select=date_evenement,details&evenement=eq.packing_operation_v1&details->>dossier=eq.'+quote(dossier,safe=''), 'date_evenement.desc')
+        latest = {}
+        for event in events:
+            details = event.get('details') or {}
+            if isinstance(details,dict): latest.setdefault(details.get('packing_id'),details)
+        for pack in packs:
+            e = latest.get(pack['esi_id'])
+            if e:
+                pack['location'] = e.get('position') or pack['location']
+                pack['status'] = ' · '.join(filter(None,[e.get('state'),e.get('label')]))
+                pack['last_operation'] = e
         packs.sort(key=lambda p:p['reference'])
         return dict(dossier=dossier, identity=ns['_article_dossier_identity'](dossier), packs=packs, articles=[summary(a) for a in articles.values()], total=len(packs), volume=sum(p['volume'] or 0 for p in packs), missing=sum(p['volume'] is None for p in packs))
     def get_dossier(): return text(request.args.get('dossier'))

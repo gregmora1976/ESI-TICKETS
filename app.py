@@ -12863,6 +12863,8 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             ('bon', 'N° bon réception'),
         ]
         for key, field_label in fields:
+            if is_packing_label and key == "lieu":
+                continue
             value = _display_prepacking_type(label.get(key)) if key == 'type_colis' else _as_text(label.get(key)).strip()
             if not value:
                 continue
@@ -15497,6 +15499,8 @@ def open_browser():
 ensure_shared_root()
 from packing_listing import register_packing_listing
 register_packing_listing(app, globals())
+from packing_operations import register_packing_operations
+register_packing_operations(app, globals())
 
 init_db()
 
@@ -15997,6 +16001,8 @@ def esi_navigation_theme(response):
             or response.headers.get('Content-Encoding')):
         return response
     body = response.get_data()
+    if request.path == '/operateur':
+        return response
     if b'esi-navigation.js' in body or b'<html' not in body.lower():
         return response
     assets = (b'<link rel="stylesheet" href="/static/esi-navigation.css?v=2">'
