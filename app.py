@@ -10885,8 +10885,112 @@ def create_fabrication_ticket(sheet, data, result, info, adjustments, pdf, filen
                                  'result': result, 'adjustments': adjustments,
                                  'dimensionsInterieures': joined(interior)},
         }
+        plan = _packing_inventory_plan(ticket, info.get('packing_articles') or {})
         save_ticket(ticket)
+        try:
+            _packing_inventory_apply(ticket, plan)
+        except Exception as e:
+            return jsonify(ok=False, id=ticket_id, error=f'Ticket {ticket_id} créé, mais liaison incomplète : {e}'), 409
         return jsonify(ok=True, id=ticket_id)
+
+def _packing_inventory_search(dossier, query, global_search=False):
+    # Inventory is stored in raw_json for modern Articles, reference for legacy ones.
+    q = query.strip().casefold()
+    if not q:
+        return []
+    if global_search:
+        # Read pages to preserve literal punctuation in inventory references.
+        base = 'select=' + _ARTICLE_LIST_SELECT
+    else:
+        base = 'select=' + _ARTICLE_LIST_SELECT + '&dossier=eq.' + urllib.parse.quote(dossier, safe='')
+    found = []
+    offset = 0
+    while True:
+        rows = supabase_rest_request('GET', 'articles', base + '&order=article_no.asc&limit=500&offset=' + str(offset)) or []
+        for row in rows:
+            a = _article_row_to_list_public(row)
+            if a['categorie_metier'] != 'ARTICLE':
+                continue
+            if any(q in _as_text(a.get(k)).strip().casefold() for k in ('reference', 'oeuvre_reference', 'esi_id')):
+                found.append({k: a.get(k) for k in ('esi_id','reference','oeuvre_reference','oeuvre_titre','description','dossier','client','ref_caisse')})
+        if len(rows) < 500:
+            break
+        offset += len(rows)
+    return found
+
+
+@app.route('/api/articles/packing-inventory')
+def api_packing_inventory():
+    dossier = _as_text(request.args.get('dossier')).strip()
+    q = _as_text(request.args.get('q')).strip()
+    if not dossier:
+        return jsonify(ok=False, error='Renseignez le N° dossier.'), 400
+    try:
+        return jsonify(ok=True, articles=_packing_inventory_search(dossier, q, request.args.get('global') == '1'))
+    except Exception as e:
+        return jsonify(ok=False, error=str(e)), 500
+
+
+def _packing_inventory_exact(rows, ref):
+    ref = ref.strip().casefold()
+    return [a for a in rows if any(_as_text(a.get(k)).strip().casefold() == ref for k in ('reference', 'oeuvre_reference', 'esi_id'))]
+
+
+def _packing_inventory_plan(ticket, selection):
+    if not isinstance(selection, dict) or not all(isinstance(selection.get(k, []), list) for k in ('ids', 'new')):
+        raise ValueError('Sélection des articles invalide.')
+    dossier = _as_text(ticket.get('dossier')).strip()
+    ids = list(dict.fromkeys(_as_text(x).strip() for x in selection.get('ids', []) if _as_text(x).strip()))
+    pending = {}
+    for value in selection.get('new', []):
+        ref = _as_text(value).strip()
+        if not ref or len(ref) > 250:
+            raise ValueError('Référence inventaire invalide.')
+        matches = _packing_inventory_exact(_packing_inventory_search(dossier, ref), ref)
+        if len(matches) > 1:
+            raise ValueError('Plusieurs articles correspondent à ' + ref + '. Sélectionnez le N° ESI.')
+        if matches:
+            ids.append(matches[0]['esi_id'])
+        else:
+            pending[ref.casefold()] = ref
+    ids = list(dict.fromkeys(ids))
+    rows = _mise_en_caisse_rows_by_ids(ids) if ids else {}
+    canonical = _packing_reference(dossier, ticket.get('ref'))
+    legacy = _legacy_packing_reference(dossier, ticket.get('ref'))
+    for esi in ids:
+        row = rows.get(esi)
+        if not row or _article_row_to_public(row)['categorie_metier'] != 'ARTICLE':
+            raise ValueError('Article introuvable : ' + esi)
+        if _as_text(row.get('ref_caisse')).strip() not in ('', canonical, legacy):
+            raise ValueError('Article déjà lié à un autre Packing : ' + esi)
+    return ids, list(pending.values())
+
+
+def _packing_inventory_apply(ticket, plan):
+    ids, pending = plan
+    dossier = _as_text(ticket.get('dossier')).strip()
+    with _ARTICLE_LOCK:
+        for ref in pending:
+            matches = _packing_inventory_exact(_packing_inventory_search(dossier, ref), ref)
+            if len(matches) > 1:
+                raise ValueError('Référence ambiguë : ' + ref)
+            if matches:
+                ids.append(matches[0]['esi_id'])
+                continue
+            now = datetime.now().isoformat()
+            payload = dict(ticket_id=None, source_module='Création manuelle', source_index=None, unit_index=1,
+                type_objet='PRODUIT', reference=ref, description='', dossier=dossier,
+                client=ticket.get('preteur') or '', projet=ticket.get('expo') or '', ref_caisse='',
+                statut_logistique='Créé', created_at=now, updated_at=now,
+                raw_json={'source':'creation_packing','article_fields':{'categorie_metier':'ARTICLE',
+                    'oeuvre_reference':ref,'charge_projet':ticket.get('chargeProjet') or ''}})
+            payload['search_text'] = _article_search_text(payload)
+            ids.append(_create_article_record(payload)['esi_id'])
+    if ids:
+        response = _save_ticket_article_links(ticket, {'esi_ids': ids})
+        if isinstance(response, tuple):
+            raise ValueError(response[0].get_json().get('error', 'Liaison impossible'))
+
 
 @app.route('/api/tickets', methods=['POST'])
 def api_create_ticket():
@@ -11143,6 +11247,13 @@ def api_create_ticket():
         ticket['dateEmballage'] = mise_en_caisse.get('date_souhaitee') or ticket['dateEmballage']
         ticket['commentaire'] = mise_en_caisse.get('commentaire') or ticket['commentaire']
 
+    packing_plan = None
+    if module == 'Fiche de caisse' and form.get('packingArticles'):
+        try:
+            packing_plan = _packing_inventory_plan(ticket, json.loads(form['packingArticles']))
+        except (ValueError, TypeError) as e:
+            return jsonify(ok=False, error=str(e)), 400
+
     ticket_folder(ticket_id)  # conserve la création du dossier local historique
 
     enlevement_pdf_bytes = None
@@ -11173,6 +11284,12 @@ def api_create_ticket():
     # Attribue immédiatement un identifiant ESI à chaque unité d'un avis d'arrivée.
     # Le ticket est d'abord sauvegardé afin que les références Supabase soient cohérentes.
     save_ticket(ticket)
+
+    if packing_plan:
+        try:
+            _packing_inventory_apply(ticket, packing_plan)
+        except Exception as e:
+            return jsonify(ok=False, id=ticket_id, error=f'Ticket {ticket_id} créé, mais liaison incomplète : {e}'), 409
 
     # Une Mise en caisse validée correspond déjà à une opération physique confirmée par
     # l'utilisateur. Les liens Article -> Pré-Packing -> Packing sont donc appliqués
@@ -14020,7 +14137,11 @@ def api_ticket_articles_lies(ticket_id):
         except Exception as e:
             return jsonify({'ok': False, 'error': str(e), 'articles': []}), 500
 
-    data = request.get_json(silent=True) or {}
+    return _save_ticket_article_links(ticket, request.get_json(silent=True) or {})
+
+
+def _save_ticket_article_links(ticket, data):
+    ticket_id = ticket['id']
     raw_ids = data.get('esi_ids') or []
     if not isinstance(raw_ids, list):
         return jsonify({'ok': False, 'error': 'Liste des articles invalide'}), 400
