@@ -60,7 +60,7 @@ def register_packing_operations(app, ns):
             for row in db('GET','articles','select=*&esi_id=in.('+ns['_in_filter'](chunk)+')') or []:
                 w=public(row)
                 if w['categorie_metier']=='ARTICLE' and w.get('dossier')==a.get('dossier'):works.append({k:w.get(k,'') for k in ('esi_id','reference','oeuvre_reference','oeuvre_titre','artiste')})
-        return jsonify(packing={k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')},works=works,history=history(a['esi_id'])[:10])
+        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=history(a['esi_id'])[:10])
     @app.post('/api/operateur/action')
     def packing_operator_action():
         identify_required();csrf();d=request.get_json(silent=True) or {};a=getpack(d.get('esi_id'));action=d.get('action');location=str(d.get('location') or '').strip()
@@ -84,7 +84,11 @@ def register_packing_operations(app, ns):
 
     def history_view():
         u=getattr(g,'esi_user',None)
-        if not u or u.get('profil') not in ('DEMANDEUR','GESTIONNAIRE','ADMIN'): abort(403)
+        if not u or u.get('profil') not in ('DEMANDEUR','GESTIONNAIRE','ADMIN','OPERATEUR'): abort(403)
+        if u['profil']=='OPERATEUR':
+            value=str(request.args.get('esi_id') or '')
+            token=str(request.args.get('k') or '')
+            if request.endpoint!='packing_history_page' or not token or not hmac.compare_digest(token,ns['_article_qr_token'](value)): abort(403)
         a=getpack(request.args.get('esi_id'))
         if not a: abort(404)
         from zoneinfo import ZoneInfo
@@ -130,7 +134,10 @@ def register_packing_operations(app, ns):
         d=history_view()
         origin=request.args.get('source')
         back='/articles?esi_id='+quote(d['esi'],safe='') if origin=='articles' else '/gestion-packing?dossier='+quote(d['dossier'],safe='')
-        return render_template('packing_history.html',d=d,back=back)
+        is_operator=g.esi_user['profil']=='OPERATEUR'
+        if origin=='qr' or is_operator:
+            back=url_for('article_public_page',esi_id=d['esi'],k=ns['_article_qr_token'](d['esi']),vue='identite')
+        return render_template('packing_history.html',d=d,back=back,is_operator=is_operator)
 
     @app.get('/packing/historique/pdf')
     def packing_history_pdf():

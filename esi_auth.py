@@ -106,7 +106,7 @@ def register_security(app, db_request, load_ticket):
         role = user['profil']
         if role == 'OPERATEUR':
             if path == '/demandeur' or path == '/': return redirect('/operateur')
-            if path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/changer-mot-de-passe'):
+            if path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe'):
                 return forbidden()
         if path.startswith(('/cleaner','/api/cleaner')) and role != 'ADMIN':
             return forbidden()
@@ -408,8 +408,13 @@ def register_security(app, db_request, load_ticket):
     @app.route('/logout',methods=['POST'])
     def auth_logout():
         if not AUTH_ENABLED: return redirect('/demandeur')
-        if not hmac.compare_digest(request.form.get('csrf',''),session.get('esi_csrf','')): abort(403)
-        session.clear(); return redirect('/login')
+        token = session.get('esi_csrf')
+        if not token or not hmac.compare_digest(request.form.get('csrf',''), token): abort(403)
+        next_path = safe_next(request.form.get('next'))
+        session.clear()
+        if next_path.startswith('/article/'):
+            return redirect('/login?next=' + quote(next_path, safe=''))
+        return redirect('/login')
 
     @app.route('/changer-mot-de-passe',methods=['GET','POST'])
     def auth_change_password():

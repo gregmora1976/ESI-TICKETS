@@ -1,4 +1,4 @@
-from flask import Flask, render_template, jsonify, request, send_file, abort, redirect, url_for, make_response, g
+from flask import Flask, render_template, jsonify, request, send_file, abort, redirect, url_for, make_response, g, session
 from pathlib import Path
 import json, webbrowser, os, urllib.request, urllib.parse
 import csv, re, time
@@ -5298,6 +5298,7 @@ def article_public_page(esi_id):
 
     article = _article_row_to_public(rows[0])
     public_category = _as_text(article.get('categorie_metier')).strip().upper() or 'ARTICLE'
+    packing_toolbar = ''
     # Le QR identifie le Packing, mais ne constitue pas une authentification.
     if public_category == 'PACKING':
         try:
@@ -5308,10 +5309,29 @@ def article_public_page(esi_id):
             return redirect('/login?next=' + urllib.parse.quote(request.full_path, safe=''))
         if user.get('changement_obligatoire'):
             return redirect('/changer-mot-de-passe?next=' + urllib.parse.quote(request.full_path, safe=''))
-        if user.get('profil') == 'OPERATEUR':
-            return redirect('/operateur?packing=' + urllib.parse.quote(esi_id, safe=''))
-        if user.get('profil') not in ('ADMIN', 'GESTIONNAIRE', 'DEMANDEUR'):
+        role = user.get('profil')
+        if role not in ('ADMIN', 'GESTIONNAIRE', 'DEMANDEUR', 'OPERATEUR'):
             abort(403)
+        card_url = url_for('article_public_page', esi_id=esi_id, k=expected, vue='identite')
+        scan_url = '/operateur?packing=' + urllib.parse.quote(esi_id, safe='')
+        history_url = url_for('packing_history_page', esi_id=esi_id, source='qr', k=expected)
+        if role == 'OPERATEUR':
+            if request.args.get('vue') != 'identite':
+                return redirect(scan_url)
+            response = app.make_response(render_template('packing_operator_identity.html',
+                article=article, card_url=card_url, scan_url=scan_url, history_url=history_url,
+                csrf=session.get('esi_csrf', ''), role=role))
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+            return response
+        packing_toolbar = (
+            '<div class="packing-toolbar"><span>Profil : ' + html.escape(role) + '</span>'
+            '<a href="/demandeur">Retour au menu</a>'
+            '<a href="' + html.escape(history_url, quote=True) + '">Historique</a>'
+            '<form method="post" action="/logout"><input type="hidden" name="csrf" value="' +
+            html.escape(session.get('esi_csrf', ''), quote=True) + '"><input type="hidden" name="next" value="' +
+            html.escape(card_url, quote=True) + '"><button type="submit">Déconnexion</button></form></div>'
+        )
     public_entity_label = 'PACKING' if public_category == 'PACKING' else ('PRE-PACKING' if public_category == 'PRE-PACKING' else 'ARTICLE')
     raw = article.get('raw_json') if isinstance(article.get('raw_json'), dict) else {}
     raw = dict(raw or {})
@@ -5421,6 +5441,7 @@ body{{margin:0;background:#f4f8fb;color:var(--text);font-family:Arial,Helvetica,
 .hero-top{{display:flex;align-items:center;justify-content:space-between;gap:18px}}
 .logo{{display:block;max-width:112px;max-height:52px;object-fit:contain;background:#fff;border-radius:8px;padding:4px}}
 .brand{{font-size:11px;font-weight:900;letter-spacing:.09em;text-align:right;opacity:.9}}
+.packing-toolbar{{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px}}.packing-toolbar form{{margin:0}}.packing-toolbar a,.packing-toolbar button{{display:inline-block;background:#fff;color:#12324d;border:0;border-radius:8px;padding:9px 12px;font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}}
 h1{{font-size:30px;line-height:1.05;margin:16px 0 5px;overflow-wrap:anywhere}}
 .desc{{font-size:14px;line-height:1.4;color:#dbeafe}}
 .layout{{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;margin-top:14px}}
@@ -5450,6 +5471,7 @@ h1{{font-size:30px;line-height:1.05;margin:16px 0 5px;overflow-wrap:anywhere}}
       <img class="logo" src="/static/logo.png" alt="ESI" onerror="this.style.display='none'">
       <div class="brand">ESI TICKETS · CARTE D’IDENTITÉ {esc(public_entity_label)}</div>
     </div>
+    {packing_toolbar}
     <h1>{esc(article.get('reference') or article.get('esi_id') or esi_id)}</h1>
     <div class="desc">{esc(article.get('description'))}</div>
   </header>
