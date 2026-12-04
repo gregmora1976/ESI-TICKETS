@@ -155,10 +155,10 @@ function selectedPhysicalCount(){let total=state.selectedArticles.size;for(const
 function updateSummary(){
   const total=selectionTotal();$('selectedCount').textContent=`${total} sélectionné${total>1?'s':''}`;
   if(!state.selectedPacking){$('summaryMain').textContent=total?`${total} élément(s) sélectionné(s), aucun Packing choisi.`:'Aucun élément sélectionné.';$('summarySub').textContent=state.inputMode==='qr'?'Mode QR : scanne les éléments puis le Packing.':'Sélectionne un Packing à droite.';return;}
-  $('summaryMain').textContent=`${total} élément(s) → ${state.selectedPacking.reference || '-'}`;
-  $('summarySub').textContent=`${state.selectedArticles.size} Article(s) · ${state.selectedPrepackings.size} Pré-Packing(s) · Packing cible ${state.selectedPacking.reference || '-'}`;
+  $('summaryMain').textContent=`${total} élément(s) → ${state.selectedPacking.reference_affichee || state.selectedPacking.reference || '-'}`;
+  $('summarySub').textContent=`${state.selectedArticles.size} Article(s) · ${state.selectedPrepackings.size} Pré-Packing(s) · Packing cible ${state.selectedPacking.reference_affichee || state.selectedPacking.reference || '-'}`;
 }
-function searchText(item){return [item.esi_id,item.reference,item.description,item.prepacking_actuel,item.packing_actuel,item.type_prepacking].filter(Boolean).join(' ').toLowerCase();}
+function searchText(item){return [item.esi_id,item.reference,item.description,item.prepacking_actuel,item.packing_actuel,item.packing_actuel_affiche,item.type_prepacking].filter(Boolean).join(' ').toLowerCase();}
 function currentItems(){return state.mode==='articles'?state.articles:state.prepackings;}
 function currentSet(){return state.mode==='articles'?state.selectedArticles:state.selectedPrepackings;}
 function renderItems(){
@@ -169,7 +169,7 @@ function renderItems(){
   list.innerHTML=rows.map(item=>{
     const esi=String(item.esi_id||'');const isSelected=selected.has(esi);const dimension=dims(item);const tags=[];
     if(state.mode==='articles'&&item.prepacking_actuel)tags.push(`<span class="tag blue">Pré-Packing : ${escapeHtml(item.prepacking_actuel)}</span>`);
-    if(item.packing_actuel)tags.push(`<span class="tag amber">Packing actuel : ${escapeHtml(item.packing_actuel)}</span>`);
+    if(item.packing_actuel)tags.push(`<span class="tag amber">Packing actuel : ${escapeHtml(item.packing_actuel_affiche||item.packing_actuel)}</span>`);
     if(state.mode==='prepackings'&&item.type_prepacking)tags.push(`<span class="tag blue">${escapeHtml(item.type_prepacking)}</span>`);
     if(state.mode==='prepackings')tags.push(`<span class="tag">${Number(item.member_count||0)} article(s)</span>`);
     if(dimension)tags.push(`<span class="tag">${escapeHtml(dimension)}</span>`);
@@ -179,7 +179,7 @@ function renderItems(){
 }
 function renderPackings(){
   const list=$('packingList');if(!state.dossier){list.innerHTML='<div class="empty">Renseigne d’abord un N° dossier.</div>';return;}if(!state.packings.length){list.innerHTML='<div class="empty">Aucun Packing n’est enregistré pour ce dossier.</div>';return;}
-  list.innerHTML=state.packings.map((p,index)=>{const selected=state.selectedPacking&&String(state.selectedPacking.reference||'')===String(p.reference||'');const info=[p.packing_type,p.lieu_stockage,p.statut_logistique].filter(Boolean).join(' · ');return `<div class="packing ${selected?'selected':''}" data-index="${index}"><div class="packing-head"><div><div class="packing-ref">${escapeHtml(p.reference||'-')}</div><div class="packing-esi">${escapeHtml(p.esi_id||p.packing_ticket_id||'')}</div></div><span class="radio-dot"></span></div><div class="packing-info">${escapeHtml(info||'Packing du dossier')}</div></div>`;}).join('');
+  list.innerHTML=state.packings.map((p,index)=>{const selected=state.selectedPacking&&String(state.selectedPacking.reference||'')===String(p.reference||'');const info=[p.packing_type,p.lieu_stockage,p.statut_logistique].filter(Boolean).join(' · ');return `<div class="packing ${selected?'selected':''}" data-index="${index}"><div class="packing-head"><div><div class="packing-ref">${escapeHtml(p.reference_affichee||p.reference||'-')}</div><div class="packing-esi">${escapeHtml(p.esi_id||p.packing_ticket_id||'')}</div></div><span class="radio-dot"></span></div><div class="packing-info">${escapeHtml(info||'Packing du dossier')}</div></div>`;}).join('');
   list.querySelectorAll('.packing').forEach(el=>el.addEventListener('click',()=>{state.selectedPacking=state.packings[Number(el.dataset.index)];renderPackings();updateSummary();}));
 }
 async function loadDossier(){
@@ -210,10 +210,10 @@ function resolveScannedEntity(token){
     item=state.packings.find(x=>same(x.esi_id,v));if(item)return {kind:'packing',item};
   }
   if(token.type==='pre_ref'){const item=state.prepackings.find(x=>same(x.reference,v));if(item)return {kind:'prepacking',item};}
-  if(token.type==='packing_ref'){const item=state.packings.find(x=>same(x.reference,v)||same(x.packing_reference,v));if(item)return {kind:'packing',item};}
+  if(token.type==='packing_ref'){const item=state.packings.find(x=>same(x.reference,v)||same(x.packing_reference,v)||same(x.reference_affichee,v));if(item)return {kind:'packing',item};}
   let item=state.articles.find(x=>same(x.esi_id,v)||same(x.reference,v));if(item)return {kind:'article',item};
   item=state.prepackings.find(x=>same(x.esi_id,v)||same(x.reference,v));if(item)return {kind:'prepacking',item};
-  item=state.packings.find(x=>same(x.esi_id,v)||same(x.reference,v)||same(x.packing_reference,v));if(item)return {kind:'packing',item};
+  item=state.packings.find(x=>same(x.esi_id,v)||same(x.reference,v)||same(x.packing_reference,v)||same(x.reference_affichee,v));if(item)return {kind:'packing',item};
   return null;
 }
 function flashScan(ok=true){const shell=$('scannerShell');shell.classList.remove('scan-flash');void shell.offsetWidth;if(ok)shell.classList.add('scan-flash');if(navigator.vibrate)navigator.vibrate(ok?70:[60,40,60]);}
@@ -325,7 +325,7 @@ function renderQrState(){
   $('qrSelectedList').querySelectorAll('.qr-remove').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.kind==='article')state.selectedArticles.delete(btn.dataset.esi);else state.selectedPrepackings.delete(btn.dataset.esi);renderQrState();updateSummary();}));
   $('qrPhysicalCount').textContent=`${selectionTotal()} sélection(s) · ${selectedPhysicalCount()} article(s) physique(s) représenté(s).`;
   const packingPhase=state.qrPhase==='packing';$('qrStepItems').classList.toggle('active',!packingPhase);$('qrStepItems').classList.toggle('done',packingPhase);$('qrStepPacking').classList.toggle('active',packingPhase);$('qrPackingBlock').classList.toggle('hidden',!packingPhase);$('qrItemsActions').classList.toggle('hidden',packingPhase);
-  if(packingPhase){if(state.selectedPacking){const p=state.selectedPacking;$('qrPackingValue').className='qr-packing';$('qrPackingValue').innerHTML=`<div class="packing-ref">${escapeHtml(p.reference||'-')}</div><div class="packing-esi">${escapeHtml(p.esi_id||p.packing_ticket_id||'')}</div><div class="packing-info">${escapeHtml([p.packing_type,p.lieu_stockage,p.statut_logistique].filter(Boolean).join(' · ')||'Packing du dossier')}</div>`;}else{$('qrPackingValue').className='qr-empty';$('qrPackingValue').textContent='Scanne le Packing de destination.';}$('qrCreateRequest').disabled=!state.selectedPacking;}
+  if(packingPhase){if(state.selectedPacking){const p=state.selectedPacking;$('qrPackingValue').className='qr-packing';$('qrPackingValue').innerHTML=`<div class="packing-ref">${escapeHtml(p.reference_affichee||p.reference||'-')}</div><div class="packing-esi">${escapeHtml(p.esi_id||p.packing_ticket_id||'')}</div><div class="packing-info">${escapeHtml([p.packing_type,p.lieu_stockage,p.statut_logistique].filter(Boolean).join(' · ')||'Packing du dossier')}</div>`;}else{$('qrPackingValue').className='qr-empty';$('qrPackingValue').textContent='Scanne le Packing de destination.';}$('qrCreateRequest').disabled=!state.selectedPacking;}
   if(state.inputMode==='qr'&&state.dossier&&!state.qrScanning)qrSetStatus(packingPhase?'Scanne maintenant le Packing de destination.':'Scanne les Articles ou Pré-Packings à mettre en caisse.');
 }
 async function startQrScanner(){

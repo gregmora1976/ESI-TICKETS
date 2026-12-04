@@ -198,10 +198,10 @@ function relationsCell(a){
   const lines=[];
   if(type==='ARTICLE'){
     if(a.dernier_colis){const label=a.colis_esi?`${a.dernier_colis} · ${a.colis_esi}`:a.dernier_colis;lines.push(`<div class="relation-line"><b>Pré-Packing :</b> ${a.colis_esi?relationEsiLink(a.colis_esi,label):relationRefLink('PRE-PACKING',a.dernier_colis,dossier,label)}</div>`)}
-    if(a.ref_caisse)lines.push(`<div class="relation-line"><b>Packing :</b> ${relationRefLink('PACKING',a.ref_caisse,dossier,packingReferenceDisplay(a.ref_caisse,dossier))}</div>`);
+    if(a.ref_caisse)lines.push(`<div class="relation-line"><b>Packing :</b> ${relationRefLink('PACKING',a.ref_caisse,dossier,(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossier)))}</div>`);
   }else if(type==='PRE-PACKING'){
     if(a.articles_lies)lines.push(`<div class="relation-line"><b>Articles :</b> ${csvEsiLinks(a.articles_lies)}</div>`);
-    if(a.ref_caisse)lines.push(`<div class="relation-line"><b>Packing :</b> ${relationRefLink('PACKING',a.ref_caisse,dossier,packingReferenceDisplay(a.ref_caisse,dossier))}</div>`);
+    if(a.ref_caisse)lines.push(`<div class="relation-line"><b>Packing :</b> ${relationRefLink('PACKING',a.ref_caisse,dossier,(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossier)))}</div>`);
   }else if(type==='PACKING'){
     if(a.prepackings_lies)lines.push(`<div class="relation-line"><b>Pré-Packings :</b> ${csvEsiLinks(a.prepackings_lies)}</div>`);
     if(a.articles_lies)lines.push(`<div class="relation-line"><b>Articles :</b> ${csvEsiLinks(a.articles_lies)}</div>`);
@@ -255,10 +255,10 @@ async function load(){
     tr.innerHTML=`<td class="select-col"><input class="row-check" type="checkbox" data-esi="${esc(a.esi_id)}"></td>
       <td><a href="#" class="esi-link" data-esi="${esc(a.esi_id)}">${esc(a.esi_id)}</a>${a.partie_label?`<span class="part-badge">Partie ${esc(a.partie_label)}</span>${a.parent_esi?`<span class="part-parent">de ${esc(a.parent_esi)}</span>`:''}`:(a.article_en_plusieurs_parties==='Oui'?`<span class="main-article-badge">Article principal</span>`:'')}</td>
       <td>${typeBadge(a)}</td>
-      <td><strong>${esc(a.reference||'-')}</strong></td>
+      <td><strong>${esc(a.reference_affichee||a.reference||'-')}</strong></td>
       <td>${esc(a.description||'-')}</td><td>${esc(dossierAuto(a))}</td><td>${esc(a.client||'-')}</td>
       <td>${esc(a.projet||'-')}</td><td>${esc(dims||'-')}</td><td>${esc(a.poids_kg||'-')}</td>
-      <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference||'-'):packingReferenceDisplay(a.ref_caisse,dossierAuto(a)))}</strong></td><td class="relation-cell">${relationsCell(a)}</td>`;
+      <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference_affichee||a.reference||'-'):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))))}</strong></td><td class="relation-cell">${relationsCell(a)}</td>`;
     body.appendChild(tr);
   });
     const label=typeFilter.value==='PRE-PACKING'?'Pre-Packing(s)':(typeFilter.value==='PACKING'?'Packing(s)':(typeFilter.value==='ARTICLE'?'Article(s)':'élément(s)'));
@@ -501,7 +501,7 @@ function renderArticleDetail(d,editing=false){
   const typeLabel=type,typeTitle=isPacking?"CARTE D'IDENTITÉ DU PACKING":(isPrePacking?"CARTE D'IDENTITÉ DU PRE-PACKING":"CARTE D'IDENTITÉ DE L'ARTICLE");
   document.getElementById('articleModalTitle').textContent=typeTitle;
   document.getElementById('articleModalSub').textContent=`${a.esi_id||esi} • ${isPacking?'Fiche Packing et suivi logistique':(isPrePacking?'Fiche Pre-Packing et suivi logistique':'Fiche détaillée et historique')}`;
-  const heroTitle=valueText(a.reference)!=='-'?a.reference:(valueText(a.description)!=='-'?a.description:a.esi_id||esi);
+  const heroTitle=valueText(a.reference_affichee||a.reference)!=='-'?(a.reference_affichee||a.reference):(valueText(a.description)!=='-'?a.description:a.esi_id||esi);
   const heroDesc=valueText(a.description)!=='-'&&a.description!==heroTitle?a.description:'';
   let html=`<div class="article-hero">
     <div><div class="article-hero-kicker">${esc(typeLabel)} • ${esc(a.esi_id||esi)}</div><div class="article-hero-title">${esc(heroTitle)}</div>${heroDesc?`<div class="article-hero-desc">${esc(heroDesc)}</div>`:''}</div>
@@ -514,13 +514,13 @@ function renderArticleDetail(d,editing=false){
     ${a.parent_esi?identityField('Article principal',a.parent_esi,'article-readonly'):''}
     ${a.article_en_plusieurs_parties==='Oui'?identityField('Composition','Article principal en plusieurs parties','article-readonly'):''}
     ${editing?articleTypeEditField(type):identityField('Type',typeLabel)}
-    ${editing?articleEditField(isPacking?'Référence Packing':(isPrePacking?'Référence Pre-Packing':'Référence'),'reference',a.reference):identityField(isPacking?'Référence Packing':(isPrePacking?'Référence Pre-Packing':'Référence'),a.reference)}
+    ${editing?articleEditField(isPacking?'Référence Packing':(isPrePacking?'Référence Pre-Packing':'Référence'),'reference',a.reference_affichee||a.reference):identityField(isPacking?'Référence Packing':(isPrePacking?'Référence Pre-Packing':'Référence'),a.reference_affichee||a.reference)}
     ${editing?articleEditField('Dossier','dossier',dossier==='-'?'':dossier):identityField('Dossier',dossier)}
     ${editing?articleEditField('Client','client',a.client):identityField('Client',a.client)}
     ${editing?articleEditField('Chargé de projet','charge_projet',a.charge_projet):identityField('Chargé de projet',a.charge_projet)}
     ${editing?articleEditField('Projet / exposition','projet',a.projet):identityField('Projet / exposition',a.projet)}
     ${editing?articleEditField(isPacking?'Description du Packing':(isPrePacking?'Description du Pre-Packing':'Description / désignation'),'description',a.description,'span-2',true):identityField(isPacking?'Description du Packing':(isPrePacking?'Description du Pre-Packing':'Description / désignation'),a.description,'span-2')}
-    ${isContainer?'':(editing?articleEditField('Réf. Packing','ref_caisse',a.ref_caisse):identityField('Réf. Packing',packingReferenceDisplay(a.ref_caisse,dossier)))}
+    ${isContainer?'':(editing?articleEditField('Réf. Packing','ref_caisse',a.ref_caisse_affichee||a.ref_caisse):identityField('Réf. Packing',(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossier))))}
     ${editing?articleEditField(isContainer?'Réf. transporteur / BL':'Réf. transporteur','transporteur_ref',a.transporteur_ref):identityField(isContainer?'Réf. transporteur / BL':'Réf. transporteur',a.transporteur_ref)}
   </div>${articlePhotoMarkup(a,editing)}</div></div>`;
 
@@ -566,7 +566,7 @@ function renderArticleDetail(d,editing=false){
     html+=`<div class="identity-section"><div class="identity-section-title">Suivi du Packing</div><div class="logistics-grid">
       ${editing?logisticsEditCard('Statut','statut_logistique',a.statut_logistique):logisticsCard('Statut',a.statut_logistique)}
       ${editing?logisticsEditCard('Stockage actuel','lieu_stockage',a.lieu_stockage):logisticsCard('Stockage actuel',a.lieu_stockage)}
-      ${logisticsCard('Référence Packing',a.reference)}${logisticsCard('Dernière réception / BL',a.derniere_reception_ref||a.transporteur_ref)}
+      ${logisticsCard('Référence Packing',a.reference_affichee||a.reference)}${logisticsCard('Dernière réception / BL',a.derniere_reception_ref||a.transporteur_ref)}
     </div></div>`;
   }else if(isPrePacking){
     html+=`<div class="identity-section"><div class="identity-section-title">Suivi du Pre-Packing</div><div class="logistics-grid">
@@ -642,7 +642,7 @@ function closeEditModal(){const b=document.getElementById('editModalBackdrop');b
 function openEditModal(){
   const ids=selectedEsiIds();if(!ids.length)return;const single=ids.length===1,article=single?currentRows.find(x=>String(x.esi_id)===ids[0]):null;
   document.getElementById('editModalTitle').textContent=single?`Modifier ${ids[0]}`:`Modifier ${ids.length} éléments`;document.getElementById('editModalSub').textContent=single?'Tous les champs peuvent être modifiés sauf le N° ESI.':'Seuls les champs cochés seront appliqués à tous les éléments sélectionnés.';
-  const grid=document.getElementById('editGrid');grid.innerHTML=editableFields.map(([field,label])=>{const value=single?String((article&&article[field])??''):'',textarea=field==='description',isType=field==='type_objet';let control;if(isType){const row=single?article:null,t=row?articleType(row):String(value||'ARTICLE').toUpperCase();control=`<select class="edit-value" data-field="${field}"><option value="ARTICLE" ${t==='ARTICLE'?'selected':''}>ARTICLE</option><option value="PRE-PACKING" ${t==='PRE-PACKING'?'selected':''}>PRE-PACKING</option><option value="PACKING" ${t==='PACKING'?'selected':''}>PACKING</option></select>`}else{control=textarea?`<textarea class="edit-value" data-field="${field}">${esc(value)}</textarea>`:`<input class="edit-value" data-field="${field}" value="${esc(value)}">`}return `<div class="edit-field"><label><input type="checkbox" class="edit-apply" data-field="${field}" ${single?'checked':''}> ${esc(label)}</label>${control}</div>`}).join('');
+  const grid=document.getElementById('editGrid');grid.innerHTML=editableFields.map(([field,label])=>{const value=single?String((article&&(field==='reference'?article.reference_affichee||article.reference:field==='ref_caisse'?article.ref_caisse_affichee||article.ref_caisse:article[field]))??''):'',textarea=field==='description',isType=field==='type_objet';let control;if(isType){const row=single?article:null,t=row?articleType(row):String(value||'ARTICLE').toUpperCase();control=`<select class="edit-value" data-field="${field}"><option value="ARTICLE" ${t==='ARTICLE'?'selected':''}>ARTICLE</option><option value="PRE-PACKING" ${t==='PRE-PACKING'?'selected':''}>PRE-PACKING</option><option value="PACKING" ${t==='PACKING'?'selected':''}>PACKING</option></select>`}else{control=textarea?`<textarea class="edit-value" data-field="${field}">${esc(value)}</textarea>`:`<input class="edit-value" data-field="${field}" value="${esc(value)}">`}return `<div class="edit-field"><label><input type="checkbox" class="edit-apply" data-field="${field}" ${single?'checked':''}> ${esc(label)}</label>${control}</div>`}).join('');
   const b=document.getElementById('editModalBackdrop');b.classList.add('open');b.setAttribute('aria-hidden','false');
 }
 document.getElementById('editSelectedBtn').onclick=openEditModal;document.getElementById('editModalClose').onclick=closeEditModal;document.getElementById('editCancelBtn').onclick=closeEditModal;document.getElementById('editModalBackdrop').addEventListener('click',e=>{if(e.target.id==='editModalBackdrop')closeEditModal()});

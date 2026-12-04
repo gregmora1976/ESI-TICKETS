@@ -91,12 +91,12 @@ async function loadDossier(){
 }
 function render(){
  const root=$('articleRows'); const q=normalise($('search').value); root.innerHTML='';
- const filtered=dossierArticles.filter(a=>!q||normalise([a.esi_id,a.categorie_metier,a.reference,a.description,a.dernier_colis,a.ref_caisse,a.lieu_stockage,a.statut_logistique].join(' ')).includes(q));
+ const filtered=dossierArticles.filter(a=>!q||normalise([a.esi_id,a.categorie_metier,a.reference_affichee||a.reference,a.description,a.dernier_colis,a.ref_caisse_affichee||a.ref_caisse,a.lieu_stockage,a.statut_logistique].join(' ')).includes(q));
  if(!filtered.length){root.innerHTML='<div class="empty">Aucun élément à afficher.</div>';updateSummary();return}
  filtered.forEach(a=>{
   const available=isAvailable(a); const row=document.createElement('div');row.className='row item'+(available?'':' unavailable');
   const cb=document.createElement('input');cb.type='checkbox';cb.disabled=!available;cb.checked=selected.has(a.esi_id);cb.onchange=()=>{cb.checked?selected.add(a.esi_id):selected.delete(a.esi_id);updateSummary()};
-  const type=typeLabel(a); const desc=[a.reference,a.description].filter(Boolean).join(' — ')||'-';
+  const type=typeLabel(a); const desc=[a.reference_affichee||a.reference,a.description].filter(Boolean).join(' — ')||'-';
   row.innerHTML='<div></div><div class="esi"></div><div></div><div class="desc"></div><div class="hide-mobile"></div><div></div>';
   row.children[0].appendChild(cb);row.children[1].textContent=a.esi_id||'-';row.children[2].textContent=type;row.children[3].textContent=desc;row.children[4].textContent=a.lieu_stockage||'-';
   const badge=document.createElement('span');badge.className='badge '+(available?'stock':'out');badge.textContent=a.statut_logistique||'Non renseigné';row.children[5].appendChild(badge);root.appendChild(row)
