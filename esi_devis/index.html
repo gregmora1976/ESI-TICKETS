@@ -346,6 +346,13 @@ async function submitFabrication(panel, endpoint, payload, createTicket, message
  if([...panel.querySelectorAll('[data-fab-key],[data-key]')].some(el=>!el.checkValidity())){message.textContent='Vérifiez la longueur des textes.';return;}
  buttons.forEach(b=>b.disabled=true);message.textContent=createTicket?'Création du ticket en cours…':'Génération en cours…';
  try{
+  if(createTicket){
+   const works=payload.info.oeuvres?Object.values(payload.info.oeuvres):[payload.info];
+   const seeds=works.map(w=>String(w.esi||w.inventaire||'').trim()).filter(Boolean);
+   const selection=await selectPackingArticles(String(payload.info.dossier).trim(),{},seeds);
+   if(!selection){message.textContent='Création annulée.';return;}
+   payload.info.packing_articles=selection;
+  }
   const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,create_ticket:createTicket})});
   if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.error||'Erreur de génération');}
   if(createTicket&&!payload.download_pdf){const ticket=await res.json();message.textContent=`Ticket ${ticket.id} créé — fiche PDF jointe. Retrouvez-le dans Gestion tickets.`;panel.dataset.createdTicket=ticket.id;}
@@ -454,4 +461,4 @@ async function deleteLibraryNotice(i){
 }
 $('editCalc').onclick=()=>{showCalcStep(false);};$('modalClose').onclick=closeModal;$('calcModal').addEventListener('click',e=>{if(e.target&&e.target.id==='calcModal')closeModal();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
 $('btnHome').onclick=()=>activate('home');$('btnExpert').onclick=()=>activate('expert');$('btnLibrary').onclick=showLibraryModal;$('libraryClose').onclick=closeLibraryModal;$('libraryReload').onclick=loadLibraryNotices;$('librarySearch').addEventListener('input',renderLibraryNotices);$('libraryModal').addEventListener('click',e=>{if(e.target&&e.target.id==='libraryModal')closeLibraryModal();});$('btnRefresh').onclick=()=>{state.current=null;$('formArea').innerHTML='<div class="section-title">Sélectionne un type de caisse</div><p class="muted">Sélectionne une typologie pour utiliser le moteur de calcul 2026. La Caisse à Plateau reste en attente.</p>';$('resultArea').innerHTML='<div class="muted">Aucun calcul lancé.</div>';};init().catch(e=>notice('Erreur chargement configuration'));
-</script></body></html>
+</script><script src="/static/packing-inventory.js"></script></body></html>
