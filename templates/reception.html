@@ -521,6 +521,7 @@ body{
     <input class="search" id="searchInput" type="search" placeholder="Rechercher un ticket..." />
     <button class="btn" id="refreshBtn" type="button">Rafraîchir</button>
     <button class="btn primary" id="importBlBtn" type="button">Importer BL PDF</button>
+    <span id="lastPackingLabels"></span>
   </div>
 </div>
 
@@ -788,6 +789,18 @@ async function analyseBlPdf(){
   }
 }
 
+function packingLabelsLink(ids){
+  const params = new URLSearchParams();
+  ids.forEach(id => params.append('ticket_id', id));
+  const link = document.createElement('a');
+  link.className = 'btn primary';
+  link.href = '/api/reception/packing-etiquettes?' + params.toString();
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = ids.length === 1 ? 'Imprimer étiquette Packing' : `Imprimer ${ids.length} étiquettes Packing`;
+  return link;
+}
+
 async function validateBlReception(){
   const localisation = document.getElementById('blLocalisation').value.trim();
   const btn = document.getElementById('validateBlBtn');
@@ -842,6 +855,14 @@ async function validateBlReception(){
       );
     }
 
+    const received = Array.isArray(data.updated) ? data.updated : [];
+    if(received.length){
+      const area = document.getElementById('lastPackingLabels');
+      area.replaceChildren();
+      for(let i=0;i<received.length;i+=100){
+        area.appendChild(packingLabelsLink(received.slice(i,i+100)));
+      }
+    }
     await loadTickets();
 
     if(data.errors && data.errors.length){
@@ -972,6 +993,7 @@ function renderReceptionInfo(t){
     ? formatDateFr(String(reception.receptionnee_le).slice(0,10))
     : 'Réceptionnée';
   container.appendChild(date);
+  container.appendChild(packingLabelsLink([t.id]));
 
   if(reception.bl_numero && reception.bl_storage_path){
     const btn = document.createElement('button');
