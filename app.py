@@ -6534,11 +6534,7 @@ def _unlink_articles_from_deleted_caisse(ticket):
         f"{dossier}-{numero_norm}",
     }
 
-    ids = []
-    for item in ticket.get('articles_lies') or []:
-        esi_id = _as_text(item.get('esi_id') if isinstance(item, dict) else item).strip()
-        if esi_id and esi_id not in ids:
-            ids.append(esi_id)
+    ids = [row['esi_id'] for row in _linked_articles_for_ticket(ticket)]
 
     for esi_id in ids:
         safe_esi = urllib.parse.quote(esi_id, safe='-')
@@ -6547,7 +6543,7 @@ def _unlink_articles_from_deleted_caisse(ticket):
             continue
         current = dict(rows[0])
         patch = {}
-        if _as_text(current.get('ref_caisse')).strip() in equivalent_refs:
+        if _article_matches_packing(current, ticket):
             patch['ref_caisse'] = ''
         # Le Pre-Packing est indépendant du Packing : il n'est pas effacé avec la fiche Packing.
         if not patch:
@@ -8915,7 +8911,7 @@ function renderPanel(){
 async function loadLinks(force=false){
   const ticket=currentTicket();
   if(!isFicheCaisse(ticket)){linkedTicketId='';linkedDraft.clear();renderPanel();return}
-  if(!force && linkedTicketId===ticket.id){renderPanel();return}
+  if(!force && linkedTicketId===ticket.id && state.editMode){renderPanel();return}
   const seq=++linkedLoadSeq;
   linkedTicketId=ticket.id;linkedDraft.clear();linkedSearchResults=[];
   try{
@@ -14083,43 +14079,50 @@ def api_save_fiche(ticket_id):
 
 
 
+def _packing_link_refs(ticket):
+    dossier = _as_text(ticket.get('dossier')).strip()
+    local = _packing_local_number(dossier, ticket.get('ref'))
+    if not dossier or not local:
+        return dossier, set(), set()
+    numbers = {local}
+    if local.isdigit():
+        numbers.add(str(int(local)))
+    full = {prefix + dossier + '-' + n for prefix in ('C-', '') for n in numbers}
+    full.update(x.lower() for x in full)
+    return dossier, full, numbers
+
+
+def _article_matches_packing(row, ticket):
+    dossier, full, local = _packing_link_refs(ticket)
+    ref = _as_text(row.get('ref_caisse')).strip()
+    return bool(ref and (ref.casefold() in {x.casefold() for x in full} or
+        (_as_text(row.get('dossier')).strip() == dossier and ref in local)))
+
+
 def _linked_articles_for_ticket(ticket):
-    """Retourne les articles lies a une fiche de caisse avec dossier/reference a jour."""
-    stored = ticket.get('articles_lies') or []
-    esi_ids = []
-    for item in stored:
-        esi_id = _as_text(item.get('esi_id') if isinstance(item, dict) else item).strip()
-        if esi_id and esi_id not in esi_ids:
-            esi_ids.append(esi_id)
-
-    if not esi_ids:
+    """La liaison effective est articles.ref_caisse, pas le cache du ticket."""
+    dossier, full, local = _packing_link_refs(ticket)
+    if not full:
         return []
-
-    rows_by_id = {}
-    for offset in range(0, len(esi_ids), 100):
-        part = esi_ids[offset:offset + 100]
-        encoded = urllib.parse.quote(','.join(part), safe=',-_')
-        rows = supabase_rest_request(
-            'GET', 'articles',
-            'select=esi_id,dossier,reference,description,client,projet,type_objet,dernier_colis,ref_caisse&esi_id=in.(' + encoded + ')&limit=100'
-        ) or []
-        for row in rows:
-            esi_id = _as_text(row.get('esi_id')).strip()
-            type_objet = _as_text(row.get('type_objet') or 'PRODUIT').strip().upper()
-            if not esi_id or type_objet == 'CONTENANT':
-                continue
-            rows_by_id[esi_id] = {
-                'esi_id': esi_id,
-                'dossier': _as_text(row.get('dossier')).strip(),
-                'reference': _as_text(row.get('reference')).strip(),
-                'description': _as_text(row.get('description')).strip(),
-                'client': _as_text(row.get('client')).strip(),
-                'projet': _as_text(row.get('projet')).strip(),
-                'dernier_colis': _as_text(row.get('dernier_colis')).strip(),
-                'ref_caisse': _as_text(row.get('ref_caisse')).strip(),
-            }
-
-    return [rows_by_id[x] for x in esi_ids if x in rows_by_id]
+    fields = 'esi_id,dossier,reference,description,client,projet,type_objet,dernier_colis,ref_caisse'
+    result = {}
+    # Les references completes peuvent designer des articles d'un autre dossier.
+    # Les references locales ne sont valides que dans le dossier du packing.
+    for refs, scope in ((full, ''), (local, '&dossier=eq.' + urllib.parse.quote(dossier, safe=''))):
+        for ref in sorted(refs):
+            offset = 0
+            while True:
+                rows = supabase_rest_request('GET', 'articles',
+                    'select=' + fields + '&ref_caisse=eq.' + urllib.parse.quote(ref, safe='') + scope +
+                    '&order=esi_id.asc&limit=100&offset=' + str(offset)) or []
+                for row in rows:
+                    esi = _as_text(row.get('esi_id')).strip()
+                    if esi and _as_text(row.get('type_objet') or 'PRODUIT').strip().upper() != 'CONTENANT' and _article_matches_packing(row, ticket):
+                        result[esi] = {k: _as_text(row.get(k)).strip() for k in fields.split(',') if k != 'type_objet'}
+                if len(rows) < 100:
+                    break
+                offset += len(rows)
+    return list(result.values())
 
 
 @app.route('/api/tickets/<ticket_id>/articles-lies', methods=['GET', 'PUT'])
@@ -14167,16 +14170,10 @@ def _save_ticket_article_links(ticket, data):
     legacy_ref = _legacy_packing_reference(dossier_caisse, numero_brut)
     equivalent_refs = {x for x in (caisse_ref, legacy_ref, f"{dossier_caisse}-{numero_norm}") if x}
 
-    # Mémorise l'ancienne sélection pour savoir quels articles ont été retirés.
-    previous_ids = []
-    for item in ticket.get('articles_lies') or []:
-        previous_id = _as_text(item.get('esi_id') if isinstance(item, dict) else item).strip()
-        if previous_id and previous_id not in previous_ids:
-            previous_ids.append(previous_id)
-
-    all_ids = list(dict.fromkeys(previous_ids + esi_ids))
-
     try:
+        # Relire les associations effectives, y compris celles ajoutees depuis Articles.
+        previous_ids = [row['esi_id'] for row in _linked_articles_for_ticket(ticket)]
+        all_ids = list(dict.fromkeys(previous_ids + esi_ids))
         rows_by_id = {}
         for offset in range(0, len(all_ids), 100):
             part = all_ids[offset:offset + 100]
@@ -14208,7 +14205,7 @@ def _save_ticket_article_links(ticket, data):
                 continue
 
             current_ref = _as_text(row.get('ref_caisse')).strip()
-            if current_ref and current_ref not in equivalent_refs:
+            if current_ref and not _article_matches_packing(row, ticket):
                 conflicts.append({
                     'esi_id': esi_id,
                     'ref_caisse': current_ref,
@@ -14258,7 +14255,7 @@ def _save_ticket_article_links(ticket, data):
                     elif esi_id in previous_ids:
                         # Article décoché : retire uniquement le Packing de CETTE fiche.
                         # Le Pre-Packing reste inchangé.
-                        target_ref = '' if current_ref in equivalent_refs else current_ref
+                        target_ref = '' if _article_matches_packing(row, ticket) else current_ref
                         target_colis = current_colis
                     else:
                         continue
