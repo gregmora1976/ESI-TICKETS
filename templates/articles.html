@@ -505,7 +505,7 @@ function renderArticleDetail(d,editing=false){
   const heroDesc=valueText(a.description)!=='-'&&a.description!==heroTitle?a.description:'';
   let html=`<div class="article-hero">
     <div><div class="article-hero-kicker">${esc(typeLabel)} • ${esc(a.esi_id||esi)}</div><div class="article-hero-title">${esc(heroTitle)}</div>${heroDesc?`<div class="article-hero-desc">${esc(heroDesc)}</div>`:''}</div>
-    <div class="article-hero-right"><div class="article-hero-badges"><span class="article-hero-badge type-main">${esc(typeLabel)}</span><span class="article-hero-badge">Dossier ${esc(valueText(dossier))}</span><span class="article-hero-badge">${esc(valueText(a.statut_logistique||typeLabel))}</span></div><div class="article-hero-actions">${!editing&&isPacking?`<a class="btn hero-action secondary" target="_blank" rel="noopener" href="/api/articles/${encodeURIComponent(a.esi_id||esi)}/etiquette">Imprimer étiquette</a>`:''}${editing?`<button class="btn hero-action secondary" type="button" id="articleCancelEditBtn">Annuler</button><button class="btn hero-action" type="button" id="articleSaveEditBtn">Enregistrer</button>`:`<button class="btn hero-action" type="button" id="articleEditBtn">Modifier</button>`}</div></div>
+    <div class="article-hero-right"><div class="article-hero-badges"><span class="article-hero-badge type-main">${esc(typeLabel)}</span><span class="article-hero-badge">Dossier ${esc(valueText(dossier))}</span><span class="article-hero-badge">${esc(valueText(a.statut_logistique||typeLabel))}</span></div><div class="article-hero-actions">${!editing&&isPacking?`<a class="btn hero-action secondary" target="_blank" rel="noopener" href="/api/articles/${encodeURIComponent(a.esi_id||esi)}/etiquette">Imprimer étiquette</a> <a class="btn hero-action secondary" href="/packing/historique?source=articles&esi_id=${encodeURIComponent(a.esi_id||esi)}">Historique Packing</a>`:''}${editing?`<button class="btn hero-action secondary" type="button" id="articleCancelEditBtn">Annuler</button><button class="btn hero-action" type="button" id="articleSaveEditBtn">Enregistrer</button>`:`<button class="btn hero-action" type="button" id="articleEditBtn">Modifier</button>`}</div></div>
   </div>`;
 
   html+=`<div class="identity-section"><div class="identity-section-title">Identification <span class="identity-section-sub">Référentiel ${isContainer?'Pre-Packing':'Article'} ESI TICKETS</span></div><div class="identity-layout"><div class="identity-fields">
@@ -669,6 +669,7 @@ document.getElementById('articleModalClose').onclick=closeArticleModal;document.
 // Les Packings historiques ne sont plus resynchronisés à chaque ouverture :
 // le bouton « Synchroniser l’existant » reste disponible pour cette opération ponctuelle.
 load();
+const initialPackingId=new URLSearchParams(location.search).get('esi_id');if(initialPackingId&&/^ESI-?\d+$/i.test(initialPackingId))openArticleDetail(initialPackingId);
 </script>
 </body>
 </html>
