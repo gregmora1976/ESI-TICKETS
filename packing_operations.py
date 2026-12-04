@@ -12,7 +12,7 @@ def register_packing_operations(app, ns):
     db=ns['supabase_rest_request']; public=ns['_article_row_to_public']
     def user():
         u=getattr(g,'esi_user',None)
-        if not u or u.get('profil')!='OPERATEUR': abort(403)
+        if not u or u.get('profil') not in ('OPERATEUR','ADMIN','GESTIONNAIRE'): abort(403)
         return u
     def csrf():
         token=session.get('esi_csrf')
@@ -36,7 +36,7 @@ def register_packing_operations(app, ns):
         return [r['details'] for r in rows if isinstance(r.get('details'),dict)]
     @app.get('/operateur')
     def packing_operator_page():
-        user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS)
+        user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, can_return=user()['profil'] != 'OPERATEUR')
     @app.post('/api/operateur/identify')
     def packing_operator_identify():
         user();csrf();d=request.get_json(silent=True) or {}; first=str(d.get('prenom') or '').strip();last=str(d.get('nom') or '').strip()

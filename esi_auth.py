@@ -445,7 +445,7 @@ def register_security(app, db_request, load_ticket):
         if not AUTH_ENABLED: abort(404)
         user = current_user()
         if not user or user['profil']!='ADMIN':abort(403)
-        rows=db_request('GET','utilisateurs_esi','select=id,nom,prenom,email,profil,actif,changement_obligatoire,dernier_acces_at&order=nom.asc&limit=2000') or []
+        rows=db_request('GET','utilisateurs_esi','select=id,nom,prenom,email,profil,actif,changement_obligatoire,dernier_acces_at&email=not.like.*@archive-esi.invalid&order=nom.asc&limit=2000') or []
         page = '''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration utilisateurs ESI</title>''' + STYLE + '''
         <style>
           .user-table-wrap{overflow-x:auto;margin-top:16px}
@@ -512,13 +512,14 @@ def register_security(app, db_request, load_ticket):
                   <input type="hidden" name="id" value="{{u.id}}">
                   <button class="mini" type="submit" style="background:#b45309">Réinitialiser l’accès</button>
                 </form>
+                {% if u.id|string != admin_id %}<form method="post" action="/admin/utilisateurs/supprimer" style="display:inline-block;margin:4px" onsubmit="return confirm('Supprimer cet accès ? Le compte sera archivé, son historique conservé et son adresse e-mail libérée.');"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{u.id}}"><button type="submit" class="mini" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:6px 9px;margin:0;font-size:12px">SUPPRIMER</button></form>{% endif %}
               </td>
             </tr>
             {% endfor %}
           </table></div>
           <p class="muted">Changer l'e-mail, le profil ou l'état d'un compte déconnecte ses sessions en cours. Un administrateur ne peut pas désactiver son propre compte.</p>
         </div></html>'''
-        return render_template_string(page, users=rows, csrf=csrf())
+        return render_template_string(page, users=rows, csrf=csrf(), admin_id=str(user['id']))
 
     def check_admin_post():
         user=current_user()
@@ -569,6 +570,8 @@ def register_security(app, db_request, load_ticket):
         if not existing:
             abort(404, 'Utilisateur introuvable.')
         previous = existing[0]
+        if str(previous.get('email','')).endswith('@archive-esi.invalid') or email.endswith('@archive-esi.invalid'):
+            abort(400, 'Compte ou adresse réservée aux archives.')
         if uid == str(admin['id']) and (not active or role != 'ADMIN'):
             abort(400, 'Impossible de désactiver son propre accès administrateur.')
         found = find_user(email)
@@ -589,6 +592,32 @@ def register_security(app, db_request, load_ticket):
             session.clear()
             return redirect('/login')
         return redirect('/admin/utilisateurs')
+
+    @app.route('/admin/utilisateurs/supprimer', methods=['POST'])
+    def auth_admin_delete():
+        if not AUTH_ENABLED: abort(404)
+        admin = check_admin_post()
+        uid = request.form.get('id', '').strip()
+        if not uid or uid == str(admin['id']):
+            abort(400, 'Impossible de supprimer son propre compte.')
+        query = 'id=eq.' + quote(uid, safe='')
+        rows = db_request('GET', 'utilisateurs_esi', 'select=id,email,profil,actif,updated_at&' + query + '&limit=1') or []
+        if not rows: abort(404, 'Utilisateur introuvable.')
+        target = rows[0]
+        if str(target['email']).endswith('@archive-esi.invalid'):
+            abort(409, 'Compte déjà archivé.')
+        if target['profil'] == 'ADMIN' and target['actif']:
+            others = db_request('GET', 'utilisateurs_esi', 'select=id&profil=eq.ADMIN&actif=eq.true&id=neq.' + quote(uid, safe='') + '&limit=1') or []
+            if not others: abort(400, 'Impossible de supprimer le dernier administrateur actif.')
+        # Preserve the row and its foreign keys. The old login is freed and sessions are revoked.
+        archive_email = 'archive-' + secrets.token_hex(16) + '@archive-esi.invalid'
+        changed = db_request('PATCH', 'utilisateurs_esi', query + '&email=eq.' + quote(target['email'], safe=''), {
+            'email':archive_email, 'actif':False, 'mot_de_passe_hash':None,
+            'changement_obligatoire':False, 'updated_at':datetime.now(timezone.utc).isoformat()
+        }, prefer='return=representation')
+        if not changed: abort(409, 'Le compte a changé ; actualisez la page.')
+        audit('user_archived', target['email'], 'id=' + uid)
+        return redirect('/administrateur')
 
     @app.route('/admin/utilisateurs/reinitialiser', methods=['POST'])
     def auth_admin_reset_password():
@@ -746,7 +775,7 @@ def register_security(app, db_request, load_ticket):
         user=current_user()
         if not user or user['profil']!='ADMIN':abort(403)
         users=db_request('GET','utilisateurs_esi',
-            'select=id,nom,prenom,email,profil,actif,mot_de_passe_hash&order=nom.asc&limit=2000') or []
+            'select=id,nom,prenom,email,profil,actif,mot_de_passe_hash&email=not.like.*@archive-esi.invalid&order=nom.asc&limit=2000') or []
         pending=db_request('GET','utilisateurs_esi_demandes',
             'select=id,email,type,statut,commentaire,created_at&statut=eq.EN_ATTENTE&order=created_at.desc&limit=200') or []
         page = """<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration ESI TICKETS</title><link rel="icon" href="/static/logo.png"><style>
@@ -756,8 +785,8 @@ def register_security(app, db_request, load_ticket):
         <section class="card"><h2>Outils d'administration</h2><div class="tile-actions"><a href="/admin/utilisateurs" class="btn primary">GÉRER LES UTILISATEURS</a><a href="/reporting" class="btn primary">REPORTING</a><a href="/cleaner" class="btn primary">CLEANER</a><a href="#demandes" class="btn">DEMANDES D'ACCÈS ({{pending|length}})</a><a href="/admin/journal" class="btn">JOURNAL D'ACTIVITÉ</a></div></section>
         <section class="card"><h2>Créer un utilisateur</h2><form method="post" action="/administrateur/creer" class="fields"><input type="hidden" name="csrf" value="{{csrf}}"><div class="field"><label>Nom</label><input name="nom" maxlength="100" required></div><div class="field"><label>Prénom</label><input name="prenom" maxlength="100"></div><div class="field"><label>Adresse e-mail</label><input name="email" type="email" maxlength="254" required></div><div class="field"><label>Profil</label><select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>ADMIN</option><option>OPERATEUR</option></select></div><div class="field full"><button class="primary">CRÉER L'UTILISATEUR</button></div></form></section>
         <section class="card" id="demandes"><h2>Demandes d'accès en attente</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Adresse e-mail</th><th>Nature</th><th>Action</th></tr></thead><tbody>{% for d in pending %}<tr><td>{{d.created_at}}</td><td>{{d.email}}</td><td>{{d.type}}</td><td><form method="post" action="/administrateur/traiter" class="actionform"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{d.id}}">{% if d.type=='CREATION' %}<select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>ADMIN</option><option>OPERATEUR</option></select>{% endif %}<button name="decision" class="accept" value="ACCEPTEE">Accepter</button><button name="decision" class="reject" value="REFUSEE">Refuser</button></form></td></tr>{% else %}<tr><td colspan="4">Aucune demande en attente.</td></tr>{% endfor %}</tbody></table></div></section>
-        <section class="card"><h2>Utilisateurs</h2><div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>État</th><th>Action</th></tr></thead><tbody>{% for u in users %}<tr class="{{'user-activated' if u.actif and u.mot_de_passe_hash else ''}}"><td>{{u.nom}} {{u.prenom}}</td><td>{{u.email}}</td><td>{{u.profil}}</td><td>{{'Actif' if u.actif else 'Suspendu'}} · {{'Activé' if u.mot_de_passe_hash else 'À activer'}}</td><td><a href="/admin/utilisateurs" class="link">MODIFIER</a></td></tr>{% endfor %}</tbody></table></div></section></div></main></div></body></html>"""
-        return render_template_string(page, users=users, pending=pending, csrf=csrf())
+        <section class="card"><h2>Utilisateurs</h2><div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>État</th><th>Action</th></tr></thead><tbody>{% for u in users %}<tr class="{{'user-activated' if u.actif and u.mot_de_passe_hash else ''}}"><td>{{u.nom}} {{u.prenom}}</td><td>{{u.email}}</td><td>{{u.profil}}</td><td>{{'Actif' if u.actif else 'Suspendu'}} · {{'Activé' if u.mot_de_passe_hash else 'À activer'}}</td><td><a href="/admin/utilisateurs" class="link">MODIFIER</a>{% if u.id|string != admin_id %}<form method="post" action="/admin/utilisateurs/supprimer" style="display:inline-block;margin:4px" onsubmit="return confirm('Supprimer cet accès ? Le compte sera archivé, son historique conservé et son adresse e-mail libérée.');"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{u.id}}"><button type="submit" class="mini" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:6px 9px;margin:0;font-size:12px">SUPPRIMER</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section></div></main></div></body></html>"""
+        return render_template_string(page, users=users, pending=pending, csrf=csrf(), admin_id=str(user['id']))
 
     @app.route('/administrateur/creer',methods=['POST'])
     def esi_admin_create_direct():
