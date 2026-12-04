@@ -4,9 +4,15 @@ from urllib.parse import quote, urlsplit, unquote
 import re, uuid, hmac
 from flask import request, session, g, jsonify, render_template, abort, url_for, send_file
 
-ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide'}
+ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide','full':'Réception caisse pleine'}
 LOCATIONS = set(ACTIONS)
 EVENT = 'packing_operation_v1'
+
+def packing_state(action, previous=None):
+    if action in ('supplier','unpack','empty'): return 'Vide'
+    if action in ('pack','full'): return 'Pleine'
+    return previous if previous in ('Vide','Pleine') else 'Non renseigné'
+
 
 def register_packing_operations(app, ns):
     db=ns['supabase_rest_request']; public=ns['_article_row_to_public']
@@ -63,9 +69,9 @@ def register_packing_operations(app, ns):
             previous=history(a['esi_id']); last=previous[0] if previous else {}
             if last.get('action')==action and last.get('location')==location:return jsonify(error='Cette opération est déjà la dernière enregistrée.'),409
             event=dict(id=str(uuid.uuid4()),packing_id=a['esi_id'],dossier=a.get('dossier',''),action=action,label=ACTIONS[action],operator=session['packing_operator'],at=datetime.now(timezone.utc).isoformat(),location=location)
-            event['state']='Vide' if action in ('supplier','unpack','empty') else 'Pleine' if action=='pack' else last.get('state','Non renseigné')
+            event['state']=packing_state(action,last.get('state'))
             event['position']=location
-            event['movement_status']='En transit' if action=='load' else ''
+            event['movement_status']='En transit' if action=='load' else 'Sur place'
             u=user();db('POST','utilisateurs_esi_audit','',[dict(utilisateur_id=u['id'],email=u['email'],evenement=EVENT,details=event)],prefer='return=minimal')
         return jsonify(ok=True,event=event)
     @app.get('/api/packing-projet/historique')
@@ -103,6 +109,7 @@ def register_packing_operations(app, ns):
                 item.update(date=dt.strftime('%d/%m/%Y'),time=dt.strftime('%H:%M:%S'))
             except (ValueError,TypeError): item.update(date='Date non renseignée',time='')
             item['label']=ACTIONS.get(item['action'],item['label'] or 'Opération')
+            item['movement_status']=item['movement_status'] or ('En transit' if item['action']=='load' else 'Sur place')
             events.append(item)
         last=events[0] if events else {}
         dims=None
