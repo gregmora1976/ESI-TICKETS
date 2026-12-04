@@ -5298,6 +5298,20 @@ def article_public_page(esi_id):
 
     article = _article_row_to_public(rows[0])
     public_category = _as_text(article.get('categorie_metier')).strip().upper() or 'ARTICLE'
+    # Le QR identifie le Packing, mais ne constitue pas une authentification.
+    if public_category == 'PACKING':
+        try:
+            user = ESI_SECURITY['current_user']()
+        except Exception:
+            return 'Service de connexion indisponible', 503
+        if not user:
+            return redirect('/login?next=' + urllib.parse.quote(request.full_path, safe=''))
+        if user.get('changement_obligatoire'):
+            return redirect('/changer-mot-de-passe?next=' + urllib.parse.quote(request.full_path, safe=''))
+        if user.get('profil') == 'OPERATEUR':
+            return redirect('/operateur?packing=' + urllib.parse.quote(esi_id, safe=''))
+        if user.get('profil') not in ('ADMIN', 'GESTIONNAIRE', 'DEMANDEUR'):
+            abort(403)
     public_entity_label = 'PACKING' if public_category == 'PACKING' else ('PRE-PACKING' if public_category == 'PRE-PACKING' else 'ARTICLE')
     raw = article.get('raw_json') if isinstance(article.get('raw_json'), dict) else {}
     raw = dict(raw or {})
@@ -12753,7 +12767,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
         ).encode('latin-1') + logo_image_bytes + b'\nendstream'
         objects.append(image_obj)
 
-    def build_qr_jpeg(value):
+    def build_qr_jpeg(value, packing=False):
         """Construit le QR en mémoire. L'import local évite d'impacter les autres écrans."""
         value = _as_text(value).strip()
         if not value:
@@ -12764,7 +12778,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
                 version=None,
                 error_correction=qrcode.constants.ERROR_CORRECT_M,
                 box_size=8,
-                border=3,
+                border=4 if packing else 3,
             )
             qr.add_data(value)
             qr.make(fit=True)
@@ -12784,7 +12798,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
 
         # Un QR différent est embarqué sur chaque page car chaque colis a sa propre URL.
         qr_obj_num = None
-        qr_bytes, qr_w, qr_h = build_qr_jpeg(label.get('qr_url'))
+        qr_bytes, qr_w, qr_h = build_qr_jpeg(label.get('qr_url'), packing=_as_text(label.get('titre')).strip().upper() == 'PACKING')
         if qr_bytes and qr_w and qr_h:
             qr_obj_num = len(objects) + 1
             qr_obj = (
@@ -12829,75 +12843,93 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             f'({pdf_escape(title)}) Tj', 'ET'
         ]
 
-        # Le N° COLIS reste l'information principale en grand.
-        # Le N° BON DE RECEPTION est affiché plus bas à la place de l'ancien champ Bon.
-        principal = _as_text(label.get('principal') or label.get('colis')).strip()
-        y = page_height - 88
-        if principal:
-            stream_lines += [
-                'BT', '/F2 9 Tf', f'{margin} {y:.2f} Td',
-                f'(N\260 {packaging_name}) Tj', 'ET'
-            ]
-            y -= 18
-            principal_size = 23 if len(principal) <= 18 else 19
-            for part in _tw.wrap(principal, width=22) or [principal]:
+        if is_packing_label:
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            principal = _as_text(label.get('principal') or label.get('colis')).strip()
+            usable = page_width - 2 * margin
+            # Ajuster le corps a la largeur reelle, sans couper les references externes.
+            width_at_one = stringWidth(principal, 'Helvetica-Bold', 1)
+            size = min(58, usable / max(width_at_one, 0.01))
+            baseline = page_height - 119
+            x = (page_width - stringWidth(principal, 'Helvetica-Bold', size)) / 2
+            stream_lines += ['BT', f'/F2 {size:.3f} Tf', f'{x:.2f} {baseline:.2f} Td',
+                             f'({pdf_escape(principal)}) Tj', 'ET']
+            if not qr_obj_num:
+                raise ValueError('QR Packing impossible a generer')
+            qr_size = usable
+            qr_x = (page_width - qr_size) / 2
+            qr_y = 20
+            stream_lines += ['q', f'{qr_size:.2f} 0 0 {qr_size:.2f} {qr_x:.2f} {qr_y:.2f} cm', '/Qr1 Do', 'Q']
+        else:
+            # Le N° COLIS reste l'information principale en grand.
+            # Le N° BON DE RECEPTION est affiché plus bas à la place de l'ancien champ Bon.
+            principal = _as_text(label.get('principal') or label.get('colis')).strip()
+            y = page_height - 88
+            if principal:
                 stream_lines += [
-                    'BT', f'/F2 {principal_size} Tf', f'{margin} {y:.2f} Td',
-                    f'({pdf_escape(part)}) Tj', 'ET'
+                    'BT', '/F2 9 Tf', f'{margin} {y:.2f} Td',
+                    f'(N\260 {packaging_name}) Tj', 'ET'
                 ]
-                y -= principal_size + 9
+                y -= 18
+                principal_size = 23 if len(principal) <= 18 else 19
+                for part in _tw.wrap(principal, width=22) or [principal]:
+                    stream_lines += [
+                        'BT', f'/F2 {principal_size} Tf', f'{margin} {y:.2f} Td',
+                        f'({pdf_escape(part)}) Tj', 'ET'
+                    ]
+                    y -= principal_size + 9
 
-        # Trait de séparation.
-        y -= 2
-        stream_lines += [
-            '0.25 w', f'{margin} {y:.2f} m {page_width - margin:.2f} {y:.2f} l S'
-        ]
-        y -= 22
-
-        fields = [
-            (('packing_type' if is_packing_label else 'type_colis'), ('Type de Packing' if is_packing_label else 'Type de Pre-Packing')),
-            ('dossier', 'Dossier'),
-            ('client', 'Client'),
-            ('charge_projet', 'Chargé de projet'),
-            ('lieu', 'Stockage'),
-            ('bon', 'N° bon réception'),
-        ]
-        for key, field_label in fields:
-            if is_packing_label and key == "lieu":
-                continue
-            value = _display_prepacking_type(label.get(key)) if key == 'type_colis' else _as_text(label.get(key)).strip()
-            if not value:
-                continue
-            # Intitulé : plus petit et non gras.
+            # Trait de séparation.
+            y -= 2
             stream_lines += [
-                'BT', '/F1 8 Tf', f'{margin} {y:.2f} Td',
-                f'({pdf_escape(field_label)}) Tj', 'ET'
+                '0.25 w', f'{margin} {y:.2f} m {page_width - margin:.2f} {y:.2f} l S'
             ]
-            y -= 12
-            wrapped = _tw.wrap(value, width=32) or [value]
-            for part in wrapped[:3]:
-                # Valeur : plus grande et en gras.
+            y -= 22
+
+            fields = [
+                (('packing_type' if is_packing_label else 'type_colis'), ('Type de Packing' if is_packing_label else 'Type de Pre-Packing')),
+                ('dossier', 'Dossier'),
+                ('client', 'Client'),
+                ('charge_projet', 'Chargé de projet'),
+                ('lieu', 'Stockage'),
+                ('bon', 'N° bon réception'),
+            ]
+            for key, field_label in fields:
+                if is_packing_label and key == "lieu":
+                    continue
+                value = _display_prepacking_type(label.get(key)) if key == 'type_colis' else _as_text(label.get(key)).strip()
+                if not value:
+                    continue
+                # Intitulé : plus petit et non gras.
                 stream_lines += [
-                    'BT', '/F2 12.5 Tf', f'{margin} {y:.2f} Td',
-                    f'({pdf_escape(part)}) Tj', 'ET'
+                    'BT', '/F1 8 Tf', f'{margin} {y:.2f} Td',
+                    f'({pdf_escape(field_label)}) Tj', 'ET'
                 ]
-                y -= 15
-            y -= 6
+                y -= 12
+                wrapped = _tw.wrap(value, width=32) or [value]
+                for part in wrapped[:3]:
+                    # Valeur : plus grande et en gras.
+                    stream_lines += [
+                        'BT', '/F2 12.5 Tf', f'{margin} {y:.2f} Td',
+                        f'({pdf_escape(part)}) Tj', 'ET'
+                    ]
+                    y -= 15
+                y -= 6
 
-        # QR code : 27 mm environ, positionné en bas à droite pour ne pas perturber
-        # la mise en page historique de l'étiquette 100 x 148 mm.
-        if qr_obj_num:
-            qr_size = 76
-            qr_x = page_width - margin - qr_size
-            qr_y = 28
-            stream_lines += [
-                'q',
-                f'{qr_size:.2f} 0 0 {qr_size:.2f} {qr_x:.2f} {qr_y:.2f} cm',
-                '/Qr1 Do',
-                'Q',
-                'BT', '/F2 6 Tf', f'{qr_x + 1:.2f} 17 Td',
-                f'({"SCAN - CARTE IDENTITE PACKING" if is_packing_label else "SCAN - CONTENU PRE-PACKING"}) Tj', 'ET',
-            ]
+            # QR code : 27 mm environ, positionné en bas à droite pour ne pas perturber
+            # la mise en page historique de l'étiquette 100 x 148 mm.
+            if qr_obj_num:
+                qr_size = 76
+                qr_x = page_width - margin - qr_size
+                qr_y = 28
+                stream_lines += [
+                    'q',
+                    f'{qr_size:.2f} 0 0 {qr_size:.2f} {qr_x:.2f} {qr_y:.2f} cm',
+                    '/Qr1 Do',
+                    'Q',
+                    'BT', '/F2 6 Tf', f'{qr_x + 1:.2f} 17 Td',
+                    f'({"SCAN - CARTE IDENTITE PACKING" if is_packing_label else "SCAN - CONTENU PRE-PACKING"}) Tj', 'ET',
+                ]
 
         stream = "\n".join(stream_lines).encode("latin-1", errors="replace")
         content_obj_num = len(objects) + 1

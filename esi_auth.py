@@ -58,7 +58,7 @@ def register_security(app, db_request, load_ticket):
     def safe_next(value):
         value = str(value or '/demandeur')
         parsed = urlsplit(value)
-        return value if value.startswith('/') and not value.startswith('//') and not parsed.netloc and not parsed.scheme else '/demandeur'
+        return value if value.startswith('/') and not value.startswith('//') and '\\' not in value and not any(ord(c) < 32 for c in value) and not parsed.netloc and not parsed.scheme else '/demandeur'
 
     def forbidden():
         if request.path.startswith('/api/'):
@@ -267,8 +267,8 @@ def register_security(app, db_request, load_ticket):
                                 app.logger.exception('Unable to update last access')
                             audit('login', email)
                             if user.get('changement_obligatoire'):
-                                return redirect('/changer-mot-de-passe')
-                            return redirect('/operateur' if user['profil']=='OPERATEUR' else next_path)
+                                return redirect('/changer-mot-de-passe?next=' + quote(next_path, safe=''))
+                            return redirect('/operateur' if user['profil']=='OPERATEUR' and not next_path.startswith('/article/') else next_path)
                         error = 'Mot de passe incorrect.'
                     else:
                         stage = 'activate'
@@ -304,7 +304,7 @@ def register_security(app, db_request, load_ticket):
                                         audit('account_activated', email)
                                         stage = 'activated'
                                         session.pop('esi_login_email', None)
-                                        session.pop('esi_login_next', None)
+                                        session['esi_login_next'] = next_path
                                         _LOGIN_TRIES.pop(bucket, None)
                                     else:
                                         stage = 'password'
@@ -369,7 +369,7 @@ def register_security(app, db_request, load_ticket):
           <p><a href="/login">Changer d'adresse e-mail</a></p>
         {% elif stage == 'activated' %}
           <p>Ton compte est activé.</p>
-          <p><a href="/login">Se connecter</a></p>
+          <p><a href="{{ url_for('esi_secure_login', next=next_path) }}">Se connecter</a></p>
         {% endif %}
         {% if error %}<p class="error">{{error}}</p>{% endif %}
         </div></html>'''
@@ -417,6 +417,7 @@ def register_security(app, db_request, load_ticket):
         user = current_user()
         if not user: return redirect('/login')
         error = ''; success=False
+        next_path = safe_next(request.args.get('next'))
         if request.method == 'POST':
             if not hmac.compare_digest(request.form.get('csrf',''), session.get('esi_csrf','')): abort(403)
             old = request.form.get('ancien',''); new = request.form.get('nouveau','')
@@ -432,7 +433,7 @@ def register_security(app, db_request, load_ticket):
                 refreshed = db_request('GET','utilisateurs_esi','select=updated_at&id=eq.'+quote(str(user['id']),safe='')+'&limit=1')
                 session['esi_session_version'] = refreshed[0]['updated_at']
                 audit('password_changed',user['email']);success=True
-        return render_template_string('''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mot de passe ESI</title>'''+STYLE+'''<div class="card"><h1>Changer mon mot de passe</h1><p>Choisir au moins 10 caractères.</p>{% if success %}<p>Mot de passe modifié. <a href="/demandeur">Accéder à ESI TICKETS</a></p>{% else %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label>Mot de passe actuel</label><input name="ancien" type="password" autocomplete="current-password" required><label>Nouveau mot de passe</label><input name="nouveau" type="password" autocomplete="new-password" minlength="10" required><button>ENREGISTRER</button>{% if error %}<p class="error">{{error}}</p>{% endif %}</form>{% endif %}</div></html>''',csrf=csrf(),error=error,success=success)
+        return render_template_string('''<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mot de passe ESI</title>'''+STYLE+'''<div class="card"><h1>Changer mon mot de passe</h1><p>Choisir au moins 10 caractères.</p>{% if success %}<p>Mot de passe modifié. <a href="{{next_path}}">Accéder à ESI TICKETS</a></p>{% else %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label>Mot de passe actuel</label><input name="ancien" type="password" autocomplete="current-password" required><label>Nouveau mot de passe</label><input name="nouveau" type="password" autocomplete="new-password" minlength="10" required><button>ENREGISTRER</button>{% if error %}<p class="error">{{error}}</p>{% endif %}</form>{% endif %}</div></html>''',csrf=csrf(),error=error,success=success,next_path=next_path)
 
     @app.route('/api/esi/me',methods=['GET'])
     def auth_me():
