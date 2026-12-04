@@ -5152,6 +5152,46 @@ def api_article_detail(esi_id):
     return jsonify(detail)
 
 
+def _packing_identification_label(article):
+    """Même modèle historique que l'étiquette Packing individuelle."""
+    esi_id = _as_text(article.get('esi_id')).strip()
+    if not esi_id:
+        raise ValueError('Identifiant ESI du Packing manquant')
+    return {
+        'titre': 'PACKING',
+        'principal': _as_text(article.get('packing_reference') or article.get('reference') or article.get('ref_caisse') or esi_id).strip(),
+        'dossier': _as_text(article.get('dossier')).strip(),
+        'client': _as_text(article.get('client')).strip(),
+        'charge_projet': _as_text(article.get('charge_projet')).strip(),
+        'packing_type': _as_text(article.get('packing_type')).strip(),
+        'lieu': _as_text(article.get('lieu_stockage')).strip(),
+        'bon': _as_text(article.get('derniere_reception_ref') or article.get('transporteur_ref')).strip(),
+        'qr_url': _article_qr_url(esi_id),
+    }
+
+
+@app.route('/api/reception/packing-etiquettes')
+def api_reception_packing_etiquettes():
+    """PDF groupé des Packing réceptionnés, sans créer de nouvelle identité."""
+    ids = list(dict.fromkeys(x.strip() for x in request.args.getlist('ticket_id') if x.strip()))
+    if not ids or len(ids) > 200:
+        return jsonify({'error': 'Sélectionner de 1 à 200 Packing(s).'}), 400
+    labels = []
+    for ticket_id in ids:
+        ticket = load_ticket(ticket_id)
+        if not ticket or ticket.get('module') != 'Fiche de caisse':
+            return jsonify({'error': 'Fiche Packing introuvable', 'ticket_id': ticket_id}), 404
+        if not (_is_caisse_receptionnee(ticket) or _as_text((ticket.get('fiche') or {}).get('localisation')).strip()):
+            return jsonify({'error': 'Packing non réceptionné', 'ticket_id': ticket_id}), 409
+        row = _find_packing_article_record(ticket)
+        if not row:
+            return jsonify({'error': 'Packing absent de la Base Articles. Demander une synchronisation à un administrateur.', 'ticket_id': ticket_id}), 409
+        labels.append(_packing_identification_label(_article_row_to_public(row)))
+    response = send_file(BytesIO(_build_labels_pdf_bytes(labels, kind='colis')), mimetype='application/pdf', as_attachment=False, download_name='etiquettes_packing.pdf')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/articles/<path:esi_id>/etiquette')
 def api_article_single_label(esi_id):
     """Génère à la demande l'étiquette de l'Article, du Pré-Packing ou du Packing."""
@@ -5195,19 +5235,7 @@ def api_article_single_label(esi_id):
         if not packing_ref:
             packing_ref = esi_id
         packing_type = _as_text(article.get('packing_type')).strip()
-        label = {
-            'titre': 'PACKING',
-            'principal': packing_ref,
-            'dossier': dossier,
-            'client': client,
-            'charge_projet': charge_projet,
-            'packing_type': packing_type,
-            'lieu': lieu,
-            'bon': bon,
-            # Le QR ouvre la carte d'identité de la ligne PACKING ; le mode Mise en caisse
-            # reconnait également cette URL /article/ESI-x comme un Packing grâce à la base.
-            'qr_url': _article_qr_url(esi_id),
-        }
+        label = _packing_identification_label(article)
         pdf_bytes = _build_labels_pdf_bytes([label], kind='colis')
         filename = f"{safe_filename(packing_ref)}_etiquette_packing.pdf"
     else:
