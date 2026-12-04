@@ -15495,6 +15495,9 @@ def open_browser():
     webbrowser.open('http://127.0.0.1:5050/splash')
 
 ensure_shared_root()
+from packing_listing import register_packing_listing
+register_packing_listing(app, globals())
+
 init_db()
 
 
