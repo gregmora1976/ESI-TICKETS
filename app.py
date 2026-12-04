@@ -14088,7 +14088,7 @@ def _packing_link_refs(ticket):
     if local.isdigit():
         numbers.add(str(int(local)))
     full = {prefix + dossier + '-' + n for prefix in ('C-', '') for n in numbers}
-    full.update(x.lower() for x in full)
+    full.update({x.lower() for x in full})
     return dossier, full, numbers
 
 
