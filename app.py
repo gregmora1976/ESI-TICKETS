@@ -910,6 +910,7 @@ def _article_row_to_public(row):
         else:
             category = "ARTICLE"
     row["categorie_metier"] = category
+    row["reference_affichee"] = (_as_text(raw.get("packing_external_reference")).strip() if category == "PACKING" else "") or _as_text(row.get("reference")).strip()
 
     # Un element physiquement sorti n'est plus considere comme stocke dans l'entrepot.
     # Cette normalisation rend aussi coherents les anciens enregistrements de sortie
@@ -926,6 +927,22 @@ def _article_row_to_list_public(row):
     public.pop("raw_json", None)
     public.pop("search_text", None)
     return public
+
+
+def _article_attach_packing_labels(rows):
+    """Display aliases only; keep the technical packing relation intact."""
+    refs = sorted({_as_text(r.get('ref_caisse')).strip() for r in rows
+                   if '-EXT-' in _as_text(r.get('ref_caisse'))})
+    aliases = {}
+    for chunk in _chunks(refs, 50):
+        found = supabase_rest_request('GET', 'articles', 'select=reference,dossier,raw_json,type_objet&reference=in.(' + _in_filter(chunk) + ')') or []
+        for r in found:
+            alias = _as_text((r.get('raw_json') or {}).get('packing_external_reference')).strip()
+            if alias:
+                aliases[(r.get('dossier'), r.get('reference'))] = alias
+    for r in rows:
+        r['ref_caisse_affichee'] = aliases.get((r.get('dossier'), r.get('ref_caisse')), '')
+    return rows
 
 
 def _article_number(value):
@@ -1042,6 +1059,13 @@ def _find_business_container_record(reference, dossier='', wanted_category=''):
             category = _as_text(public.get('categorie_metier')).strip().upper()
             if not wanted_category or category == wanted_category:
                 return dict(row)
+    if wanted_category == 'PACKING' and dossier:
+        query = ('select=*&type_objet=eq.CONTENANT&dossier=eq.' + urllib.parse.quote(dossier, safe='')
+                 + '&raw_json->>packing_external_reference=eq.' + urllib.parse.quote(reference, safe='') + '&limit=2')
+        rows = supabase_rest_request('GET', 'articles', query) or []
+        matches = [r for r in rows if _article_row_to_public(r)['categorie_metier'] == 'PACKING']
+        if len(matches) == 1:
+            return dict(matches[0])
     return None
 
 
@@ -1052,7 +1076,7 @@ def _relation_summary(row):
     return {
         'esi_id': _as_text(public.get('esi_id')).strip(),
         'categorie_metier': _as_text(public.get('categorie_metier')).strip().upper(),
-        'reference': _as_text(public.get('reference')).strip(),
+        'reference': _as_text(public.get('reference_affichee') or public.get('reference')).strip(),
         'description': _as_text(public.get('description')).strip(),
         'dossier': _as_text(public.get('dossier')).strip(),
         'dernier_colis': _as_text(public.get('dernier_colis')).strip(),
@@ -2724,7 +2748,7 @@ def api_articles():
     rows = [_article_row_to_list_public(row) for row in (supabase_rest_request("GET", "articles", query) or [])]
     if business_filter:
         rows = [row for row in rows if row.get("categorie_metier") == business_filter]
-    return jsonify(rows[:limit])
+    return jsonify(_article_attach_packing_labels(rows[:limit]))
 
 
 @app.route('/api/articles/manual', methods=['POST'])
@@ -2932,7 +2956,7 @@ def api_articles_by_dossier():
         f"select={_ARTICLE_LIST_SELECT}&dossier=eq.{safe_dossier}&order=article_no.asc&limit=5000"
     ) or []
 
-    articles = [_article_row_to_list_public(row) for row in rows]
+    articles = _article_attach_packing_labels([_article_row_to_list_public(row) for row in rows])
     return jsonify({
         "ok": True,
         "dossier": dossier,
@@ -3130,6 +3154,7 @@ def _mise_en_caisse_dossier_data(dossier):
             item.update({
                 'reference': packing_ref,
                 'packing_reference': packing_ref,
+                'reference_affichee': public.get('reference_affichee') or packing_ref,
                 'packing_ticket_id': _as_text(public.get('packing_ticket_id')).strip(),
                 'packing_type': _as_text(public.get('packing_type')).strip(),
                 'member_article_esi_ids': list(dict.fromkeys(
@@ -3216,6 +3241,9 @@ def _mise_en_caisse_dossier_data(dossier):
             print(f"[MISE EN CAISSE] Identité dossier incomplète pour {dossier}: {e}")
 
     packings = list(packings_by_ref.values())
+    aliases = {p['reference']: p.get('reference_affichee') or p['reference'] for p in packings}
+    for item in articles + prepackings:
+        item['packing_actuel_affiche'] = aliases.get(item.get('packing_actuel'), item.get('packing_actuel'))
     packings.sort(key=lambda x: _as_text(x.get('reference')).casefold())
     return {
         'dossier': dossier,
@@ -4070,6 +4098,15 @@ def api_articles_bulk_update():
 
                 raw = current.get('raw_json') if isinstance(current.get('raw_json'), dict) else {}
                 raw = dict(raw or {})
+                if raw.get('packing_external_reference') and 'reference' in patch:
+                    if patch['reference'] not in (current.get('reference'), raw['packing_external_reference']):
+                        raise ValueError('Modifiez la référence externe depuis Gestion Packing.')
+                    patch.pop('reference', None)
+                if patch.get('ref_caisse') and patch['ref_caisse'] != current.get('ref_caisse'):
+                    target = _find_business_container_record(patch['ref_caisse'], patch.get('dossier') or current.get('dossier'), 'PACKING')
+                    if target:
+                        patch['ref_caisse'] = target['reference']
+
                 extra = raw.get('article_fields') if isinstance(raw.get('article_fields'), dict) else {}
                 extra = dict(extra or {})
                 for field, value in clean_changes.items():
@@ -4818,7 +4855,7 @@ def api_article_detail(esi_id):
     if not rows:
         return jsonify({"error": "Article introuvable"}), 404
 
-    article = _article_row_to_public(rows[0])
+    article = _article_attach_packing_labels([_article_row_to_public(rows[0])])[0]
     article_raw = article.get("raw_json") if isinstance(article.get("raw_json"), dict) else {}
     article_raw = dict(article_raw or {})
     photo_storage_path = _as_text(article_raw.get("photo_storage_path")).strip()
@@ -5159,7 +5196,7 @@ def _packing_identification_label(article):
         raise ValueError('Identifiant ESI du Packing manquant')
     return {
         'titre': 'PACKING',
-        'principal': _as_text(article.get('packing_reference') or article.get('reference') or article.get('ref_caisse') or esi_id).strip(),
+        'principal': _as_text((article.get('raw_json') or {}).get('packing_external_reference') or article.get('packing_reference') or article.get('reference') or article.get('ref_caisse') or esi_id).strip(),
         'dossier': _as_text(article.get('dossier')).strip(),
         'client': _as_text(article.get('client')).strip(),
         'charge_projet': _as_text(article.get('charge_projet')).strip(),
@@ -5231,7 +5268,7 @@ def api_article_single_label(esi_id):
         pdf_bytes = _build_labels_pdf_bytes([label], kind='colis')
         filename = f"{safe_filename(prepacking_ref)}_etiquette_pre_packing.pdf"
     elif category == 'PACKING':
-        packing_ref = _as_text(article.get('packing_reference') or article.get('reference') or article.get('ref_caisse')).strip()
+        packing_ref = _as_text((article.get('raw_json') or {}).get('packing_external_reference') or article.get('packing_reference') or article.get('reference') or article.get('ref_caisse')).strip()
         if not packing_ref:
             packing_ref = esi_id
         packing_type = _as_text(article.get('packing_type')).strip()
@@ -5296,7 +5333,7 @@ def article_public_page(esi_id):
     if not rows:
         abort(404)
 
-    article = _article_row_to_public(rows[0])
+    article = _article_attach_packing_labels([_article_row_to_public(rows[0])])[0]
     public_category = _as_text(article.get('categorie_metier')).strip().upper() or 'ARTICLE'
     packing_toolbar = ''
     # Le QR identifie le Packing, mais ne constitue pas une authentification.
@@ -5472,7 +5509,7 @@ h1{{font-size:30px;line-height:1.05;margin:16px 0 5px;overflow-wrap:anywhere}}
       <div class="brand">ESI TICKETS · CARTE D’IDENTITÉ {esc(public_entity_label)}</div>
     </div>
     {packing_toolbar}
-    <h1>{esc(article.get('reference') or article.get('esi_id') or esi_id)}</h1>
+    <h1>{esc(article.get('reference_affichee') or article.get('esi_id') or esi_id)}</h1>
     <div class="desc">{esc(article.get('description'))}</div>
   </header>
 
@@ -5481,7 +5518,7 @@ h1{{font-size:30px;line-height:1.05;margin:16px 0 5px;overflow-wrap:anywhere}}
       <div class="field"><b>N° ESI</b><div>{esc(article.get('esi_id'))}</div></div>
       <div class="field"><b>N° dossier</b><div>{esc(article.get('dossier'))}</div></div>
       {f'<div class="field"><b>Partie</b><div>{esc(part_meta.get("partie_label"))}</div></div><div class="field"><b>Article principal</b><div>{esc(part_meta.get("parent_esi"))}</div></div>' if part_meta.get('parent_esi') else ''}
-      <div class="field"><b>Référence / inventaire</b><div>{esc(article.get('reference'))}</div></div>
+      <div class="field"><b>Référence / inventaire</b><div>{esc(article.get('reference_affichee') or article.get('reference'))}</div></div>
       <div class="field"><b>Client</b><div>{esc(article.get('client'))}</div></div>
       <div class="field"><b>Chargé de projet</b><div>{esc(article.get('charge_projet'))}</div></div>
       <div class="field wide"><b>Projet / exposition</b><div>{esc(article.get('projet'))}</div></div>
@@ -5492,7 +5529,7 @@ h1{{font-size:30px;line-height:1.05;margin:16px 0 5px;overflow-wrap:anywhere}}
       <div class="field"><b>Statut logistique</b><div>{esc(article.get('statut_logistique'))}</div></div>
       <div class="field"><b>N° Pre-Packing</b><div>{esc(article.get('dernier_colis'))}</div></div>
       <div class="field"><b>Type de Pre-Packing</b><div>{esc(_display_prepacking_type(article.get('type_colis')))}</div></div>
-      <div class="field"><b>N° Packing</b><div>{esc(article.get('ref_caisse'))}</div></div>
+      <div class="field"><b>N° Packing</b><div>{esc(article.get('ref_caisse_affichee') or article.get('ref_caisse'))}</div></div>
       <div class="field"><b>Dernière réception</b><div>{esc(article.get('derniere_reception_ref'))}</div></div>
     </section>
     <aside class="photo">{photo_html}</aside>

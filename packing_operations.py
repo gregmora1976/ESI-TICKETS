@@ -60,7 +60,7 @@ def register_packing_operations(app, ns):
             for row in db('GET','articles','select=*&esi_id=in.('+ns['_in_filter'](chunk)+')') or []:
                 w=public(row)
                 if w['categorie_metier']=='ARTICLE' and w.get('dossier')==a.get('dossier'):works.append({k:w.get(k,'') for k in ('esi_id','reference','oeuvre_reference','oeuvre_titre','artiste')})
-        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=history(a['esi_id'])[:10])
+        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'reference':a.get('reference_affichee') or a.get('reference'), 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=history(a['esi_id'])[:10])
     @app.post('/api/operateur/action')
     def packing_operator_action():
         identify_required();csrf();d=request.get_json(silent=True) or {};a=getpack(d.get('esi_id'));action=d.get('action');location=str(d.get('location') or '').strip()
@@ -127,7 +127,7 @@ def register_packing_operations(app, ns):
             if fiches: dims=parse_dims([fiches[0].get(k) for k in ('longueur','largeur','hauteur')])
         dims=dims or parse_dims([a.get(k) for k in ('longueur_cm','largeur_cm','hauteur_cm')])
         def fmt(n): return ('%.3f'%n).rstrip('0').rstrip('.').replace('.',',')
-        return dict(esi=a['esi_id'],reference=a.get('reference') or a['esi_id'],dossier=a.get('dossier') or '',projet=a.get('projet') or '',location=last.get('location') or a.get('lieu_stockage') or 'Non renseigné',operation=last.get('label') or 'Aucun scan',state=last.get('state') or 'Non renseigné',movement=last.get('movement_status') or '',dimensions=' × '.join(fmt(v) for v in dims)+' cm' if dims else 'Non renseignées',volume=fmt(math.prod(dims)/1e6)+' m³' if dims else 'Non renseigné',events=events)
+        return dict(esi=a['esi_id'],reference=a.get('reference_affichee') or a.get('reference') or a['esi_id'],dossier=a.get('dossier') or '',projet=a.get('projet') or '',location=last.get('location') or a.get('lieu_stockage') or 'Non renseigné',operation=last.get('label') or 'Aucun scan',state=last.get('state') or 'Non renseigné',movement=last.get('movement_status') or '',dimensions=' × '.join(fmt(v) for v in dims)+' cm' if dims else 'Non renseignées',volume=fmt(math.prod(dims)/1e6)+' m³' if dims else 'Non renseigné',events=events)
 
     @app.get('/packing/historique')
     def packing_history_page():
