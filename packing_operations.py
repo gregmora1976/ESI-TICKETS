@@ -5,7 +5,7 @@ import re, uuid, hmac
 from flask import request, session, g, jsonify, render_template, abort
 
 ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide'}
-LOCATIONS = {'supplier','load','deliver','empty'}
+LOCATIONS = set(ACTIONS)
 EVENT = 'packing_operation_v1'
 
 def register_packing_operations(app, ns):
@@ -64,7 +64,8 @@ def register_packing_operations(app, ns):
             if last.get('action')==action and last.get('location')==location:return jsonify(error='Cette opération est déjà la dernière enregistrée.'),409
             event=dict(id=str(uuid.uuid4()),packing_id=a['esi_id'],dossier=a.get('dossier',''),action=action,label=ACTIONS[action],operator=session['packing_operator'],at=datetime.now(timezone.utc).isoformat(),location=location)
             event['state']='Vide' if action in ('supplier','unpack','empty') else 'Pleine' if action=='pack' else last.get('state','Non renseigné')
-            event['position']='En transit' if action=='load' else location if action in ('supplier','deliver','empty') else last.get('position') or a.get('lieu_stockage','')
+            event['position']=location
+            event['movement_status']='En transit' if action=='load' else ''
             u=user();db('POST','utilisateurs_esi_audit','',[dict(utilisateur_id=u['id'],email=u['email'],evenement=EVENT,details=event)],prefer='return=minimal')
         return jsonify(ok=True,event=event)
     @app.get('/api/packing-projet/historique')

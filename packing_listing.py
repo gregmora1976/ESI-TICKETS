@@ -73,8 +73,8 @@ def register_packing_listing(app, ns):
         for pack in packs:
             e = latest.get(pack['esi_id'])
             if e:
-                pack['location'] = e.get('position') or pack['location']
-                pack['status'] = ' · '.join(filter(None,[e.get('state'),e.get('label')]))
+                pack['location'] = e.get('location') or e.get('position') or pack['location']
+                pack['status'] = ' · '.join(filter(None,[e.get('state'),e.get('label'),e.get('movement_status') or ('En transit' if e.get('action')=='load' else '')]))
                 pack['last_operation'] = e
         packs.sort(key=lambda p:p['reference'])
         return dict(dossier=dossier, identity=ns['_article_dossier_identity'](dossier), packs=packs, articles=[summary(a) for a in articles.values()], total=len(packs), volume=sum(p['volume'] or 0 for p in packs), missing=sum(p['volume'] is None for p in packs))
