@@ -1069,6 +1069,59 @@ def _find_business_container_record(reference, dossier='', wanted_category=''):
     return None
 
 
+def _ensure_article_packing_reference(reference, dossier, identity, allow_create=False):
+    """Resolve an existing packing or explicitly create a standalone inventory record."""
+    reference = _as_text(reference).strip()
+    dossier = _as_text(dossier).strip()
+    if not reference:
+        return ''
+    if not dossier:
+        raise ValueError('Le dossier est obligatoire pour associer un Packing.')
+    existing = _find_business_container_record(reference, dossier, 'PACKING')
+    if existing:
+        return existing['reference']
+    canonical = _packing_reference(dossier, reference)
+    if not canonical.upper().startswith(('C-' + dossier + '-').upper()) or not _packing_local_number(dossier, canonical):
+        raise ValueError('La référence du Packing doit correspondre au dossier de l’article.')
+    # A packing ticket may exist even if its inventory record is missing.
+    offset = 0
+    matches = []
+    while True:
+        tickets = supabase_rest_request('GET', 'tickets',
+            'select=*&module=eq.' + urllib.parse.quote('Fiche de caisse', safe='') +
+            '&dossier=eq.' + urllib.parse.quote(dossier, safe='') +
+            '&order=id.asc&limit=100&offset=' + str(offset)) or []
+        matches.extend(t for t in tickets if _packing_reference(dossier, t.get('ref')).casefold() == canonical.casefold())
+        if len(tickets) < 100:
+            break
+        offset += len(tickets)
+    if len(matches) > 1:
+        raise ValueError('Plusieurs tickets correspondent à ce Packing.')
+    if matches:
+        ticket = load_ticket(matches[0]['id'])
+        if not ticket:
+            raise RuntimeError('Impossible de charger le ticket Packing existant.')
+        record, _ = _ensure_packing_article_record(ticket)
+        if not record:
+            raise RuntimeError('Impossible de synchroniser le Packing existant.')
+        return record['reference']
+    if not allow_create:
+        raise MissingArticlePacking(canonical)
+    now = datetime.now().isoformat()
+    payload = dict(ticket_id=None, source_module='Création manuelle', source_index=None,
+        unit_index=1, type_objet='CONTENANT', reference=canonical, description='Packing',
+        dossier=dossier, client=identity.get('client') or '', projet=identity.get('projet') or '',
+        ref_caisse='', statut_logistique='Créé', created_at=now, updated_at=now,
+        raw_json={'source':'creation_manuelle','article_fields':{'categorie_metier':'PACKING',
+            'packing_reference':canonical,'charge_projet':identity.get('charge_projet') or ''}})
+    payload['search_text'] = _article_search_text(payload)
+    return _create_article_record(payload)['reference']
+
+
+class MissingArticlePacking(ValueError):
+    pass
+
+
 def _relation_summary(row):
     if not row:
         return None
@@ -2499,7 +2552,7 @@ function ensureManualCreateUI(){
       statut_douanier:String(el('manualStatutDouanier').value||'').trim(),ima_numero:String(el('manualImaNumero').value||'').trim(),ima_date:String(el('manualImaDate').value||'').trim()
     };
     const save=el('manualArticleSave');save.disabled=true;save.textContent='Création…';
-    try{const r=await fetch('/api/articles/manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const text=await r.text();let d={};try{d=text?JSON.parse(text):{}}catch(e){}if(!r.ok)throw new Error(d.error||'Impossible de créer l’article');const esi=(d.article&&d.article.esi_id)||d.esi_id||'';closeModal();if(typeof load==='function')await load();if(esi&&typeof openArticleDetail==='function')await openArticleDetail(esi);else alert('Article créé'+(esi?' : '+esi:''));}
+    try{const r=await fetch('/api/articles/manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const text=await r.text();let d={};try{d=text?JSON.parse(text):{}}catch(e){}if(r.status===409&&d.missing_packing){if(!confirm('Le Packing '+d.missing_packing+' n’existe pas. Le créer et y rattacher cet article ?'))return;payload.create_missing_packing=true;const rr=await fetch('/api/articles/manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});d=await rr.json();if(!rr.ok)throw new Error(d.error||'Impossible de créer le Packing');}else if(!r.ok)throw new Error(d.error||'Impossible de créer l’article');const esi=(d.article&&d.article.esi_id)||d.esi_id||'';closeModal();if(typeof load==='function')await load();if(esi&&typeof openArticleDetail==='function')await openArticleDetail(esi);else alert('Article créé'+(esi?' : '+esi:''));}
     catch(e){alert(e.message||'Impossible de créer l’article')}finally{save.disabled=false;save.textContent="Créer l'article"}
   };
 }
@@ -2849,12 +2902,18 @@ def api_article_create_manual():
 
     try:
         with _ARTICLE_LOCK:
+            if categorie_metier in ('ARTICLE', 'PRE-PACKING') and payload['ref_caisse']:
+                payload['ref_caisse'] = _ensure_article_packing_reference(payload['ref_caisse'], dossier,
+                    {'client':client, 'projet':projet, 'charge_projet':charge_projet}, data.get('create_missing_packing') is True)
+                payload['search_text'] = _article_search_text(payload)
             article = _create_article_record(payload)
         return jsonify({
             'ok': True,
             'esi_id': article.get('esi_id'),
             'article': article,
         }), 201
+    except MissingArticlePacking as e:
+        return jsonify({'ok':False, 'missing_packing':str(e), 'error':'Packing inexistant : ' + str(e)}), 409
     except Exception as e:
         print(f"[ARTICLE MANUEL] Création impossible : {e}")
         return jsonify({'ok': False, 'error': str(e)}), 500
@@ -4102,10 +4161,10 @@ def api_articles_bulk_update():
                     if patch['reference'] not in (current.get('reference'), raw['packing_external_reference']):
                         raise ValueError('Modifiez la référence externe depuis Gestion Packing.')
                     patch.pop('reference', None)
-                if patch.get('ref_caisse') and patch['ref_caisse'] != current.get('ref_caisse'):
-                    target = _find_business_container_record(patch['ref_caisse'], patch.get('dossier') or current.get('dossier'), 'PACKING')
-                    if target:
-                        patch['ref_caisse'] = target['reference']
+                if 'ref_caisse' in patch and patch['ref_caisse'] and (clean_changes.get('categorie_metier') or current_public.get('categorie_metier')) in ('ARTICLE', 'PRE-PACKING'):
+                    identity = {k: clean_changes.get(k, current_public.get(k)) for k in ('client','projet','charge_projet')}
+                    patch['ref_caisse'] = _ensure_article_packing_reference(patch['ref_caisse'],
+                        patch.get('dossier') or current.get('dossier'), identity, data.get('create_missing_packing') is True)
 
                 extra = raw.get('article_fields') if isinstance(raw.get('article_fields'), dict) else {}
                 extra = dict(extra or {})
@@ -4942,6 +5001,9 @@ def api_article_detail(esi_id):
             detail['linked_packing'] = _relation_summary(
                 _find_business_container_record(packing_ref, article.get('dossier'), 'PACKING')
             )
+
+    if article_category == 'PACKING' and not ticket:
+        detail['packing_articles'] = _linked_articles_for_ticket({'dossier':article.get('dossier'), 'ref':article.get('reference')})
 
     if ticket:
         detail["ticket"] = {
