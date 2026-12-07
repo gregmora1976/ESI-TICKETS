@@ -613,9 +613,10 @@ function renderArticleDetail(d,editing=false){
 async function saveArticleDetailEdits(){
   const esi=articleDetailState.esi,detail=articleDetailState.detail||{},a=detail.article||{},btn=document.getElementById('articleSaveEditBtn');
   const changes={};document.querySelectorAll('[data-article-field]').forEach(el=>{changes[el.dataset.articleField]=el.value});
+  const createMissing=!!changes.ref_caisse&&confirm('Si le Packing indiqué n’existe pas, souhaitez-vous le créer dans la Base Articles ?');
   if(btn){btn.disabled=true;btn.textContent='Enregistrement…'}
   try{
-    const r=await fetch('/api/articles/bulk-update',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:[esi],changes})}),d=await apiJson(r);
+    const r=await fetch('/api/articles/bulk-update',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:[esi],changes,create_missing_packing:createMissing})}),d=await apiJson(r);
     if(!r.ok&&r.status!==207)throw new Error(d.error||'Impossible de modifier la fiche article');
     if((d.errors||[]).length)throw new Error((d.errors||[])[0].error||'Certaines modifications n’ont pas pu être enregistrées');
 
@@ -648,7 +649,8 @@ function openEditModal(){
 document.getElementById('editSelectedBtn').onclick=openEditModal;document.getElementById('editModalClose').onclick=closeEditModal;document.getElementById('editCancelBtn').onclick=closeEditModal;document.getElementById('editModalBackdrop').addEventListener('click',e=>{if(e.target.id==='editModalBackdrop')closeEditModal()});
 document.getElementById('editSaveBtn').onclick=async()=>{
   const ids=selectedEsiIds(),changes={};document.querySelectorAll('.edit-apply:checked').forEach(cb=>{const field=cb.dataset.field,input=document.querySelector(`.edit-value[data-field="${field}"]`);changes[field]=input?input.value:''});if(!Object.keys(changes).length){alert('Coche au moins un champ à modifier.');return}
-  const btn=document.getElementById('editSaveBtn');btn.disabled=true;btn.textContent='Enregistrement…';try{const r=await fetch('/api/articles/bulk-update',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:ids,changes})}),d=await apiJson(r);if(!r.ok&&r.status!==207)throw new Error(d.error||'Erreur de modification');let msg=`${d.updated_count||0} article(s) modifié(s).`;if((d.errors||[]).length)msg+=`\nErreurs : ${(d.errors||[]).length}`;alert(msg);closeEditModal();await load();updateSelectionActions()}catch(e){alert(e.message||'Erreur de modification.')}finally{btn.disabled=false;btn.textContent='Enregistrer'}
+  const createMissing=!!changes.ref_caisse&&confirm('Si un Packing indiqué n’existe pas, souhaitez-vous le créer dans la Base Articles ?');
+  const btn=document.getElementById('editSaveBtn');btn.disabled=true;btn.textContent='Enregistrement…';try{const r=await fetch('/api/articles/bulk-update',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:ids,changes,create_missing_packing:createMissing})}),d=await apiJson(r);if(!r.ok&&r.status!==207)throw new Error(d.error||'Erreur de modification');let msg=`${d.updated_count||0} article(s) modifié(s).`;if((d.errors||[]).length)msg+=`\nErreurs : ${(d.errors||[]).length}`;alert(msg);closeEditModal();await load();updateSelectionActions()}catch(e){alert(e.message||'Erreur de modification.')}finally{btn.disabled=false;btn.textContent='Enregistrer'}
 };
 document.getElementById('deleteSelectedBtn').onclick=async()=>{
   const ids=selectedEsiIds();if(!ids.length)return;if(!confirm(`Supprimer définitivement ${ids.length} article${ids.length>1?'s':''} ?\n\nLes articles déjà liés à un ticket ou à une réception seront protégés et ne seront pas supprimés.`))return;
