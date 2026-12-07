@@ -911,6 +911,9 @@ def _article_row_to_public(row):
             category = "ARTICLE"
     row["categorie_metier"] = category
     row["reference_affichee"] = (_as_text(raw.get("packing_external_reference")).strip() if category == "PACKING" else "") or _as_text(row.get("reference")).strip()
+    if category == "PACKING":
+        # La reference technique actuelle prime sur les anciennes copies JSON.
+        row['packing_reference'] = _as_text(row.get('reference')).strip() or row.get('packing_reference', '')
 
     # Un element physiquement sorti n'est plus considere comme stocke dans l'entrepot.
     # Cette normalisation rend aussi coherents les anciens enregistrements de sortie
@@ -4172,6 +4175,31 @@ def api_articles_bulk_update():
                     if field in _ARTICLE_EXTRA_FIELDS:
                         extra[field] = value
 
+                packing_old_refs = set()
+                if current_public.get('categorie_metier') == 'PACKING' and not raw.get('packing_external_reference') and 'reference' in patch:
+                    old_ref = _as_text(current.get('reference')).strip()
+                    dossier = _as_text(patch.get('dossier') or current.get('dossier')).strip()
+                    new_ref = _packing_reference(dossier, patch['reference'])
+                    if not new_ref:
+                        raise ValueError('La référence du Packing est obligatoire.')
+                    if current.get('ticket_id') and new_ref != old_ref:
+                        raise ValueError('Modifiez la référence depuis le ticket Packing associé.')
+                    other = _find_business_container_record(new_ref, dossier, 'PACKING')
+                    if other and other.get('esi_id') != esi_id:
+                        raise ValueError('Cette référence Packing existe déjà dans le dossier.')
+                    patch['reference'] = new_ref
+                    for previous in (old_ref, raw.get('packing_reference'), extra.get('packing_reference')):
+                        previous = _as_text(previous).strip()
+                        if previous and previous != new_ref:
+                            owner = _find_business_container_record(previous, dossier, 'PACKING')
+                            if not owner or owner.get('esi_id') == esi_id:
+                                packing_old_refs.add(previous)
+                    raw['packing_reference'] = new_ref
+                    raw['packing_local_number'] = _packing_local_number(dossier, new_ref)
+                    extra['packing_reference'] = new_ref
+                    raw['article_fields'] = extra
+                    patch['raw_json'] = raw
+
                 # Les volumes et surfaces sont toujours dérivés des dimensions en cm.
                 dims_changed = any(k in clean_changes for k in ('longueur_cm', 'largeur_cm', 'hauteur_cm'))
                 if dims_changed:
@@ -4206,6 +4234,25 @@ def api_articles_bulk_update():
                     'PATCH', 'articles', f'esi_id=eq.{safe_esi}',
                     patch, prefer='return=minimal'
                 )
+                # Preserve direct Article / Pre-Packing links when renaming a manual Packing.
+                for previous in sorted(packing_old_refs):
+                    offset = 0
+                    # Read first, then update, so pagination cannot skip modified rows.
+                    linked_rows = []
+                    while True:
+                        batch = supabase_rest_request('GET', 'articles', 'select=*&ref_caisse=eq.' + urllib.parse.quote(previous, safe='') + '&order=esi_id.asc&limit=100&offset=' + str(offset)) or []
+                        linked_rows.extend(batch)
+                        if len(batch) < 100:
+                            break
+                        offset += len(batch)
+                    for linked in linked_rows:
+                        if _article_row_to_public(linked).get('categorie_metier') not in ('ARTICLE', 'PRE-PACKING'):
+                            continue
+                        if _as_text(linked.get('dossier')).strip() != _as_text(current.get('dossier')).strip():
+                            continue
+                        linked_patch = {'ref_caisse': patch['reference'], 'updated_at': now}
+                        linked_patch['search_text'] = _article_search_text(dict(linked, **linked_patch))
+                        supabase_rest_request('PATCH', 'articles', 'esi_id=eq.' + urllib.parse.quote(linked['esi_id'], safe='-'), linked_patch, prefer='return=minimal')
                 updated.append(esi_id)
                 dossier_after = _as_text(merged.get('dossier')).strip()
                 if dossier_after:
@@ -5258,7 +5305,7 @@ def _packing_identification_label(article):
         raise ValueError('Identifiant ESI du Packing manquant')
     return {
         'titre': 'PACKING',
-        'principal': _as_text((article.get('raw_json') or {}).get('packing_external_reference') or article.get('packing_reference') or article.get('reference') or article.get('ref_caisse') or esi_id).strip(),
+        'principal': _as_text(article.get('reference_affichee') or article.get('reference') or article.get('packing_reference') or article.get('ref_caisse') or esi_id).strip(),
         'dossier': _as_text(article.get('dossier')).strip(),
         'client': _as_text(article.get('client')).strip(),
         'charge_projet': _as_text(article.get('charge_projet')).strip(),
@@ -5330,7 +5377,7 @@ def api_article_single_label(esi_id):
         pdf_bytes = _build_labels_pdf_bytes([label], kind='colis')
         filename = f"{safe_filename(prepacking_ref)}_etiquette_pre_packing.pdf"
     elif category == 'PACKING':
-        packing_ref = _as_text((article.get('raw_json') or {}).get('packing_external_reference') or article.get('packing_reference') or article.get('reference') or article.get('ref_caisse')).strip()
+        packing_ref = _as_text(article.get('reference_affichee') or article.get('reference') or article.get('packing_reference') or article.get('ref_caisse')).strip()
         if not packing_ref:
             packing_ref = esi_id
         packing_type = _as_text(article.get('packing_type')).strip()
