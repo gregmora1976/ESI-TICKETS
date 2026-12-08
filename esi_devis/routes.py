@@ -1,6 +1,7 @@
 """Flask bridge for the existing ESI DEVIS request handlers, without a second server."""
 from io import BytesIO
 import json
+from decimal import Decimal, InvalidOperation
 from flask import Blueprint, Response, g, request, jsonify, current_app
 from urllib.parse import quote
 import os
@@ -22,6 +23,24 @@ def prefix_notice_links(value):
     return value
 
 
+def apply_prices(result, overrides):
+    if not isinstance(overrides, dict) or set(overrides) - {'prix_achat', 'prix_cession'}:
+        raise ValueError('Tarifs invalides')
+    updated = dict(result)
+    for key, raw in overrides.items():
+        try:
+            value = Decimal(str(raw))
+            if not value.is_finite() or not 0 <= value <= 1000000000 or value != value.to_integral_value():
+                raise ValueError('Tarifs en euros entiers positifs ou nuls requis')
+        except (InvalidOperation, TypeError):
+            raise ValueError('Tarif invalide') from None
+        updated[key] = int(value)
+    if overrides:
+        updated['prix_vente'] = updated['prix_achat']
+        updated['marge_cession_percent'] = round((updated['prix_cession'] / updated['prix_achat'] - 1) * 100, 4) if updated['prix_achat'] else None
+    return updated
+
+
 def fabrication_response(pdf, sheet, data, result, info, adjustments, create_ticket):
     dossier = str(info.get('dossier') or '').strip()
     numero = str(info.get('numero') or '').strip()
@@ -31,7 +50,7 @@ def fabrication_response(pdf, sheet, data, result, info, adjustments, create_tic
     if create_ticket is True:
         if not clean(dossier) or not clean(numero):
             raise ValueError('Renseignez le N° dossier et le N° caisse avant de créer le ticket.')
-        return current_app.extensions['esi_fabrication_ticket'](sheet, data, legacy.enrich_result_with_cession(result), info, adjustments, pdf, filename)
+        return current_app.extensions['esi_fabrication_ticket'](sheet, data, (result if sheet == 'Objet 1' and 'prix_achat' in result and 'prix_cession' in result else legacy.enrich_result_with_cession(result)), info, adjustments, pdf, filename)
     return Response(pdf, mimetype='application/pdf', headers={
         'Cache-Control': 'no-store',
         'Content-Disposition': "attachment; filename*=UTF-8''" + quote(filename, safe=''),
@@ -121,6 +140,7 @@ def dispatch(subpath):
             if not isinstance(data, dict) or not isinstance(info, dict):
                 raise ValueError('Données invalides')
             result = apply_dimensions(legacy.calculate_sheet('Objet 1', data), payload.get('dimensions_override', {}))
+            result = apply_prices(legacy.enrich_result_with_cession(result), payload.get('prices_override', {}))
             adjustments = payload.get('adjustments', {})
             pdf = generate_pdf(data, result, info, adjustments)
             response = fabrication_response(pdf, 'Objet 1', data, result, info, adjustments, payload.get('create_ticket'))
