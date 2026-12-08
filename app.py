@@ -7992,6 +7992,14 @@ def _match_reception_refs_to_tickets(references):
 # Référentiels métier : chargés de projet, clients, contacts
 # -----------------------------------------------------------------------------
 REFERENTIELS = {
+    "suppliers": {
+        "table": "suppliers",
+        "allowed": ["nom", "contact_nom", "email", "email_cc", "observations", "actif"],
+        "search": ["nom", "contact_nom", "email"],
+        "required": ["nom", "email"],
+        "defaults": {"actif": True},
+        "order": "nom.asc"
+    },
     "project-managers": {
         "table": "project_managers",
         "allowed": ["nom", "email", "telephone", "actif"],
@@ -8118,11 +8126,20 @@ def _clean_referentiel_payload(kind, data, partial=False):
         if missing:
             raise ValueError("Champ obligatoire manquant : " + ", ".join(missing))
 
+    if kind == "suppliers":
+        for field in ("email", "email_cc"):
+            if field in payload and (payload[field] or field == "email"):
+                if not re.fullmatch(r"[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+", payload[field]):
+                    raise ValueError("Adresse email invalide : " + field)
+        if "nom" in payload and not payload["nom"]:
+            raise ValueError("Nom obligatoire")
     return payload
 
 
 @app.route('/api/referentiels/<kind>', methods=['GET'])
 def api_list_referentiel(kind):
+    if kind == 'suppliers' and (getattr(g, 'esi_user', None) or {}).get('profil') not in ('ADMIN', 'GESTIONNAIRE'):
+        return jsonify(error='Accès interdit'), 403
     cfg = _referentiel_config(kind)
     q = (request.args.get('q') or '').strip()
     include_inactive = request.args.get('include_inactive') == '1'
@@ -14091,6 +14108,90 @@ def api_ticket_notification_eml(ticket_id):
     )
 
 
+def _supplier_order_message(ticket, supplier, files):
+    """Build an unsent external order; never use the internal notification body."""
+    fiche = ticket.get('fiche') or {}
+    price = _as_text(fiche.get('prixAchat')).strip().replace('€', '').strip()
+    if not re.fullmatch(r"[0-9]+(?:[ .,][0-9]+)*", price):
+        raise ValueError("Prix d'achat manquant ou invalide.")
+    date = _as_text(ticket.get('dateEmballage')).strip()
+    try:
+        date = datetime.strptime(date, '%Y-%m-%d').strftime('%d/%m/%Y')
+    except ValueError:
+        raise ValueError('Date de mise à disposition invalide.')
+    ref = _packing_reference(ticket.get('dossier'), ticket.get('ref'))
+    if not ref or _as_text(ticket.get('dossier')).strip() in ('', '-') or _as_text(ticket.get('ref')).strip() in ('', '-'):
+        raise ValueError('Référence caisse manquante.')
+    ref = ref[2:] if ref.upper().startswith('C-') else ref
+    if not files:
+        raise ValueError('Sélectionnez la fiche de fabrication PDF.')
+    msg = EmailMessage()
+    msg['To'] = supplier['email']
+    if supplier.get('email_cc'):
+        msg['Cc'] = supplier['email_cc']
+    msg['Subject'] = 'ESI - Commande caisse ' + ref
+    msg['X-Unsent'] = '1'
+    msg['Date'] = formatdate(localtime=True)
+    msg['Message-ID'] = make_msgid(domain='esi-tickets.local')
+    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n")
+    esc = html.escape
+    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br>Merci de bien prendre en compte la commande suivante :<br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br>Bien cordialement,<br></body></html>", subtype='html')
+    for name, content in files:
+        if not content.startswith(b'%PDF-'):
+            raise ValueError('Le document sélectionné ne correspond pas à un PDF.')
+        msg.add_attachment(content, maintype='application', subtype='pdf', filename=name)
+    return msg
+
+
+@app.route('/api/tickets/<ticket_id>/supplier-order-history')
+def api_supplier_order_history(ticket_id):
+    if (getattr(g, 'esi_user', None) or {}).get('profil') not in ('ADMIN', 'GESTIONNAIRE'):
+        return jsonify(error='Accès interdit'), 403
+    rows = supabase_rest_request('GET', 'supplier_order_history', 'select=prepared_at,prepared_by,recipient,files&ticket_id=eq.' + urllib.parse.quote(ticket_id, safe='') + '&order=prepared_at.desc&limit=50') or []
+    return jsonify(rows)
+
+
+@app.route('/api/tickets/<ticket_id>/supplier-order-eml', methods=['POST'])
+def api_supplier_order_eml(ticket_id):
+    user = getattr(g, 'esi_user', None) or {}
+    if user.get('profil') not in ('ADMIN', 'GESTIONNAIRE'):
+        return jsonify(error='Accès interdit'), 403
+    ticket = load_ticket(ticket_id)
+    if not ticket:
+        return jsonify(error='Ticket introuvable'), 404
+    if ticket.get('module') != 'Fiche de caisse' or ticket.get('status') != 'Terminé':
+        return jsonify(error='Le Packing doit être terminé.'), 400
+    supplier_id = _as_text(ticket.get('supplierId')).strip()
+    if not supplier_id:
+        return jsonify(error='Sélectionnez le fournisseur dans la fiche Packing et enregistrez-la.'), 400
+    try:
+        rows = supabase_rest_request('GET', 'suppliers', 'select=*&actif=eq.true&id=eq.' + urllib.parse.quote(supplier_id, safe='')) or []
+        if len(rows) != 1 or not rows[0].get('email'):
+            raise ValueError('Fournisseur inactif ou adresse email manquante.')
+        data = request.get_json(silent=True) or {}
+        names = data.get('files')
+        if not isinstance(names, list) or not names or any(not isinstance(n, str) for n in names):
+            raise ValueError('Sélectionnez la fiche de fabrication PDF.')
+        attachments = []
+        for name in dict.fromkeys(names):
+            f = _find_file_info(ticket, name, 'gestionnaire')
+            if not f or not f.get('path') or not name.lower().endswith('.pdf'):
+                raise ValueError('Fiche PDF introuvable.')
+            attachments.append((name, supabase_download_bytes(f['path'])))
+        msg = _supplier_order_message(ticket, rows[0], attachments)
+        # Record preparation only, never infer that Outlook has sent the message.
+        supabase_rest_request('POST', 'supplier_order_history', '', {
+            'ticket_id': ticket_id, 'supplier_id': supplier_id, 'prepared_by': user.get('email') or '',
+            'recipient': rows[0]['email'], 'files': list(dict.fromkeys(names))
+        }, prefer='return=minimal')
+        return send_file(BytesIO(msg.as_bytes()), as_attachment=True, download_name='commande_' + safe_filename(ticket_id) + '.eml', mimetype='message/rfc822')
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        app.logger.exception('Préparation commande fournisseur')
+        return jsonify(error='Impossible de préparer la commande fournisseur.'), 500
+
+
 @app.route('/api/tickets/<ticket_id>/manager-sheet', methods=['POST'])
 def api_manager_sheet(ticket_id):
     ticket = load_ticket(ticket_id)
@@ -14245,7 +14346,7 @@ def api_get_fiche(ticket_id):
     ticket = load_ticket(ticket_id)
     if not ticket:
         return jsonify({'error': 'Ticket introuvable'}), 404
-    return jsonify(ticket.get('fiche', {}))
+    return jsonify({**(ticket.get('fiche') or {}), 'supplierId': ticket.get('supplierId') or ''})
 
 @app.route('/api/tickets/<ticket_id>/fiche', methods=['POST'])
 def api_save_fiche(ticket_id):
@@ -14258,6 +14359,14 @@ def api_save_fiche(ticket_id):
     hauteur = data.get('hauteur', '')
     dimensions_ext = " x ".join([v for v in [longueur, largeur, hauteur] if str(v).strip()])
     ancienne_fiche = ticket.get('fiche') or {}
+    if ticket.get('module') == 'Fiche de caisse' and 'supplierId' in data:
+        supplier_id = _as_text(data.get('supplierId')).strip()
+        if supplier_id:
+            rows = supabase_rest_request('GET', 'suppliers', 'select=id,nom,actif&id=eq.' + urllib.parse.quote(supplier_id, safe='')) or []
+            if len(rows) != 1 or (not rows[0].get('actif') and supplier_id != str(ticket.get('supplierId') or '')):
+                return jsonify(error='Fournisseur indisponible'), 400
+            data['choixCaissier'] = rows[0]['nom']
+        ticket['supplierId'] = supplier_id
     ticket['fiche'] = {
         'longueur': longueur,
         'largeur': largeur,
