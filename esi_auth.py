@@ -268,7 +268,7 @@ def register_security(app, db_request, load_ticket):
                             audit('login', email)
                             if user.get('changement_obligatoire'):
                                 return redirect('/changer-mot-de-passe?next=' + quote(next_path, safe=''))
-                            return redirect('/operateur' if user['profil']=='OPERATEUR' and not next_path.startswith('/article/') else next_path)
+                            return redirect('/operateur' if user['profil']=='OPERATEUR' and not (next_path.startswith('/article/') or urlsplit(next_path).path == '/operateur') else next_path)
                         error = 'Mot de passe incorrect.'
                     else:
                         stage = 'activate'

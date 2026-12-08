@@ -22,21 +22,35 @@ def register_packing_operations(app, ns):
         return u
     def csrf():
         token=session.get('esi_csrf')
-        if not token or not hmac.compare_digest(token,request.headers.get('X-ESI-CSRF','')): abort(403)
+        if not token or not hmac.compare_digest(token,request.headers.get('X-ESI-CSRF','')): abort(403, description='Session de sécurité à renouveler')
     def identify_required():
         user()
-        if not session.get('packing_operator'): abort(403)
-    def getpack(value):
+        if not session.get('packing_operator'): abort(403, description='Identification opérateur requise')
+    def getpack(value, allow_reference=False):
         value=str(value or '').strip()
-        if len(value)>1000: return None
+        if not value or len(value)>1000: return None
         if value.startswith(('https://','http://')):
             path=urlsplit(value).path
             if not path.startswith('/article/'):return None
             value=unquote(path[len('/article/'):])
-        if not re.fullmatch(r'ESI-?\d+',value,re.I):return None
-        rows=db('GET','articles','select=*&esi_id=eq.'+quote(value.upper(),safe='')+'&limit=1') or []
-        if not rows:return None
-        a=public(rows[0]); return a if a['categorie_metier']=='PACKING' else None
+            allow_reference=False
+        if re.fullmatch(r'ESI-?\d+',value,re.I):
+            rows=db('GET','articles','select=*&esi_id=eq.'+quote(value.upper(),safe='')+'&limit=1') or []
+            if rows:
+                a=public(rows[0]); return a if a['categorie_metier']=='PACKING' else None
+        if not allow_reference or len(value)>200 or any(ord(c)<32 for c in value):return None
+        # Exact printed reference, including external packing aliases. Never guess
+        # which packing to use if the same reference exists more than once.
+        found={}
+        for field in ('reference','raw_json->>packing_external_reference'):
+            rows=db('GET','articles','select=*&'+field+'=eq.'+quote(value,safe='')+'&limit=100') or []
+            for row in rows:
+                a=public(row)
+                if a['categorie_metier']=='PACKING' and a.get('reference_affichee')==value:
+                    found[a['esi_id']]=a
+            if len(rows)>=100: raise ValueError('Référence non unique. Utilisez le QR code ou le N° ESI.')
+        if len(found)>1:raise ValueError('Plusieurs caisses portent cette référence. Utilisez le QR code ou le N° ESI.')
+        return next(iter(found.values()),None)
     def history(esi):
         rows=db('GET','utilisateurs_esi_audit','select=date_evenement,details&evenement=eq.'+EVENT+'&details->>packing_id=eq.'+quote(esi,safe='')+'&order=date_evenement.desc&limit=100') or []
         return [r['details'] for r in rows if isinstance(r.get('details'),dict)]
@@ -50,8 +64,10 @@ def register_packing_operations(app, ns):
         session['packing_operator']=first+' '+last;return jsonify(ok=True,operator=session['packing_operator'])
     @app.post('/api/operateur/lookup')
     def packing_operator_lookup():
-        identify_required();csrf();d=request.get_json(silent=True) or {};a=getpack(d.get('code'))
-        if not a:return jsonify(error='QR code ou identifiant Packing inconnu.'),404
+        identify_required();csrf();d=request.get_json(silent=True) or {}
+        try: a=getpack(d.get('code'),allow_reference=True)
+        except ValueError as exc: return jsonify(error=str(exc)),409
+        if not a:return jsonify(error='Caisse introuvable. Vérifiez le N° packing ou utilisez le QR code.'),404
         raw=a.get('raw_json') or {}; ids=set(raw.get('packing_project_article_ids') or [])|set(raw.get('packing_article_esi_ids') or [])
         if a.get('ticket_id'):
             t=ns['load_ticket'](a['ticket_id']) or {};ids.update(x['esi_id'] for x in ns['_packing_article_link_summaries'](t))
