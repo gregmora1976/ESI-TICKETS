@@ -14125,7 +14125,7 @@ def _supplier_order_message(ticket, supplier, files):
     ref = ref[2:] if ref.upper().startswith('C-') else ref
     if not files:
         raise ValueError('Sélectionnez la fiche de fabrication PDF.')
-    msg = EmailMessage()
+    msg = EmailMessage(policy=SMTP)
     msg['To'] = supplier['email']
     if supplier.get('email_cc'):
         msg['Cc'] = supplier['email_cc']
@@ -14133,9 +14133,9 @@ def _supplier_order_message(ticket, supplier, files):
     msg['X-Unsent'] = '1'
     msg['Date'] = formatdate(localtime=True)
     msg['Message-ID'] = make_msgid(domain='esi-tickets.local')
-    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n")
+    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n", charset="utf-8", cte="base64")
     esc = html.escape
-    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br>Merci de bien prendre en compte la commande suivante :<br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br>Bien cordialement,<br></body></html>", subtype='html')
+    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br><br>Merci de bien prendre en compte la commande suivante :<br><br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br><br>Bien cordialement,<br></body></html>", subtype='html', charset='utf-8', cte='base64')
     for name, content in files:
         if not content.startswith(b'%PDF-'):
             raise ValueError('Le document sélectionné ne correspond pas à un PDF.')
