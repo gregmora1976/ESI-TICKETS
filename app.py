@@ -9,6 +9,7 @@ from io import StringIO, BytesIO
 import smtplib
 from email.mime.text import MIMEText
 from email.message import EmailMessage
+from email.policy import SMTP
 from email.utils import formatdate, make_msgid
 from datetime import datetime, timedelta
 import html
