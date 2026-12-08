@@ -14109,7 +14109,7 @@ def api_ticket_notification_eml(ticket_id):
     )
 
 
-def _supplier_order_message(ticket, supplier, files):
+def _supplier_order_message(ticket, supplier, files, sender_email=""):
     """Build an unsent external order; never use the internal notification body."""
     fiche = ticket.get('fiche') or {}
     price = _as_text(fiche.get('prixAchat')).strip().replace('€', '').strip()
@@ -14134,9 +14134,20 @@ def _supplier_order_message(ticket, supplier, files):
     msg['X-Unsent'] = '1'
     msg['Date'] = formatdate(localtime=True)
     msg['Message-ID'] = make_msgid(domain='esi-tickets.local')
-    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n", charset="utf-8", cte="base64")
+    signature_text = ""
+    signature_html = ""
+    has_signature = str(sender_email or "").strip().lower() == "gregory.mora@esi-fineart.com"
+    if has_signature:
+        signature_text = '\nGregory MORA\nDirecteur Technique\nMobile : (+33) 6 74 97 01 31\n\nwww.esi-fine-art.com\n12 avenue du Noyer à la Malice\nZAC de la Butte aux Bergers\n95380 LOUVRES\n'
+        signature_html = '<br><div style="font-family:Aptos,Arial,sans-serif;font-size:12pt;color:black"><p style="margin:0"><b>Gregory MORA</b></p><p style="margin:0">Directeur Technique</p><p style="margin:0">Mobile : (+33) 6 74 97 01 31</p><p style="margin:0">&nbsp;</p><p style="margin:0"><img src="cid:esi-signature-logo@esi-tickets.local" width="237" height="88" alt="ESI" style="vertical-align:bottom"> <img src="cid:esi-signature-ecovadis@esi-tickets.local" width="82" height="82" alt="EcoVadis Bronze" style="vertical-align:bottom"></p><p style="margin:0">&nbsp;</p><p style="margin:0"><a href="http://www.esi-fine-art.com/" style="color:#467886;text-decoration:underline">www.esi-fine-art.com</a></p><p style="margin:0;font-style:italic">12 avenue du Noyer à la Malice<br>ZAC de la Butte aux Bergers<br>95380 LOUVRES</p></div>'
+    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n{signature_text}", charset="utf-8", cte="base64")
     esc = html.escape
-    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br><br>Merci de bien prendre en compte la commande suivante :<br><br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br><br>Bien cordialement,<br></body></html>", subtype='html', charset='utf-8', cte='base64')
+    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br><br>Merci de bien prendre en compte la commande suivante :<br><br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br><br>Bien cordialement,<br>{signature_html}</body></html>", subtype='html', charset='utf-8', cte='base64')
+    if has_signature:
+        signature_assets = Path(__file__).resolve().parent / "static" / "mail_signatures" / "gregory"
+        html_part = msg.get_payload()[-1]
+        for filename, cid in (("image001.png", "esi-signature-logo@esi-tickets.local"), ("image002.png", "esi-signature-ecovadis@esi-tickets.local")):
+            html_part.add_related((signature_assets / filename).read_bytes(), maintype="image", subtype="png", cid=f"<{cid}>", filename=filename, disposition="inline")
     for name, content in files:
         if not content.startswith(b'%PDF-'):
             raise ValueError('Le document sélectionné ne correspond pas à un PDF.')
@@ -14179,7 +14190,7 @@ def api_supplier_order_eml(ticket_id):
             if not f or not f.get('path') or not name.lower().endswith('.pdf'):
                 raise ValueError('Fiche PDF introuvable.')
             attachments.append((name, supabase_download_bytes(f['path'])))
-        msg = _supplier_order_message(ticket, rows[0], attachments)
+        msg = _supplier_order_message(ticket, rows[0], attachments, sender_email=user.get("email"))
         # Record preparation only, never infer that Outlook has sent the message.
         supabase_rest_request('POST', 'supplier_order_history', '', {
             'ticket_id': ticket_id, 'supplier_id': supplier_id, 'prepared_by': user.get('email') or '',
