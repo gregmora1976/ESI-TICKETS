@@ -1,7 +1,7 @@
 """OBJET 1: fabrication sheet from the existing workbook calculation."""
 from datetime import date
 from io import BytesIO
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
 
 from reportlab.lib.colors import HexColor
@@ -34,6 +34,34 @@ def extract_fabrication(read):
         'calage': calage,
         'cuvette': [read(k) for k in ('D39', 'E39', 'F39')] if str(read('C23')).strip().casefold() == 'oui' else None,
     }
+
+
+DIM_KEYS = tuple('dimensions_' + kind + '_' + axis for kind in ('interieures', 'exterieures') for axis in ('longueur', 'epaisseur', 'hauteur'))
+
+
+def apply_dimensions(result, overrides):
+    if not isinstance(overrides, dict) or set(overrides) - set(DIM_KEYS):
+        raise ValueError('Dimensions invalides.')
+    if not overrides:
+        return result
+    updated = dict(result)
+    for key, raw in overrides.items():
+        try:
+            if isinstance(raw, bool):
+                raise ValueError()
+            v = float(str(raw).replace(',', '.'))
+            if not isfinite(v) or not 0 < v <= 100000 or round(v, 2) != v:
+                raise ValueError()
+        except (ValueError, TypeError):
+            raise ValueError('Dimensions : nombres positifs, deux décimales maximum.')
+        updated[key] = ceil(v) if 'exterieures' in key else v
+    for i, axis in enumerate(('longueur', 'epaisseur', 'hauteur')):
+        inner = updated['dimensions_interieures_' + axis]
+        outer = ceil(updated['dimensions_exterieures_' + axis])
+        if inner < float(result['fabrication_objet1']['dimensions'][i]) or outer <= inner:
+            raise ValueError('Dimensions incohérentes : objet ≤ intérieur < extérieur sur chaque axe.')
+    updated['dimensions_calcul_original'] = result.get('dimensions_calcul_original', {k: result[k] for k in DIM_KEYS})
+    return updated
 
 
 def generate_pdf(data, result, info, adjustments):
@@ -84,7 +112,8 @@ def generate_pdf(data, result, info, adjustments):
         text = fmt(text); c.setFont('Helvetica-Bold', size); c.setFillColor(HexColor(color)); c.drawCentredString(x, H-y, text)
 
     c.setFillColor(HexColor('#e2e8f0')); c.rect(0, 0, W, H, fill=1, stroke=0)
-    x, lw, right = 20, 460, 490
+    x, lw, right = 20, 460, 530
+    cw = right-x-10
     rw = W-right-20
     rect(x, 18, W-40, 48, pale)
     c.drawImage(str(Path(__file__).with_name('logo.png')), 28, H-60, width=90, height=37, preserveAspectRatio=True, mask='auto')
@@ -95,7 +124,7 @@ def generate_pdf(data, result, info, adjustments):
     rect(x, 96, lw, 21)
     for i, label in enumerate(('Longueur', 'Largeur', 'Hauteur')):
         center(215+i*100, 110, label)
-    outer = dimensions('exterieures')
+    outer = [ceil(v) for v in dimensions('exterieures')]
     for i, (label, ds) in enumerate([('Objet', f['dimensions']), ('Intérieur', dimensions('interieures')), ('Extérieur', [ceil(v) for v in outer])]):
         y = 117+i*22
         rect(x, y, lw, 22); txt(x+8, y+15, label, 11, True)
@@ -107,45 +136,38 @@ def generate_pdf(data, result, info, adjustments):
     header(right, 76, rw, 'CARACTÉRISTIQUES DE FABRICATION')
     for i, (k, label, v) in enumerate(f['commun']):
         field(right, 96+i*17, rw, 17, label, display(k, v))
-    header(x, 222, lw, 'CALAGE INTÉRIEUR')
+    header(x, 222, cw, 'CALAGE INTÉRIEUR')
     y = 242
     # Reserve room for observations even with all calage rows and a cuvette.
     row_height = 18 if f.get('cuvette') else 21
     for k, label, v in f['calage']:
-        field(x, y, lw, row_height, label, display(k, v), accent=True)
+        field(x, y, cw, row_height, label, display(k, v), accent=True)
         y += row_height
     if f.get('cuvette'):
-        field(x, y, lw, row_height, 'Cuvette intérieure (cm)', ' × '.join(num(v) for v in f['cuvette']))
+        field(x, y, cw, row_height, 'Cuvette intérieure (cm)', ' × '.join(num(v) for v in f['cuvette']))
         y += row_height
     obs = info.get('observations_calage', '')
-    if not isinstance(obs, str) or len(obs) > 240:
-        raise ValueError('Observations du calage : 240 caractères maximum.')
+    if not isinstance(obs, str) or len(obs) > 1200:
+        raise ValueError('Observations du calage : 1200 caractères maximum.')
     obs = obs.replace('\r\n', '\n').replace('\r', '\n').strip()
-    height = 386 - y
-    rect(x, y, lw, height)
+    height = 489 - y
+    rect(x, y, cw, height)
     txt(x+8, y+12, 'Observations', 9, False, muted)
-    lines = [line for part in obs.split('\n') for line in (simpleSplit(part, 'Helvetica-Bold', 9, lw-110) or [''])]
-    if len(lines) > (height-8)//10 or any(c.stringWidth(line, 'Helvetica-Bold', 9) > lw-110 for line in lines):
+    lines = [line for part in obs.split('\n') for line in (simpleSplit(part, 'Helvetica', 10, cw-16) or [''])]
+    if len(lines) > (height-24)//12 or any(c.stringWidth(line, 'Helvetica', 10) > cw-16 for line in lines):
         raise ValueError('Observations du calage trop longues pour la fiche : réduisez le texte ou les retours à la ligne.')
     for i, line_text in enumerate(lines):
-        txt(x+100, y+12+i*10, line_text, 9, True, blue)
+        txt(x+8, y+26+i*12, line_text, 10, False, blue)
 
     header(right, 290, rw, 'DONNÉES LOGISTIQUES')
     l, e, h = outer
     for i, (label, v) in enumerate([('Poids estimatif', num(ceil(result['poids_caisse']))+' kg'), ('Volume', num(l*e*h/1e6)+' m³'), ('Surface au sol', num(l*e/1e4)+' m²'), ('Marquage', 'Français')]):
         field(right, 310+i*19, rw, 19, label, v)
 
-    header(x, 396, W-40, 'IDENTIFICATION DU DOSSIER')
+    header(x, 499, W-40, 'IDENTIFICATION DU DOSSIER')
     width = (W-40-12)/3
     for i, (label, v) in enumerate([('Dossier', val('dossier', data.get('dossier', ''))), ('N° Packing', val('numero')), ('Prêteur', val('preteur')), ('Titre de l’expo', val('exposition')), ('Chargé de projet', val('charge')), ('Date mise à dispo', val('date_dispo'))]):
-        field(x+(i%3)*(width+6), 416+(i//3)*24, width, 24, label, v, split=.43)
-    field(x, 469, W-40, 24, 'Observations fabrication', val('observations'), split=.19)
-    header(x, 500, W-40, 'RÉSERVÉ À LA SOCIÉTÉ ESI - CONTRÔLE QUALITÉ')
-    qw = (W-40-12)/4
-    for i, (label, v) in enumerate([('Poids à vide', '........................ kg'), ('Poids total', '........................ kg'), ('Contrôleur', '........................'), ('Durée', '........................')]):
-        field(x+i*(qw+4), 520, qw, 23, label, v)
-    xx = x
-    for w, label, v in zip((190, 190, W-40-388), ('Débit fournitures', 'Caisse conforme', 'Observations'), ('OUI / NON', 'OUI / NON', '........................................')):
-        field(xx, 547, w, 25, label, v); xx += w+4
+        field(x+(i%3)*(width+6), 519+(i//3)*17, width, 17, label, v, split=.43)
+    field(x, 559, W-40, 18, 'Observations fabrication', val('observations'), split=.19)
     c.showPage(); c.save()
     return b.getvalue()

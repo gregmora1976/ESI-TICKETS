@@ -114,13 +114,13 @@ def dispatch(subpath):
             return jsonify(ok=False, error='Accès technique requis'), 403
         if request.method != 'POST':
             return jsonify(ok=False, error='Méthode non autorisée'), 405
-        from .fiche_objet import generate_pdf
+        from .fiche_objet import generate_pdf, apply_dimensions
         try:
             payload = request.get_json() or {}
             data, info = payload['data'], payload.get('info', {})
             if not isinstance(data, dict) or not isinstance(info, dict):
                 raise ValueError('Données invalides')
-            result = legacy.calculate_sheet('Objet 1', data)
+            result = apply_dimensions(legacy.calculate_sheet('Objet 1', data), payload.get('dimensions_override', {}))
             adjustments = payload.get('adjustments', {})
             pdf = generate_pdf(data, result, info, adjustments)
             response = fabrication_response(pdf, 'Objet 1', data, result, info, adjustments, payload.get('create_ticket'))
