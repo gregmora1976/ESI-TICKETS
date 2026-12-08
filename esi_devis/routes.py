@@ -50,7 +50,7 @@ def fabrication_response(pdf, sheet, data, result, info, adjustments, create_tic
     if create_ticket is True:
         if not clean(dossier) or not clean(numero):
             raise ValueError('Renseignez le N° dossier et le N° caisse avant de créer le ticket.')
-        return current_app.extensions['esi_fabrication_ticket'](sheet, data, (result if sheet == 'Objet 1' and 'prix_achat' in result and 'prix_cession' in result else legacy.enrich_result_with_cession(result)), info, adjustments, pdf, filename)
+        return current_app.extensions['esi_fabrication_ticket'](sheet, data, (result if 'prix_achat' in result and 'prix_cession' in result else legacy.enrich_result_with_cession(result)), info, adjustments, pdf, filename)
     return Response(pdf, mimetype='application/pdf', headers={
         'Cache-Control': 'no-store',
         'Content-Disposition': "attachment; filename*=UTF-8''" + quote(filename, safe=''),
@@ -168,6 +168,9 @@ def dispatch(subpath):
             if not isinstance(data, dict) or not isinstance(info, dict):
                 raise ValueError('Données invalides')
             result = legacy.calculate_sheet('MRT', data)
+            from .fiche_objet import apply_dimensions
+            result = apply_dimensions(result, payload.get('dimensions_override', {}))
+            result = apply_prices(legacy.enrich_result_with_cession(result), payload.get('prices_override', {}))
             adjustments = payload.get('adjustments', {})
             pdf = generate_pdf(data, result, info, adjustments)
             return fabrication_response(pdf, 'MRT', data, result, info, adjustments, payload.get('create_ticket'))
@@ -186,6 +189,9 @@ def dispatch(subpath):
             if not isinstance(data, dict) or not isinstance(info, dict):
                 raise ValueError('Données invalides')
             result = legacy.calculate_sheet('T1', data)
+            from .fiche_objet import apply_dimensions
+            result = apply_dimensions(result, payload.get('dimensions_override', {}))
+            result = apply_prices(legacy.enrich_result_with_cession(result), payload.get('prices_override', {}))
             result = apply_adjustments(result, payload.get('adjustments', {}), payload.get('confirmed', False))
             pdf = generate_pdf(data, result, info)
             return fabrication_response(pdf, 'T1', data, result, info, payload.get('adjustments', {}), payload.get('create_ticket'))
@@ -203,6 +209,9 @@ def dispatch(subpath):
             if not isinstance(data, dict) or not isinstance(info, dict):
                 raise ValueError('Données invalides')
             result = legacy.calculate_sheet('T1-T6', data)
+            from .fiche_objet import apply_dimensions
+            result = apply_dimensions(result, payload.get('dimensions_override', {}))
+            result = apply_prices(legacy.enrich_result_with_cession(result), payload.get('prices_override', {}))
             pdf = generate_pdf(data, result, info, payload.get('adjustments', {}))
             return fabrication_response(pdf, 'T1-T6', data, result, info, payload.get('adjustments', {}), payload.get('create_ticket'))
         except (ValueError, TypeError, KeyError) as exc:

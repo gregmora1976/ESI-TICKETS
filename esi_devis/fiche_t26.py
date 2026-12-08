@@ -1,5 +1,6 @@
 """T2-T6 manufacturing sheet. Text overrides are separate from calculation."""
 from io import BytesIO
+from .fiche_observations import draw_observations
 from math import ceil
 from datetime import date
 from pathlib import Path
@@ -64,7 +65,7 @@ def generate_pdf(data,result,info,adjustments):
         for n,ds in f['cuvettes']:txt(x,y+10,'Cuvette '+str(n)+' — dimensions intérieures L × Ep × H : '+' × '.join(map(fmt,ds))+' cm',9,True);y+=13
     bar(x,y,w,'ŒUVRES ET CALAGES INDIVIDUELS'); y+=22
     # Six cards, two columns, three rows, matching the historical sheet.
-    cw=(w-8)/2; ch=78
+    cw=(w-8)/2; ch=70
     for i,o in enumerate(f['oeuvres']):
         xx=x+(i%2)*(cw+8);yy=y+(i//2)*(ch+5);rect(xx,yy,cw,ch)
         rect(xx,yy,cw,16,pale)
@@ -76,15 +77,13 @@ def generate_pdf(data,result,info,adjustments):
         txt(xx+6,yy+36,'Calage : '+fields['calage'],9,True,blue,cw-12)
         details='   '.join(l+': '+fields[k] for k,l in [('dessous','Dessous'),('dessus','Dessus'),('remplissage','Remplissage'),('bf','BF')] if fields.get(k))
         txt(xx+6,yy+47,details,8,maxw=cw-12)
-        rect(xx,yy+51,cw,27);txt(xx+6,yy+61,'Mousse de base',8,False,'#475569');txt(xx+6,yy+73,fields['base'],10,True,blue,cw*.52);txt(xx+cw*.57,yy+61,'Qté',8);txt(xx+cw*.57,yy+73,fields['qte'],10,True,blue,cw*.17);txt(xx+cw*.77,yy+61,'Dim. (cm)',8);txt(xx+cw*.77,yy+73,fields['dim'],10,True,blue,cw*.21)
+        rect(xx,yy+49,cw,21);txt(xx+6,yy+57,'Mousse de base',8,False,'#475569');txt(xx+6,yy+67,fields['base'],10,True,blue,cw*.52);txt(xx+cw*.57,yy+57,'Qté',8);txt(xx+cw*.57,yy+67,fields['qte'],10,True,blue,cw*.17);txt(xx+cw*.77,yy+57,'Dim. (cm)',8);txt(xx+cw*.77,yy+67,fields['dim'],10,True,blue,cw*.21)
     y+=((len(f['oeuvres'])+1)//2)*(ch+5)
-    # Keep footer fixed on the single page, or move it to a second page if necessary.
-    if y+160>H-12:c.showPage();paint_sheet_background();head();y=68
+    draw_observations(c,H,x,y,w,489-y,info)
+    y=499
     bar(x,y,w,'IDENTIFICATION DU DOSSIER ET DONNÉES LOGISTIQUES — MARQUAGE FRANÇAIS');y+=18
-    l,e,h=[result['dimensions_exterieures_'+a] for a in ('longueur','epaisseur','hauteur')]
+    l,e,h=[ceil(result['dimensions_exterieures_'+a]) for a in ('longueur','epaisseur','hauteur')]
     vals=[('Dossier',info.get('dossier','')),('N° Packing',info.get('numero','')),('Prêteur',info.get('preteur','')),('Titre de l’expo',info.get('exposition','')),('Chargé de projet',info.get('charge','')),('Date mise à dispo',info.get('date_dispo','')),('Poids / Volume / Surface',fmt(ceil(result['poids_caisse']))+' kg / '+fmt(l*e*h/1e6)+' m³ / '+fmt(l*e/1e4)+' m²')]
-    for i,(lab,v) in enumerate(vals):field(x+(i%3)*w/3,y+(i//3)*25,w/3,25,lab,v)
-    y+=75;field(x,y,w,23,'Observations fabrication',info.get('observations',''));y+=25
-    bar(x,y,w,'RÉSERVÉ À LA SOCIÉTÉ ESI - CONTRÔLE QUALITÉ');y+=18
-    for i,lab in enumerate(['Poids à vide','Poids total','Contrôleur','Durée','Débit fournitures','Caisse conforme','Observations']):field(x+i*w/7,y,w/7,24,lab,'OUI / NON' if i in (4,5) else '....................')
+    for i,(lab,v) in enumerate(vals):field(x+(i%4)*w/4,y+(i//4)*25,w/4,25,lab,v)
+    y+=50;field(x,y,w,22,'Observations fabrication',info.get('observations',''));y+=25
     c.showPage();c.save();return b.getvalue()

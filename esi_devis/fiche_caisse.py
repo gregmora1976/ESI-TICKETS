@@ -1,5 +1,6 @@
 """T1 manufacturing sheet, based on the 2026 calculation, with explicit fabrication-only adjustments."""
 from io import BytesIO
+from .fiche_observations import draw_observations
 from math import ceil
 from pathlib import Path
 from datetime import date
@@ -59,7 +60,7 @@ def generate_pdf(data, result, info):
     c.drawImage(str(ROOT/'logo.png'),28,H-60,width=90,height=37,preserveAspectRatio=True,mask='auto')
     txt(140,49,'FICHE DE CAISSE - TABLEAUX',20,True,BLUE)
     txt(655,38,'Version 07',10,True);txt(655,53,date.today().strftime('%d/%m/%Y'),9)
-    x=20; right=490; lw=460; rw=W-right-20
+    x=20; right=555; lw=460; rw=W-right-20
     header(x,76,lw,'DIMENSIONS - cm' )
     for i,label in enumerate(['Longueur','Épaisseur','Hauteur']):txt(190+i*90,110,label,10,True)
     rows=[(' / '.join(v for v in (val('esi').strip(),val('inventaire').strip()) if v) or 'Œuvre',[f[a] for a in ('C29','D29','E29')])]+[(title,[result['dimensions_'+k+'_'+a] for a in ('longueur','epaisseur','hauteur')]) for title,k in [('Intérieur','interieures'),('Extérieur','exterieures')]]
@@ -69,7 +70,7 @@ def generate_pdf(data, result, info):
     header(right,76,rw,'CARACTÉRISTIQUES DE FABRICATION')
     for i,(label,a) in enumerate([('Contreplaqué','C13'),('Barres','C15'),('Valsem','F15'),('Isolant','C17'),('Fermetures','C19'),('Peinture','F19'),('Poignées','C21'),('Tyvek','F21'),('Skis','C23'),('Option','F23')]):
         y=96+i*17;rect(right,y,rw,17,'#f8fafc' if i%2==0 else '#ffffff');field(right+7,y+12,label,display(a),rw-14)
-    header(x,192,lw,'CALAGE INTÉRIEUR')
+    header(x,192,right-x-10,'CALAGE INTÉRIEUR')
     # Two matching white cards; retain the historical conditional fields.
     def positive(v):return isinstance(v,(int,float)) and v>0
     r=[f.get(k) for k in ('C41','D41','E41')]
@@ -80,8 +81,8 @@ def generate_pdf(data, result, info):
         details.append('BF : '+str(display('C39',num(f['C39'])))+' x '+str(display('E39',num(f['E39'])))+' cm')
     show_dd=f['B34'] in ('Bandes de mousse','Sous verre / bandes de mousse','Mousse à ras')
     y=212
-    h=46+(22 if show_dd else 0)+(15 if f['B34']=='Mousse à ras' else 0)+15*len(details)
-    rect(x,y,lw,h,'#ffffff')
+    h=46+(22 if show_dd else 0)+(15 if f['B34']=='Mousse à ras' else 0)+15*len(details)+ (8 if show_dd or details else 0)
+    rect(x,y,right-x-10,h,'#ffffff')
     txt(x+10,y+15,'Type de calage',9,False,'#475569')
     txt(x+10,y+33,display('B34'),12,True,BLUE,maxw=lw-20)
     yy=y+49
@@ -94,33 +95,26 @@ def generate_pdf(data, result, info):
     for detail in details:
         txt(x+10,yy,detail,10,maxw=lw-20);yy+=15
     y+=h+6
-    rect(x,y,lw,46,'#ffffff')
+    rect(x,y,right-x-10,46,'#ffffff')
     for offset,label in [(0,'Mousse de base'),(280,'Qté'),(360,'Dim. (cm)')]:
         txt(x+10+offset,y+15,label,9,False,'#475569')
     txt(x+10,y+33,display('B38','PU' if str(f['F23']).lower()=='a plat + chapeau' else f['B38']),12,True,BLUE,maxw=260)
     if str(f['F23']).lower()!='a plat + chapeau':
         txt(x+290,y+33,display('F38',num(f['F38'])),12,True,BLUE,maxw=70)
         txt(x+370,y+33,display('C38',num(f['C38'])),12,True,BLUE,maxw=80)
+    draw_observations(c,H,x,y+50,right-x-10,489-y-50,info)
     header(right,274,rw,'DONNÉES LOGISTIQUES')
-    l,e,h=rows[-1][1]
+    l,e,h=map(ceil,rows[-1][1])
     for i,(label,v) in enumerate([('Poids estimatif',num(ceil(result['poids_caisse']))+' kg'),('Volume',num(l*e*h/1e6)+' m³'),('Surface au sol',num(l*e/1e4)+' m²'),('Marquage','Français')]):
         y=294+i*23;rect(right,y,rw,23,'#f8fafc' if i%2==0 else '#ffffff');field(right+7,y+15,label,v,rw-14)
     # Historical identification block at bottom of the technical sheet.
-    header(x,396,W-40,'IDENTIFICATION DU DOSSIER')
+    header(x,499,W-40,'IDENTIFICATION DU DOSSIER')
     width=(W-40-12)/3
     for i,(label,v) in enumerate([('Dossier',val('dossier',data.get('dossier',''))),('N° Packing',val('numero')),('Prêteur',val('preteur')),('Titre de l’expo',val('exposition')),('Chargé de projet',val('charge')),('Date mise à dispo',val('date_dispo'))]):
         col=i%3; row=i//3
-        xx=x+col*(width+6); yy=416+row*24
-        rect(xx,yy,width,24,'#f8fafc');field(xx+7,yy+15,label,v,width-14)
-    rect(x,469,W-40,24,'#ffffff')
-    txt(x+7,484,'Observations fabrication :',9,False,'#475569')
-    txt(x+130,484,val('observations'),9,True,maxw=W-177)
-    header(x,500,W-40,'RÉSERVÉ À LA SOCIÉTÉ ESI - CONTRÔLE QUALITÉ')
-    qw=(W-40-12)/4
-    for i,(label,v) in enumerate([('Poids à vide','........................ kg'),('Poids total','........................ kg'),('Contrôleur','........................'),('Durée','........................')]):
-        xx=x+i*(qw+4); rect(xx,520,qw,23,'#ffffff');field(xx+6,535,label,v,qw-12)
-    widths=[190,190,W-40-388]
-    xx=x
-    for w,label,v in zip(widths,['Débit fournitures','Caisse conforme','Observations'],['OUI / NON','OUI / NON','........................................']):
-        rect(xx,547,w,25,'#ffffff');field(xx+6,563,label,v,w-12);xx+=w+4
+        xx=x+col*(width+6); yy=519+row*17
+        rect(xx,yy,width,17,'#f8fafc');field(xx+7,yy+12,label,v,width-14)
+    rect(x,559,W-40,18,'#ffffff')
+    txt(x+7,571,'Observations fabrication :',9,False,'#475569')
+    txt(x+130,571,val('observations'),9,True,maxw=W-177)
     c.showPage();c.save();return b.getvalue()

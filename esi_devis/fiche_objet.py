@@ -55,10 +55,19 @@ def apply_dimensions(result, overrides):
         except (ValueError, TypeError):
             raise ValueError('Dimensions : nombres positifs, deux décimales maximum.')
         updated[key] = ceil(v) if 'exterieures' in key else v
+    works = []
+    if 'fabrication_objet1' in result:
+        works = [result['fabrication_objet1']['dimensions']]
+    elif 'fabrication_t1' in result:
+        works = [[result['fabrication_t1'][k] for k in ('C29','D29','E29')]]
+    elif 'fabrication_t26' in result:
+        works = [o['dimensions'] for o in result['fabrication_t26']['oeuvres']]
+    elif 'fabrication_mrt' in result and result['fabrication_mrt']['B19'] != 'Dimensions ext MRT existant':
+        works = [[result['fabrication_mrt'][k] for k in ('C19','D19','E19')]]
     for i, axis in enumerate(('longueur', 'epaisseur', 'hauteur')):
         inner = updated['dimensions_interieures_' + axis]
         outer = ceil(updated['dimensions_exterieures_' + axis])
-        if inner < float(result['fabrication_objet1']['dimensions'][i]) or outer <= inner:
+        if any(inner < float(work[i]) for work in works) or outer <= inner:
             raise ValueError('Dimensions incohérentes : objet ≤ intérieur < extérieur sur chaque axe.')
     updated['dimensions_calcul_original'] = result.get('dimensions_calcul_original', {k: result[k] for k in DIM_KEYS})
     return updated
