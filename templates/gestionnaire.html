@@ -195,7 +195,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
               <button class="btn secondary" id="validateAllerVoirBtn" type="button">Valider + calendrier</button>
               <button class="btn secondary" id="openAVTerrainBtn" type="button" style="display:none">Compte Rendu Visite</button><a id="openAVPdfLink" class="btn secondary" target="_blank" style="display:none">Compte rendu PDF</a>
               <button class="btn secondary" id="exportPdfBtn" type="button">Exporter PDF</button>
-              <button class="btn primary" id="notifyBtn" type="button" style="display:none">Envoyer Notif</button>
+              <button class="btn primary" id="notifyBtn" type="button" style="display:none">Transmettre</button>
               <button class="btn secondary" id="editTicketBtn" type="button">Modifier</button>
               <button class="btn primary" id="saveTicketBtn" type="button" style="display:none">Enregistrer</button>
               <button class="btn secondary" id="cancelEditBtn" type="button" style="display:none">Annuler</button>
@@ -222,7 +222,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
     <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;">
       <div>
         <div class="section-title" id="referentielsTitle" style="margin-bottom:6px">Référentiels</div>
-        <div class="small">Créer et gérer les fiches utilisées par l’application : chargés de projet, clients et contacts.</div>
+        <div class="small">Créer et gérer les fiches utilisées par l’application : chargés de projet, clients, contacts et fournisseurs.</div>
       </div>
       <button class="btn secondary" id="closeReferentielsBtn" type="button">Fermer</button>
     </div>
@@ -231,6 +231,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
       <button class="ref-tab active" type="button" data-ref-kind="project-managers">Chargés de projet</button>
       <button class="ref-tab" type="button" data-ref-kind="clients">Clients</button>
       <button class="ref-tab" type="button" data-ref-kind="contacts">Contacts</button>
+      <button class="ref-tab" type="button" data-ref-kind="suppliers">Fournisseurs</button>
     </div>
     <div class="ref-layout">
       <div>
@@ -254,6 +255,15 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
 </div>
 
 
+<dialog id="supplierTransmission" style="border:1px solid #dbe7f0;border-radius:16px;padding:24px;width:min(560px,90vw);">
+  <h2>Transmission du Packing</h2>
+  <p>Les mails sont préparés séparément et restent à envoyer dans Outlook.</p>
+  <button class="btn primary" type="button" id="coordinatorDraft">Préparer le mail coordinateur</button>
+  <hr><strong>Commande fournisseur</strong>
+  <p id="supplierLabel"></p><p class="small">Cochez uniquement les fiches de fabrication destinées au fournisseur.</p>
+  <div id="supplierFiles"></div><p id="supplierMessage" role="status" class="small"></p><details><summary>Historique des brouillons fournisseur</summary><div id="supplierHistory" class="small"></div></details>
+  <div class="actions" style="margin-top:16px"><button class="btn primary" type="button" id="supplierDraft">Préparer le mail fournisseur</button><button class="btn secondary" type="button" onclick="this.closest('dialog').close()">Fermer</button></div>
+</dialog>
 <div id="ficheModal" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,.45);z-index:1000;align-items:center;justify-content:center;padding:20px;">
   <div style="background:#fff;width:min(760px,100%);border:1px solid #dbe7f0;border-radius:22px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:22px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px">
@@ -270,7 +280,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
       <div class="field"><label>Type de Packing</label><input class="input" id="fiche-type-caisse" /></div>
       <div class="field"><label>Bilan carbone</label><input class="input" id="fiche-bilan-carbone" /></div>
       <div class="field"><label>Poids</label><input class="input" id="fiche-poids" /></div>
-      <div class="field"><label>Choix du caissier</label><input class="input" id="fiche-choix-caissier" /></div>
+      <div class="field"><label>Choix du caissier</label><input class="input" id="fiche-choix-caissier" /><select class="input" id="fiche-supplier" hidden></select><div class="small" id="fiche-supplier-note"></div></div>
     </div>
     <div class="actions" style="justify-content:flex-end;margin-top:18px">
       <button class="btn primary" id="saveFicheBtn" type="button">Enregistrer la fiche</button>
@@ -426,6 +436,7 @@ async function openFicheModal(){
   try{
     const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/fiche`);
     const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'Impossible de charger la fiche');
     ficheFields.longueur.value = data.longueur || '';
     ficheFields.largeur.value = data.largeur || '';
     ficheFields.hauteur.value = data.hauteur || '';
@@ -435,6 +446,22 @@ async function openFicheModal(){
     ficheFields.bilanCarbone.value = data.bilanCarbone || '';
     ficheFields.poids.value = data.poids || '';
     ficheFields.choixCaissier.value = data.choixCaissier || '';
+    const select = document.getElementById('fiche-supplier');
+    const note = document.getElementById('fiche-supplier-note');
+    select.hidden = true; select.style.display='none'; select.disabled = true; ficheFields.choixCaissier.hidden = false; ficheFields.choixCaissier.style.display=''; note.textContent = '';
+    if(ticket.module === 'Fiche de caisse'){
+      const response = await fetch('/api/referentiels/suppliers?include_inactive=1&limit=1000');
+      if(!response.ok) throw new Error('Référentiel fournisseurs indisponible');
+      const suppliers = await response.json();
+      select.replaceChildren(new Option('Sélectionner un fournisseur', ''));
+      for(const supplier of suppliers){
+        if(supplier.actif || String(supplier.id) === String(data.supplierId)) select.add(new Option(supplier.nom + (supplier.actif ? '' : ' (inactif)'), String(supplier.id)));
+      }
+      if(data.supplierId && !Array.from(select.options).some(o=>o.value===String(data.supplierId))) select.add(new Option((data.choixCaissier || 'Fournisseur')+' (indisponible)', String(data.supplierId)));
+      select.value = String(data.supplierId || '');
+      if(!data.supplierId && data.choixCaissier) note.textContent = 'Ancien caissier : '+data.choixCaissier+' — sélectionnez le fournisseur correspondant.';
+      ficheFields.choixCaissier.hidden = true; ficheFields.choixCaissier.style.display='none'; select.hidden = false; select.style.display=''; select.disabled = false;
+    }
     ficheModal.classList.remove('hidden');
     ficheModal.style.display = 'flex';
   }catch(e){
@@ -459,6 +486,13 @@ async function saveFicheModal(){
     poids: ficheFields.poids.value.trim(),
     choixCaissier: ficheFields.choixCaissier.value.trim()
   };
+  if(ticket.module === 'Fiche de caisse'){
+    const select = document.getElementById('fiche-supplier');
+    if(select.disabled) return showNotice('Référentiel fournisseurs indisponible');
+    payload.supplierId = select.value;
+    if(select.value) payload.choixCaissier = select.options[select.selectedIndex].textContent;
+    else if(!document.getElementById('fiche-supplier-note').textContent) payload.choixCaissier = '';
+  }
   const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/fiche`, {
     method:'POST',
     headers:{'Content-Type':'application/json'},
@@ -1047,6 +1081,11 @@ async function validateAllerVoir(){
 
 
 const refConfig = {
+  'suppliers': {
+    label: 'fournisseur', plural: 'Fournisseurs',
+    fields: [['nom','Nom du fournisseur','text'],['contact_nom','Contact','text'],['email','Email commande','email'],['email_cc','Email en copie','email'],['observations','Observations internes','text']],
+    render: item => ({title: item.nom || '-', meta: [item.contact_nom,item.email,item.email_cc].filter(Boolean).join(' · ')})
+  },
   'project-managers': {
     label: 'chargé de projet',
     plural: 'Chargés de projet',
@@ -1179,7 +1218,7 @@ function readRefForm(){
     const el = document.getElementById(`ref-field-${name}`);
     payload[name] = el ? el.value.trim() : '';
   });
-  payload.actif = true;
+  if(!refEls.editId.value) payload.actif = true;
   return payload;
 }
 
@@ -1363,7 +1402,53 @@ document.getElementById('cancelEditBtn').addEventListener('click', cancelEditTic
 document.getElementById('deleteTicketBtn').addEventListener('click', deleteSelectedTicket);
 
 
-document.getElementById('notifyBtn').addEventListener('click', openNotificationEmail);
+document.getElementById('notifyBtn').addEventListener('click', openTransmission);
+async function openTransmission(){
+  const ticket = state.tickets.find(t=>t.id===state.selectedTicketId);
+  if(!ticket || ticket.status !== 'Terminé') return showNotice('Sélectionnez un ticket terminé.');
+  if(ticket.module !== 'Fiche de caisse') return openNotificationEmail();
+  const dialog = document.getElementById('supplierTransmission');
+  const files = dialog.querySelector('#supplierFiles');
+  const supplierLabel = dialog.querySelector('#supplierLabel');
+  const supplierButton = dialog.querySelector('#supplierDraft');
+  const message = dialog.querySelector('#supplierMessage');
+  const history = dialog.querySelector('#supplierHistory');
+  message.textContent=''; history.textContent='Chargement…';
+  async function loadHistory(){
+    try{const res=await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/supplier-order-history`); if(!res.ok) throw new Error(); const rows=await res.json(); history.replaceChildren(); if(!rows.length) history.textContent='Aucun brouillon préparé.'; for(const row of rows){const line=document.createElement('p');line.textContent=new Date(row.prepared_at).toLocaleString('fr-FR')+' — '+row.prepared_by+' — '+row.recipient+' — Brouillon préparé';history.append(line);}}catch(e){history.textContent='Historique indisponible.';}
+  }
+  supplierButton.disabled = true; files.replaceChildren(); supplierLabel.textContent = 'Chargement du fournisseur…';
+  dialog.showModal();
+  loadHistory();
+  dialog.querySelector('#coordinatorDraft').onclick = ()=>window.open(`/api/tickets/${encodeURIComponent(ticket.id)}/notification-eml`, '_blank');
+  try {
+    const [fRes,sRes] = await Promise.all([fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/fiche`),fetch('/api/referentiels/suppliers?limit=1000')]);
+    if(!fRes.ok || !sRes.ok) throw new Error('Impossible de charger le fournisseur.');
+    const fiche = await fRes.json(), suppliers = await sRes.json();
+    const supplier = suppliers.find(s=>String(s.id)===String(fiche.supplierId));
+    if(!supplier) throw new Error('Sélectionnez un caissier actif dans la fiche Packing.');
+    supplierLabel.textContent = supplier.nom+' — '+supplier.email;
+    const pdfs = (ticket.managerSheets || []).filter(f=>f.path && /\.pdf$/i.test(f.name));
+    if(!pdfs.length) throw new Error('Aucune fiche PDF déposée par le gestionnaire.');
+    for(const f of pdfs){
+      const label = document.createElement('label'); label.style.display='block';
+      const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.value=f.name;
+      label.append(checkbox, document.createTextNode(' '+f.name)); files.append(label);
+    }
+    supplierButton.disabled = false;
+    supplierButton.onclick = async ()=>{
+      const selected = [...files.querySelectorAll('input:checked')].map(e=>e.value);
+      if(!selected.length){message.textContent='Sélectionnez la fiche de fabrication PDF.';return;}
+      supplierButton.disabled=true;
+      try {
+        const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/supplier-order-eml`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:selected})});
+        if(!res.ok){const err=await res.json();throw new Error(err.error || 'Erreur préparation');}
+        const url=URL.createObjectURL(await res.blob()); const a=document.createElement('a'); a.href=url; a.download='commande_'+ticket.id+'.eml'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+        message.textContent='Brouillon fournisseur téléchargé — à ouvrir et envoyer dans Outlook.'; loadHistory();
+      } catch(e){message.textContent=e.message;} finally {supplierButton.disabled=false;}
+    };
+  }catch(e){supplierLabel.textContent=e.message;}
+}
 document.getElementById('exportPdfBtn').addEventListener('click', ()=>{
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
   if(!ticket){showNotice('Sélectionne un ticket.');return;}
