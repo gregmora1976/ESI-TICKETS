@@ -6331,15 +6331,42 @@ def _in_filter(values):
     return urllib.parse.quote(",".join(values), safe=",-_")
 
 
-def list_tickets(status=None, limit=None):
-    query = "select=*&order=created_at.desc"
+def _reporting_paginated_rows(table, query, page_size=200):
+    """Never interpret the server's maximum page size as the end of the data."""
+    offset = 0
+    seen = set()
+    while True:
+        page = supabase_rest_request('GET', table, query + f'&limit={page_size}&offset={offset}')
+        if not isinstance(page, list):
+            raise RuntimeError('Réponse Supabase invalide : reporting interrompu.')
+        if not page:
+            return
+        for row in page:
+            key = row.get('id')
+            if key is not None:
+                if key in seen:
+                    raise RuntimeError('Pagination instable : actualisez le reporting.')
+                seen.add(key)
+            yield row
+        offset += len(page)
+
+
+def list_tickets(status=None, limit=None, all_pages=False, include_children=True):
+    query = "select=*&order=created_at.desc" + (",id.asc" if all_pages else "")
     if status:
         query += "&status=eq." + urllib.parse.quote(status, safe='')
     if limit:
         query += "&limit=" + str(int(limit))
 
-    rows = supabase_rest_request("GET", "tickets", query) or []
+    if all_pages:
+        if limit is not None:
+            raise ValueError("Pagination complète incompatible avec limit")
+        rows = list(_reporting_paginated_rows("tickets", query))
+    else:
+        rows = supabase_rest_request("GET", "tickets", query) or []
     tickets = [_ticket_from_db_row(row) for row in rows]
+    if not include_children:
+        return tickets
 
     by_id = {t.get("id"): t for t in tickets if t.get("id")}
     ids = list(by_id.keys())
@@ -6353,11 +6380,8 @@ def list_tickets(status=None, limit=None):
 
     # Chargement groupé des fiches : au lieu de 1 requête par ticket
     for part in _chunks(ids):
-        fiches = supabase_rest_request(
-            "GET",
-            "fiches",
-            "select=*&ticket_id=in.(" + _in_filter(part) + ")"
-        ) or []
+        child_query = "select=*&ticket_id=in.(" + _in_filter(part) + ")"
+        fiches = list(_reporting_paginated_rows("fiches", child_query + "&order=ticket_id.asc")) if all_pages else (supabase_rest_request("GET", "fiches", child_query) or [])
         for f in fiches:
             tid = f.get("ticket_id")
             if tid in by_id:
@@ -6365,11 +6389,8 @@ def list_tickets(status=None, limit=None):
 
     # Chargement groupé des fichiers : au lieu de 1 requête par ticket
     for part in _chunks(ids):
-        rows_files = supabase_rest_request(
-            "GET",
-            "ticket_files",
-            "select=*&ticket_id=in.(" + _in_filter(part) + ")&order=uploaded_at.asc"
-        ) or []
+        child_query = "select=*&ticket_id=in.(" + _in_filter(part) + ")&order=uploaded_at.asc"
+        rows_files = list(_reporting_paginated_rows("ticket_files", child_query + ",storage_path.asc")) if all_pages else (supabase_rest_request("GET", "ticket_files", child_query) or [])
         for f in rows_files:
             tid = f.get("ticket_id")
             if tid in by_id:
@@ -13736,7 +13757,8 @@ def api_update_status(ticket_id):
     # au statut Terminé. Le champ reste dans raw_json : aucune colonne Supabase
     # supplémentaire n'est nécessaire.
     if nouveau_statut == 'Terminé' and ancien_statut != 'Terminé':
-        ticket.setdefault('termineAt', now_iso)
+        if not any(_reporting_parse_datetime(ticket.get(key)) for key in ('termineAt', 'termine_at', 'terminatedAt', 'completedAt', 'finishedAt', 'closedAt', 'termine_le', 'dateTerminee')):
+            ticket['termineAt'] = now_iso
 
     ticket['status'] = nouveau_statut
     ticket['updatedAt'] = now_iso
@@ -14684,7 +14706,7 @@ def _reporting_parse_datetime(value):
         return datetime.fromisoformat(txt.replace('Z', '+00:00'))
     except Exception:
         pass
-    for fmt in ('%Y-%m-%d', '%d/%m/%Y %H:%M', '%d/%m/%Y'):
+    for fmt in ('%Y-%m-%d', '%d/%m/%Y %H:%M:%S', '%d/%m/%Y %H:%M', '%d/%m/%Y'):
         try:
             return datetime.strptime(txt, fmt)
         except Exception:
@@ -14716,119 +14738,118 @@ def _reporting_business_days(start_date, end_date):
     return max(1, count)
 
 
+def _reporting_period(date_debut='', date_fin=''):
+    dates = []
+    for value, label in ((date_debut, 'début'), (date_fin, 'fin')):
+        if not value:
+            dates.append(None)
+            continue
+        dt = _reporting_parse_datetime(value)
+        if dt is None:
+            raise ValueError(f'Date de {label} invalide : {value}')
+        dates.append(dt.date())
+    if dates[0] and dates[1] and dates[0] > dates[1]:
+        raise ValueError('La date de début doit précéder la date de fin.')
+    return dates
+
+
+def _reporting_is_finished(ticket):
+    return _activity_normalise(ticket.get('status')) in ('termine', 'terminee')
+
+
+def _reporting_is_aller_voir(ticket):
+    return (_activity_normalise(ticket.get('module')) in ('demande aller voir', 'aller voir')
+            or _as_text(ticket.get('id')).upper().startswith('AV-'))
+
+
 def _reporting_aller_voir_termine_datetime(ticket):
-    """Retourne la meilleure date de clôture fiable pour un ticket Aller voir."""
-    if _as_text(ticket.get('status')).strip() != 'Terminé':
-        return None
-    for key in (
-        'termineAt', 'termine_at', 'terminatedAt', 'completedAt',
-        'finishedAt', 'closedAt', 'termine_le', 'dateTerminee'
-    ):
+    # First recorded completion remains valid even when a ticket is reopened.
+    for key in ('termineAt', 'termine_at', 'terminatedAt', 'completedAt',
+                'finishedAt', 'closedAt', 'termine_le', 'dateTerminee'):
         dt = _reporting_parse_datetime(ticket.get(key))
         if dt is not None:
             return dt
-
-    # Historique ancien : fallback volontairement prudent, déjà cohérent avec l'export.
-    rdv_dt = _reporting_parse_datetime(ticket.get('dateRdv'))
-    updated_dt = _reporting_parse_datetime(ticket.get('updatedAt'))
-    if rdv_dt is not None and updated_dt is not None:
-        delta = (updated_dt.date() - rdv_dt.date()).days
-        if 0 <= delta <= 1:
-            return updated_dt
     return None
 
 
 def _reporting_aller_voir_rows(date_debut='', date_fin='', charge_projet='', client=''):
     rows = []
-    excluded_missing_end = 0
-    excluded_missing_rdv = 0
-    start_dt = _reporting_parse_datetime(date_debut)
-    end_dt = _reporting_parse_datetime(date_fin)
-    start_date = start_dt.date() if start_dt else None
-    end_date = end_dt.date() if end_dt else None
-    charge_q = _as_text(charge_projet).strip().casefold()
-    client_q = _as_text(client).strip().casefold()
-
-    for ticket in list_tickets():
-        if _reporting_ticket_is_cancelled(ticket):
+    undated = []
+    start_date, end_date = _reporting_period(date_debut, date_fin)
+    charge_q = _activity_normalise(charge_projet)
+    client_q = _activity_normalise(client)
+    for ticket in list_tickets(all_pages=True, include_children=False):
+        if _reporting_ticket_is_cancelled(ticket) or not _reporting_is_aller_voir(ticket):
             continue
-        if _as_text(ticket.get('module')).strip() != 'Demande Aller voir':
-            continue
-        if _as_text(ticket.get('status')).strip() != 'Terminé':
-            continue
-
-        rdv_dt = _reporting_parse_datetime(ticket.get('dateRdv'))
-        if rdv_dt is None:
-            excluded_missing_rdv += 1
-            continue
-        rdv_date = rdv_dt.date()
-        if start_date and rdv_date < start_date:
-            continue
-        if end_date and rdv_date > end_date:
-            continue
-
         charge = _as_text(ticket.get('chargeProjet')).strip()
-        client_name = _as_text(ticket.get('preteur') or ticket.get('dossier')).strip()
-        if charge_q and charge_q not in charge.casefold():
+        client_name = _as_text(ticket.get('preteur')).strip()
+        if client_name in ('', '-', '—'):
+            client_name = ''
+        if charge_q and charge_q not in _activity_normalise(charge):
             continue
-        if client_q and client_q not in client_name.casefold():
+        if client_q and client_q not in _activity_normalise(client_name):
             continue
-
+        rdv_dt = _reporting_parse_datetime(ticket.get('dateRdv'))
+        rdv_date = rdv_dt.date() if rdv_dt else None
+        if rdv_date and ((start_date and rdv_date < start_date) or (end_date and rdv_date > end_date)):
+            continue
         termine_dt = _reporting_aller_voir_termine_datetime(ticket)
-        if termine_dt is None:
-            excluded_missing_end += 1
-            continue
-        termine_date = termine_dt.date()
+        termine_date = termine_dt.date() if termine_dt else None
+        completed = _reporting_is_finished(ticket) or termine_dt is not None
         delai = _reporting_business_days(rdv_date, termine_date)
-        if delai is None:
-            continue
-
-        rows.append({
+        if rdv_date is None:
+            reason = 'Date RDV absente ou invalide'
+        elif termine_date and delai is None:
+            reason = 'Clôture antérieure au RDV'
+        elif delai is not None:
+            reason = 'Mesurable (première clôture enregistrée)'
+        elif completed:
+            reason = 'Date de première clôture manquante'
+        else:
+            reason = 'Pas de clôture enregistrée'
+        row = {
             'id': _as_text(ticket.get('id')).strip(),
             'dossier': _as_text(ticket.get('dossier')).strip(),
             'client': client_name,
             'projet': _as_text(ticket.get('expo') or ticket.get('objet')).strip(),
             'charge_projet': charge,
-            'date_rdv': rdv_date.isoformat(),
-            'date_terminee': termine_date.isoformat(),
+            'status': _as_text(ticket.get('status')).strip(),
+            'completed': completed,
+            'date_rdv': rdv_date.isoformat() if rdv_date else '',
+            'date_terminee': termine_date.isoformat() if termine_date else '',
             'delai_jours_ouvres': delai,
+            'reason': reason,
             'lieu_rdv': _as_text(ticket.get('lieuRdv')).strip(),
-        })
-
+        }
+        if rdv_date is None:
+            undated.append(row)
+        else:
+            rows.append(row)
     rows.sort(key=lambda x: (x['date_rdv'], x['id']), reverse=True)
-    return rows, excluded_missing_end, excluded_missing_rdv
+    undated.sort(key=lambda x: x['id'])
+    return rows, undated
 
 
 @app.route('/api/reporting/aller-voir')
 def api_reporting_aller_voir():
-    rows, excluded_missing_end, excluded_missing_rdv = _reporting_aller_voir_rows(
-        request.args.get('date_debut', ''),
-        request.args.get('date_fin', ''),
-        request.args.get('charge_projet', ''),
-        request.args.get('client', ''),
-    )
-    delays = sorted(row['delai_jours_ouvres'] for row in rows)
-    count = len(delays)
-    average = (sum(delays) / count) if count else None
-    if count:
-        mid = count // 2
-        median = delays[mid] if count % 2 else (delays[mid - 1] + delays[mid]) / 2
-        pct_under_3 = round((sum(1 for v in delays if v <= 3) / count) * 100, 1)
-    else:
-        median = None
-        pct_under_3 = None
-
+    try:
+        rows, undated = _reporting_aller_voir_rows(
+            request.args.get('date_debut', ''), request.args.get('date_fin', ''),
+            request.args.get('charge_projet', ''), request.args.get('client', ''))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    delays = [r['delai_jours_ouvres'] for r in rows if r['delai_jours_ouvres'] is not None]
+    stats = _reporting_stats(delays)
+    completed = sum(r['completed'] for r in rows)
     return jsonify({
-        'ok': True,
-        'metric': 'Délai RDV -> passage au statut Terminé',
-        'unit': 'jours ouvrés (lundi-vendredi)',
-        'count': count,
-        'average': round(average, 2) if average is not None else None,
-        'median': round(median, 2) if median is not None else None,
-        'pct_under_or_equal_3_days': pct_under_3,
-        'excluded_missing_completion_date': excluded_missing_end,
-        'excluded_missing_rdv_date': excluded_missing_rdv,
-        'rows': rows,
+        'ok': True, 'count': stats['count'], 'average': stats['average'], 'median': stats['median'],
+        'pct_under_or_equal_3_days': round(100 * sum(v <= 3 for v in delays) / len(delays), 1) if delays else None,
+        'total_tickets': len(rows), 'completed': completed, 'pending': len(rows) - completed,
+        'excluded_missing_completion_date': sum(r['completed'] and not r['date_terminee'] for r in rows),
+        'excluded_invalid_chronology': sum(bool(r['date_terminee']) and r['delai_jours_ouvres'] is None for r in rows),
+        'excluded_missing_rdv_date': len(undated),
+        'coverage': round(100 * len(delays) / completed, 1) if completed else None,
+        'rows': rows, 'undated_rows': undated,
     })
 
 
@@ -14855,14 +14876,11 @@ def _reporting_devis_rows(date_debut='', date_fin='', charge_projet='', client='
     excluded_missing_deadline = 0
     excluded_missing_completion = 0
 
-    start_dt = _reporting_parse_datetime(date_debut)
-    end_dt = _reporting_parse_datetime(date_fin)
-    start_date = start_dt.date() if start_dt else None
-    end_date = end_dt.date() if end_dt else None
+    start_date, end_date = _reporting_period(date_debut, date_fin)
     charge_q = _as_text(charge_projet).strip().casefold()
     client_q = _as_text(client).strip().casefold()
 
-    for ticket in list_tickets():
+    for ticket in list_tickets(all_pages=True, include_children=False):
         if _reporting_ticket_is_cancelled(ticket):
             continue
         if _as_text(ticket.get('module')).strip() != 'Demande de devis':
@@ -14958,15 +14976,12 @@ def _reporting_parse_amount(value):
 
 def _reporting_caisse_rows(date_debut='', date_fin='', charge_projet='', client='', type_caisse=''):
     rows = []
-    start_dt = _reporting_parse_datetime(date_debut)
-    end_dt = _reporting_parse_datetime(date_fin)
-    start_date = start_dt.date() if start_dt else None
-    end_date = end_dt.date() if end_dt else None
+    start_date, end_date = _reporting_period(date_debut, date_fin)
     charge_q = _as_text(charge_projet).strip().casefold()
     client_q = _as_text(client).strip().casefold()
     type_q = _as_text(type_caisse).strip().casefold()
 
-    for ticket in list_tickets():
+    for ticket in list_tickets(all_pages=True, include_children=True):
         if _reporting_ticket_is_cancelled(ticket):
             continue
         if _as_text(ticket.get('module')).strip() != 'Fiche de caisse':
@@ -15023,6 +15038,10 @@ def _reporting_caisse_rows(date_debut='', date_fin='', charge_projet='', client=
 
 @app.route('/api/reporting/caisse')
 def api_reporting_caisse():
+    try:
+        _reporting_period(request.args.get('date_debut', ''), request.args.get('date_fin', ''))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
     rows = _reporting_caisse_rows(
         request.args.get('date_debut', ''),
         request.args.get('date_fin', ''),
@@ -15088,7 +15107,7 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <div class="note">Le taux de marge est calculé sur le prix d'achat : (prix de cession − prix d'achat) / prix d'achat × 100. Les tickets annulés sont exclus. Si le prix de cession n'est pas renseigné mais que le prix d'achat l'est, le reporting considère prix de cession = prix d'achat : la caisse est donc comptabilisée avec une marge de 0 €.</div>
 </div><script>
 const el=id=>document.getElementById(id);const fmtDate=v=>{if(!v)return '-';const p=v.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:v};const esc=v=>String(v??'').replace(/[&<>\\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\"':'&quot;'}[c]));const euro=v=>v==null?'-':new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v);const pct=v=>v==null?'-':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(v)+' %';
-async function load(){const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client'],['type_caisse','typeCaisse']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});const r=await fetch('/api/reporting/caisse?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok){alert(d.error||'Erreur reporting');return}el('count').textContent=d.count??0;el('achat').textContent=euro(d.total_prix_achat);el('cession').textContent=euro(d.total_prix_cession);el('marge').textContent=euro(d.marge_totale);el('taux').textContent=pct(d.taux_marge_global_pct);el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.reference)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${esc(x.status)||'-'}</td><td>${esc(x.type_caisse)||'-'}</td><td>${esc(x.dimensions)||'-'}</td><td>${fmtDate(x.date_creation)}</td><td class="money">${euro(x.prix_achat)}</td><td class="money">${euro(x.prix_cession)}</td><td class="margin">${euro(x.marge_euros)}</td><td class="margin">${pct(x.taux_marge_pct)}</td></tr>`).join('')||'<tr><td colspan="14">Aucune caisse pour ces filtres.</td></tr>'}
+async function load(){if(!el('dateDebut').validity.valid||!el('dateFin').validity.valid||(el('dateDebut').value&&el('dateFin').value&&el('dateDebut').value>el('dateFin').value)){alert('Dates invalides : vérifiez la période.');return}const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client'],['type_caisse','typeCaisse']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});const r=await fetch('/api/reporting/caisse?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok){alert(d.error||'Erreur reporting');return}el('count').textContent=d.count??0;el('achat').textContent=euro(d.total_prix_achat);el('cession').textContent=euro(d.total_prix_cession);el('marge').textContent=euro(d.marge_totale);el('taux').textContent=pct(d.taux_marge_global_pct);el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.reference)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${esc(x.status)||'-'}</td><td>${esc(x.type_caisse)||'-'}</td><td>${esc(x.dimensions)||'-'}</td><td>${fmtDate(x.date_creation)}</td><td class="money">${euro(x.prix_achat)}</td><td class="money">${euro(x.prix_cession)}</td><td class="margin">${euro(x.marge_euros)}</td><td class="margin">${pct(x.taux_marge_pct)}</td></tr>`).join('')||'<tr><td colspan="14">Aucune caisse pour ces filtres.</td></tr>'}
 el('refresh').onclick=load;load();
 </script></body></html>"""
     response = app.make_response(page)
@@ -15099,6 +15118,10 @@ el('refresh').onclick=load;load();
 
 @app.route('/api/reporting/devis')
 def api_reporting_devis():
+    try:
+        _reporting_period(request.args.get('date_debut', ''), request.args.get('date_fin', ''))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
     rows, excluded_created, excluded_deadline, excluded_completion = _reporting_devis_rows(
         request.args.get('date_debut', ''),
         request.args.get('date_fin', ''),
@@ -15172,7 +15195,7 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <div class="note">Règle : samedi et dimanche sont exclus. Tout délai mesurable est affiché avec un minimum de 1 jour ouvré. Les anciens devis sans date fiable de passage à « Terminé » restent non mesurables pour le délai réel.</div>
 </div><script>
 const el=id=>document.getElementById(id);const fmt=v=>{if(!v)return '-';const p=v.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:v};const esc=v=>String(v??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
-async function load(){const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});const r=await fetch('/api/reporting/devis?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok){alert(d.error||'Erreur reporting');return}const rq=d.requested_delay||{},ac=d.actual_delay||{};el('requestedCount').textContent=rq.count??0;el('requestedAvg').textContent=rq.average??'-';el('requestedMedian').textContent=rq.median??'-';el('actualCount').textContent=ac.count??0;el('actualAvg').textContent=ac.average??'-';el('actualMedian').textContent=ac.median??'-';el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${esc(x.status)||'-'}</td><td>${fmt(x.date_demande)}</td><td>${fmt(x.date_rendu_demandee)}</td><td class="delay-requested">${x.delai_demande_jours_ouvres==null?'<span class="muted">-</span>':x.delai_demande_jours_ouvres+' j'}</td><td>${fmt(x.date_terminee)}</td><td class="delay-actual">${x.delai_reel_jours_ouvres==null?'<span class="muted">-</span>':x.delai_reel_jours_ouvres+' j'}</td></tr>`).join('')||'<tr><td colspan="11">Aucun devis pour ces filtres.</td></tr>'}
+async function load(){if(!el('dateDebut').validity.valid||!el('dateFin').validity.valid||(el('dateDebut').value&&el('dateFin').value&&el('dateDebut').value>el('dateFin').value)){alert('Dates invalides : vérifiez la période.');return}const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});const r=await fetch('/api/reporting/devis?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok){alert(d.error||'Erreur reporting');return}const rq=d.requested_delay||{},ac=d.actual_delay||{};el('requestedCount').textContent=rq.count??0;el('requestedAvg').textContent=rq.average??'-';el('requestedMedian').textContent=rq.median??'-';el('actualCount').textContent=ac.count??0;el('actualAvg').textContent=ac.average??'-';el('actualMedian').textContent=ac.median??'-';el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${esc(x.status)||'-'}</td><td>${fmt(x.date_demande)}</td><td>${fmt(x.date_rendu_demandee)}</td><td class="delay-requested">${x.delai_demande_jours_ouvres==null?'<span class="muted">-</span>':x.delai_demande_jours_ouvres+' j'}</td><td>${fmt(x.date_terminee)}</td><td class="delay-actual">${x.delai_reel_jours_ouvres==null?'<span class="muted">-</span>':x.delai_reel_jours_ouvres+' j'}</td></tr>`).join('')||'<tr><td colspan="11">Aucun devis pour ces filtres.</td></tr>'}
 el('refresh').onclick=load;load();
 </script></body></html>"""
     response = app.make_response(page)
@@ -15201,43 +15224,37 @@ def _activity_data(mode, start, end, filter_module):
             key = _activity_normalise(variant)
             if key: aliases.setdefault(key,set()).add(email)
     groups = {}; modules = set(); count_missing = 0; excluded = 0
-    for offset in range(0,50000,500):
-        rows = supabase_rest_request('GET','tickets',
-            'select=module,status,created_at,charge_projet,raw_json&order=created_at.desc&limit=500&offset='+str(offset)) or []
-        for t in rows:
-            if _reporting_ticket_is_cancelled(t):
-                excluded += 1; continue
-            created = _reporting_parse_datetime(t.get('created_at'))
-            if (start or end) and not created: continue
-            if start and created.date() < start: continue
-            if end and created.date() > end: continue
-            module = str(t.get('module') or '').strip() or 'Autre'
-            modules.add(module)
-            if filter_module and filter_module != module: continue
-            raw = t.get('raw_json') or {}
-            if isinstance(raw,str):
-                try: raw = json.loads(raw)
-                except (ValueError,TypeError): raw = {}
-            if not isinstance(raw,dict): raw = {}
-            if mode == 'createur':
-                email = str(raw.get('created_by_email') or '').strip().lower()
-                name = emails.get(email,email) if email else 'Créateur non identifié'
-                if not email: count_missing += 1
-            else:
-                name = str(t.get('charge_projet') or raw.get('chargeProjet') or '').strip()
-                if name in ('-','—','None'): name = ''
-                possible = aliases.get(_activity_normalise(name),set())
-                if name and len(possible)==1: name = emails[next(iter(possible))]
-                if not name: name = 'Chargé de projet non renseigné'; count_missing += 1
-            d = groups.setdefault(name, {'nom':name,'total':0,'termines':0,'en_cours':0,'par_type':{}})
-            d['total'] += 1
-            status = _activity_normalise(t.get('status'))
-            if status in ('termine','terminee'): d['termines'] += 1
-            else: d['en_cours'] += 1
-            d['par_type'][module] = d['par_type'].get(module,0)+1
-        if len(rows)<500: break
-    else:
-        raise RuntimeError('Limite de 50 000 tickets atteinte ; adapter la pagination du reporting.')
+    for t in _reporting_paginated_rows('tickets', 'select=id,module,status,created_at,charge_projet,raw_json&order=created_at.desc,id.asc'):
+        if _reporting_ticket_is_cancelled(t):
+            excluded += 1; continue
+        created = _reporting_parse_datetime(t.get('created_at'))
+        if (start or end) and not created: continue
+        if start and created.date() < start: continue
+        if end and created.date() > end: continue
+        module = str(t.get('module') or '').strip() or 'Autre'
+        modules.add(module)
+        if filter_module and filter_module != module: continue
+        raw = t.get('raw_json') or {}
+        if isinstance(raw,str):
+            try: raw = json.loads(raw)
+            except (ValueError,TypeError): raw = {}
+        if not isinstance(raw,dict): raw = {}
+        if mode == 'createur':
+            email = str(raw.get('created_by_email') or '').strip().lower()
+            name = emails.get(email,email) if email else 'Créateur non identifié'
+            if not email: count_missing += 1
+        else:
+            name = str(t.get('charge_projet') or raw.get('chargeProjet') or '').strip()
+            if name in ('-','—','None'): name = ''
+            possible = aliases.get(_activity_normalise(name),set())
+            if name and len(possible)==1: name = emails[next(iter(possible))]
+            if not name: name = 'Chargé de projet non renseigné'; count_missing += 1
+        d = groups.setdefault(name, {'nom':name,'total':0,'termines':0,'en_cours':0,'par_type':{}})
+        d['total'] += 1
+        status = _activity_normalise(t.get('status'))
+        if status in ('termine','terminee'): d['termines'] += 1
+        else: d['en_cours'] += 1
+        d['par_type'][module] = d['par_type'].get(module,0)+1
     records = sorted(groups.values(),key=lambda r:(-r['total'],r['nom'].casefold()))
     return {'rows':records,'total':sum(r['total'] for r in records),'personnes':len(records),
             'sans_identite':count_missing,'annules_exclus':excluded,'modules':sorted(modules)}
@@ -15358,12 +15375,30 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <div><label>Du</label><input id="dateDebut" type="date"></div><div><label>Au</label><input id="dateFin" type="date"></div>
 <div><label>Chargé de projet</label><input id="chargeProjet" placeholder="Tous"></div><div><label>Client</label><input id="client" placeholder="Tous"></div>
 <button class="btn" id="refresh">Actualiser</button></div>
-<div class="cards"><div class="card"><b>Visites analysées</b><strong id="count">-</strong></div><div class="card"><b>Délai moyen</b><strong id="avg">-</strong><small>jours ouvrés</small></div><div class="card"><b>Médiane</b><strong id="median">-</strong><small>jours ouvrés</small></div><div class="card"><b>≤ 3 jours</b><strong id="pct">-</strong></div><div class="card"><b>Historique incomplet</b><strong id="excluded">-</strong><small>tickets non mesurables</small></div></div>
-<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Dossier</th><th>Client</th><th>Projet</th><th>Chargé de projet</th><th>Date RDV</th><th>Date terminée</th><th>Délai</th><th>Lieu</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="error" role="alert" style="color:#b91c1c;font-weight:bold"></div>
+<div class="cards"><div class="card"><b>Tickets avec RDV</b><strong id="total">-</strong></div><div class="card"><b>Déjà clôturés</b><strong id="completed">-</strong></div><div class="card"><b>Sans clôture connue</b><strong id="pending">-</strong></div><div class="card"><b>Délais mesurables</b><strong id="count">-</strong></div><div class="card"><b>Historique incomplet / incohérent</b><strong id="excluded">-</strong></div><div class="card"><b>Délai moyen</b><strong id="avg">-</strong><small>jours ouvrés</small></div><div class="card"><b>Médiane</b><strong id="median">-</strong><small>jours ouvrés</small></div><div class="card"><b>≤ 3 jours</b><strong id="pct">-</strong></div><div class="card"><b>Couverture statistique</b><strong id="coverage">-</strong><small>des tickets déjà clôturés</small></div><div class="card"><b>RDV non datables</b><strong id="undated">-</strong><small>hors période, à contrôler</small></div></div>
+<div class="note">Période basée sur la date du RDV (bornes incluses). Les tickets annulés sont exclus. Les délais ne sont calculés que sur les dates de clôture enregistrées, sans estimation. Les tickets réouverts conservent leur première clôture.</div>
+<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Dossier</th><th>Client</th><th>Projet</th><th>Chargé de projet</th><th>Date RDV</th><th>Première clôture</th><th>Délai</th><th>Statut actuel</th><th>Contrôle</th><th>Lieu</th></tr></thead><tbody id="rows"></tbody></table></div>
+<details class="note"><summary>Tickets sans date RDV exploitable (hors statistiques de la période)</summary><div id="undatedRows"></div></details>
 <div class="note">Règle : tout délai mesurable est affiché avec un minimum de 1 jour ouvré. Samedi et dimanche sont exclus. Exemples : RDV et clôture le même jour = 1 jour ; vendredi → lundi = 1 jour ouvré.</div>
 </div><script>
 const el=id=>document.getElementById(id); const fmt=v=>{if(!v)return '-';const p=v.split('-');return p[2]+'/'+p[1]+'/'+p[0]}; const esc=v=>String(v??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
-async function load(){const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});const r=await fetch('/api/reporting/aller-voir?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok){alert(d.error||'Erreur reporting');return}el('count').textContent=d.count;el('avg').textContent=d.average??'-';el('median').textContent=d.median??'-';el('pct').textContent=d.pct_under_or_equal_3_days==null?'-':d.pct_under_or_equal_3_days+' %';el('excluded').textContent=(d.excluded_missing_completion_date||0)+(d.excluded_missing_rdv_date||0);el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${fmt(x.date_rdv)}</td><td>${fmt(x.date_terminee)}</td><td class="delay">${x.delai_jours_ouvres} j</td><td>${esc(x.lieu_rdv)||'-'}</td></tr>`).join('')||'<tr><td colspan="9">Aucune donnée mesurable pour ces filtres.</td></tr>'}
+async function load(){
+ const ids=['total','completed','pending','count','excluded','avg','median','pct','coverage','undated'];
+ const button=el('refresh');button.disabled=true;el('error').textContent='';
+ ids.forEach(id=>el(id).textContent='-');el('rows').innerHTML='';el('undatedRows').innerHTML='';
+ try{
+ const start=el('dateDebut'),end=el('dateFin');
+ if(!start.validity.valid||!end.validity.valid)throw Error('Date invalide. Vérifiez le jour et le mois.');
+ if(start.value&&end.value&&start.value>end.value)throw Error('La date de fin précède la date de début.');
+ const q=new URLSearchParams();[['date_debut','dateDebut'],['date_fin','dateFin'],['charge_projet','chargeProjet'],['client','client']].forEach(([k,id])=>{const v=el(id).value.trim();if(v)q.set(k,v)});
+ const r=await fetch('/api/reporting/aller-voir?'+q.toString(),{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Erreur reporting');
+ const vals={total:d.total_tickets,completed:d.completed,pending:d.pending,count:d.count,excluded:d.excluded_missing_completion_date+d.excluded_invalid_chronology,avg:d.average,median:d.median,pct:d.pct_under_or_equal_3_days==null?'-':d.pct_under_or_equal_3_days+' %',coverage:d.coverage==null?'-':d.coverage+' %',undated:d.excluded_missing_rdv_date};
+ ids.forEach(id=>el(id).textContent=vals[id]??'-');
+ el('rows').innerHTML=(d.rows||[]).map(x=>`<tr><td>${esc(x.id)||'-'}</td><td>${esc(x.dossier)||'-'}</td><td>${esc(x.client)||'-'}</td><td>${esc(x.projet)||'-'}</td><td>${esc(x.charge_projet)||'-'}</td><td>${fmt(x.date_rdv)}</td><td>${fmt(x.date_terminee)}</td><td class="delay">${x.delai_jours_ouvres==null?'-':x.delai_jours_ouvres+' j'}</td><td>${esc(x.status)}</td><td>${esc(x.reason)}</td><td>${esc(x.lieu_rdv)||'-'}</td></tr>`).join('')||'<tr><td colspan="11">Aucun ticket avec RDV pour ces filtres.</td></tr>';
+ el('undatedRows').innerHTML=(d.undated_rows||[]).map(x=>`<p>${esc(x.id)} · ${esc(x.dossier)} · ${esc(x.projet)} · ${esc(x.status)} · ${esc(x.reason)}</p>`).join('')||'Aucun ticket.';
+ }catch(e){el('error').textContent='Reporting non calculé : '+e.message;}finally{button.disabled=false;}
+}
 el('refresh').onclick=load;load();
 </script></body></html>"""
     response = app.make_response(page)
@@ -15380,7 +15415,7 @@ def api_export_excel():
     except Exception:
         return jsonify({'error': "openpyxl non installé"}), 500
 
-    tickets = list_tickets()
+    tickets = list_tickets(all_pages=True)
 
     wb = Workbook()
     ws = wb.active
@@ -15529,7 +15564,7 @@ def api_export_excel():
     for t in tickets:
         fiche = t.get('fiche', {}) or {}
         date_creation = parse_date_only(t.get('createdAt'))
-        termine_dt = historical_termine_datetime(t)
+        termine_dt = _reporting_aller_voir_termine_datetime(t) if _reporting_is_aller_voir(t) else historical_termine_datetime(t)
         date_terminee = termine_dt.date() if termine_dt is not None else None
 
         # Le délai métier correspond au temps entre la date de RDV et le rendu du ticket.
