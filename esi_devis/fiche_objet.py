@@ -7,6 +7,7 @@ from pathlib import Path
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
+from reportlab.lib.utils import simpleSplit
 
 COMMON = (
     ('C13', 'Contreplaqué'), ('C15', 'Barres'), ('F15', 'Valsem'),
@@ -108,11 +109,26 @@ def generate_pdf(data, result, info, adjustments):
         field(right, 96+i*17, rw, 17, label, display(k, v))
     header(x, 222, lw, 'CALAGE INTÉRIEUR')
     y = 242
+    # Reserve room for observations even with all calage rows and a cuvette.
+    row_height = 18 if f.get('cuvette') else 21
     for k, label, v in f['calage']:
-        field(x, y, lw, 24, label, display(k, v), accent=True)
-        y += 24
+        field(x, y, lw, row_height, label, display(k, v), accent=True)
+        y += row_height
     if f.get('cuvette'):
-        field(x, y, lw, 24, 'Cuvette intérieure (cm)', ' × '.join(num(v) for v in f['cuvette']))
+        field(x, y, lw, row_height, 'Cuvette intérieure (cm)', ' × '.join(num(v) for v in f['cuvette']))
+        y += row_height
+    obs = info.get('observations_calage', '')
+    if not isinstance(obs, str) or len(obs) > 240:
+        raise ValueError('Observations du calage : 240 caractères maximum.')
+    obs = obs.replace('\r\n', '\n').replace('\r', '\n').strip()
+    height = 386 - y
+    rect(x, y, lw, height)
+    txt(x+8, y+12, 'Observations', 9, False, muted)
+    lines = [line for part in obs.split('\n') for line in (simpleSplit(part, 'Helvetica-Bold', 9, lw-110) or [''])]
+    if len(lines) > (height-8)//10 or any(c.stringWidth(line, 'Helvetica-Bold', 9) > lw-110 for line in lines):
+        raise ValueError('Observations du calage trop longues pour la fiche : réduisez le texte ou les retours à la ligne.')
+    for i, line_text in enumerate(lines):
+        txt(x+100, y+12+i*10, line_text, 9, True, blue)
 
     header(right, 290, rw, 'DONNÉES LOGISTIQUES')
     l, e, h = outer
