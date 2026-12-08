@@ -42,3 +42,15 @@ class FicheObjet1(unittest.TestCase):
         self.assertEqual(f['calage'][0][2], 'Bancs ouverts')
         with self.assertRaises(ValueError):
             generate_pdf({}, result, {}, {'C31': '999'})
+
+    def test_observations_calage(self):
+        for cuvette in (False, True):
+            result = self.result('Bancs ouverts', cuvette=cuvette)
+            pdf = generate_pdf({}, result, {'observations_calage': 'Proteger les angles\nCaler sans pression', 'observations': 'Fabrication distincte'}, {})
+            pages = PdfReader(BytesIO(pdf)).pages
+            self.assertEqual(len(pages), 1)
+            text = pages[0].extract_text()
+            for expected in ('Proteger les angles', 'Caler sans pression', 'Fabrication distincte'):
+                self.assertIn(expected, text)
+            with self.assertRaises(ValueError):
+                generate_pdf({}, result, {'observations_calage': 'a' * 241}, {})
