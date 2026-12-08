@@ -255,14 +255,36 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
 </div>
 
 
-<dialog id="supplierTransmission" style="border:1px solid #dbe7f0;border-radius:16px;padding:24px;width:min(560px,90vw);">
-  <h2>Transmission du Packing</h2>
-  <p>Les mails sont préparés séparément et restent à envoyer dans Outlook.</p>
-  <button class="btn primary" type="button" id="coordinatorDraft">Préparer le mail coordinateur</button>
-  <hr><strong>Commande fournisseur</strong>
-  <p id="supplierLabel"></p><p class="small">Cochez uniquement les fiches de fabrication destinées au fournisseur.</p>
-  <div id="supplierFiles"></div><p id="supplierMessage" role="status" class="small"></p><details><summary>Historique des brouillons fournisseur</summary><div id="supplierHistory" class="small"></div></details>
-  <div class="actions" style="margin-top:16px"><button class="btn primary" type="button" id="supplierDraft">Préparer le mail fournisseur</button><button class="btn secondary" type="button" onclick="this.closest('dialog').close()">Fermer</button></div>
+<style>
+#supplierTransmission{box-sizing:border-box;width:min(620px,94vw);max-height:92vh;overflow:auto;border:1px solid #dbe7f0;border-radius:20px;padding:24px;color:#172b3b;background:#fff;box-shadow:0 20px 60px #0f172a30;font-family:inherit}
+#supplierTransmission::backdrop{background:#0f172a65}
+#supplierTransmission h2,#supplierTransmission h3,#supplierTransmission p{margin:0}
+#supplierTransmission .tx-head{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+#supplierTransmission .tx-icon{background:#075b80;color:white;border-radius:12px;padding:12px;font-size:23px}
+#supplierTransmission .tx-card{border:1px solid #dbe7f0;border-radius:14px;padding:16px;margin:12px 0;display:grid;gap:12px}
+#supplierTransmission h3{color:#075b80;font-size:16px}
+#supplierTransmission .tx-muted{font-size:13px;color:#64748b}
+#supplierTransmission .tx-data{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f1f6fa;padding:12px;border-radius:10px}
+#supplierTransmission .tx-data strong{display:block;font-size:18px;margin-top:4px}
+#supplierTransmission .tx-file{display:flex;align-items:center;gap:10px;background:#f1f6fa;border-radius:9px;padding:12px;margin:5px 0;overflow-wrap:anywhere;cursor:pointer}
+#supplierTransmission .tx-file input{width:18px;height:18px;flex-shrink:0;accent-color:#075b80}
+#supplierTransmission .tx-card .btn{width:100%;padding:12px}
+#supplierTransmission .tx-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #dbe7f0;padding-top:16px;margin-top:16px}
+#supplierTransmission .tx-close{background:white;border:1px solid #cbd5e1;border-radius:9px;padding:9px 14px;cursor:pointer;color:#334155;font:inherit}
+#supplierTransmission summary{cursor:pointer;color:#475569;padding:8px 0;font-size:13px}
+#supplierTransmission #supplierMessage{font-size:13px;color:#166534;overflow-wrap:anywhere}
+#supplierTransmission #supplierMessage[data-error="true"]{color:#b91c1c}
+@media(max-width:480px){#supplierTransmission{padding:14px}#supplierTransmission h2{font-size:19px}}
+</style>
+<dialog id="supplierTransmission" aria-labelledby="txTitle">
+  <div class="tx-head"><span class="tx-icon" aria-hidden="true">&#10148;</span><div style="flex:1"><h2 id="txTitle">Transmission du Packing</h2><p id="txReference" class="tx-muted"></p></div><button class="tx-close" type="button" aria-label="Fermer" onclick="this.closest('dialog').close()">&times;</button></div>
+  <section class="tx-card"><h3>Notification interne</h3><p class="tx-muted">Informer le coordinateur de la fin du traitement.</p><button class="btn primary" type="button" id="coordinatorDraft">Pr&eacute;parer le mail coordinateur</button></section>
+  <section class="tx-card"><h3>Commande fournisseur</h3><div><p class="tx-muted">CAISSIER</p><strong id="supplierLabel"></strong><p id="txSupplierEmail" class="tx-muted"></p></div>
+  <div class="tx-data"><div><span class="tx-muted">Prix d'achat</span><strong id="txPrice">&mdash;</strong></div><div><span class="tx-muted">Mise &agrave; disposition</span><strong id="txDate">&mdash;</strong></div></div>
+  <div><strong>Documents &agrave; transmettre</strong><p class="tx-muted">Cochez uniquement les fiches de fabrication destin&eacute;es au fournisseur.</p><div id="supplierFiles"></div></div>
+  <button class="btn primary" type="button" id="supplierDraft">Pr&eacute;parer le mail fournisseur</button><p id="supplierMessage" role="status" aria-live="polite"></p></section>
+  <details><summary>Historique des brouillons fournisseur</summary><div id="supplierHistory" class="tx-muted"></div></details>
+  <div class="tx-footer"><p class="tx-muted">Les mails restent &agrave; envoyer dans Outlook.</p><button class="tx-close" type="button" onclick="this.closest('dialog').close()">Fermer</button></div>
 </dialog>
 <div id="ficheModal" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,.45);z-index:1000;align-items:center;justify-content:center;padding:20px;">
   <div style="background:#fff;width:min(760px,100%);border:1px solid #dbe7f0;border-radius:22px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:22px;">
@@ -1413,7 +1435,11 @@ async function openTransmission(){
   const supplierButton = dialog.querySelector('#supplierDraft');
   const message = dialog.querySelector('#supplierMessage');
   const history = dialog.querySelector('#supplierHistory');
-  message.textContent=''; history.textContent='Chargement…';
+  message.textContent=''; message.dataset.error='false'; history.textContent='Chargement…';
+  dialog.querySelector('#txReference').textContent='Dossier '+(ticket.dossier||'—')+' · Packing '+(ticket.ref||'—');
+  dialog.querySelector('#txSupplierEmail').textContent=''; dialog.querySelector('#txPrice').textContent='—';
+  dialog.querySelector('#txDate').textContent=formatDateSimpleFR(ticket.dateEmballage)||'—';
+  dialog.querySelector('details').open=false;
   async function loadHistory(){
     try{const res=await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/supplier-order-history`); if(!res.ok) throw new Error(); const rows=await res.json(); history.replaceChildren(); if(!rows.length) history.textContent='Aucun brouillon préparé.'; for(const row of rows){const line=document.createElement('p');line.textContent=new Date(row.prepared_at).toLocaleString('fr-FR')+' — '+row.prepared_by+' — '+row.recipient+' — Brouillon préparé';history.append(line);}}catch(e){history.textContent='Historique indisponible.';}
   }
@@ -1427,25 +1453,28 @@ async function openTransmission(){
     const fiche = await fRes.json(), suppliers = await sRes.json();
     const supplier = suppliers.find(s=>String(s.id)===String(fiche.supplierId));
     if(!supplier) throw new Error('Sélectionnez un caissier actif dans la fiche Packing.');
-    supplierLabel.textContent = supplier.nom+' — '+supplier.email;
+    supplierLabel.textContent = supplier.nom;
+    dialog.querySelector('#txSupplierEmail').textContent=supplier.email||'';
+    const price=String(fiche.prixAchat??'').trim(); dialog.querySelector('#txPrice').textContent=price?(price.includes('€')?price:price+' €'):'—';
     const pdfs = (ticket.managerSheets || []).filter(f=>f.path && /\.pdf$/i.test(f.name));
     if(!pdfs.length) throw new Error('Aucune fiche PDF déposée par le gestionnaire.');
     for(const f of pdfs){
-      const label = document.createElement('label'); label.style.display='block';
+      const label = document.createElement('label'); label.className='tx-file';
       const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.value=f.name;
       label.append(checkbox, document.createTextNode(' '+f.name)); files.append(label);
     }
-    supplierButton.disabled = false;
+    supplierButton.disabled = true;
+    files.onchange=()=>{supplierButton.disabled=!files.querySelector('input:checked');};
     supplierButton.onclick = async ()=>{
       const selected = [...files.querySelectorAll('input:checked')].map(e=>e.value);
       if(!selected.length){message.textContent='Sélectionnez la fiche de fabrication PDF.';return;}
-      supplierButton.disabled=true;
+      supplierButton.disabled=true; message.dataset.error='false'; message.textContent='Préparation du brouillon…';
       try {
         const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/supplier-order-eml`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:selected})});
         if(!res.ok){const err=await res.json();throw new Error(err.error || 'Erreur préparation');}
         const url=URL.createObjectURL(await res.blob()); const a=document.createElement('a'); a.href=url; a.download='commande_'+ticket.id+'.eml'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
         message.textContent='Brouillon fournisseur téléchargé — à ouvrir et envoyer dans Outlook.'; loadHistory();
-      } catch(e){message.textContent=e.message;} finally {supplierButton.disabled=false;}
+      } catch(e){message.dataset.error='true';message.textContent=e.message;} finally {supplierButton.disabled=!files.querySelector('input:checked');}
     };
   }catch(e){supplierLabel.textContent=e.message;}
 }
