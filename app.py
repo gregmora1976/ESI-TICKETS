@@ -14140,6 +14140,59 @@ def api_manager_sheet(ticket_id):
     save_ticket(ticket)
     return jsonify({'ok': True})
 
+@app.route('/api/tickets/<ticket_id>/manager-sheet/remove', methods=['POST'])
+def api_remove_ticket_file(ticket_id):
+    user = getattr(g, 'esi_user', None)
+    if not user or user.get('profil') not in ('GESTIONNAIRE', 'ADMIN'):
+        return jsonify({'error': 'Accès non autorisé'}), 403
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Requête invalide'}), 400
+    kind = data.get('kind')
+    path = data.get('path')
+    name = data.get('name')
+    if kind not in ('gestionnaire', 'demandeur') or not isinstance(path, str) or not path or not isinstance(name, str) or not name:
+        return jsonify({'error': 'Document invalide'}), 400
+    if kind == 'demandeur' and user['profil'] != 'ADMIN':
+        return jsonify({'error': 'Accès non autorisé'}), 403
+    ticket = load_ticket(ticket_id)
+    if not ticket:
+        return jsonify({'error': 'Ticket introuvable'}), 404
+    key = 'managerSheets' if kind == 'gestionnaire' else 'files'
+    if not any(f.get('path') == path and f.get('name') == name for f in ticket.get(key, [])):
+        return jsonify({'error': 'Document introuvable ou remplacé. Actualisez le ticket.'}), 404
+    enc = lambda value: urllib.parse.quote(value, safe='')
+    tid = enc(ticket_id)
+    query = f'ticket_id=eq.{tid}&kind=eq.{kind}&storage_path=eq.{enc(path)}&filename=eq.{enc(name)}'
+    try:
+        # Ne jamais supprimer un objet encore référencé par un autre document.
+        refs = supabase_rest_request('GET', 'ticket_files', f'select=ticket_id,kind,filename&storage_path=eq.{enc(path)}') or []
+        if any(r.get('ticket_id') != ticket_id or r.get('kind') != kind or r.get('filename') != name for r in refs):
+            return jsonify({'error': 'Ce fichier est partagé avec un autre document.'}), 409
+        supabase_delete_object(path)
+        # Retirer aussi la référence historique, pour empêcher sa recréation par save_ticket.
+        ticket[key] = [f for f in ticket.get(key, []) if not (f.get('path') == path and f.get('name') == name)]
+        legacy = ticket.get('managerSheet')
+        if kind == 'gestionnaire' and isinstance(legacy, dict) and legacy.get('name') == name:
+            ticket.pop('managerSheet', None)
+        supabase_rest_request('PATCH', 'tickets', f'id=eq.{tid}', {'raw_json': ticket}, prefer='return=minimal')
+        supabase_rest_request('DELETE', 'ticket_files', query, prefer='return=minimal')
+    except Exception:
+        app.logger.exception('Suppression document ticket %s', ticket_id)
+        return jsonify({'error': 'Suppression incomplète. Réessayez ou contactez un administrateur.'}), 500
+    ESI_SECURITY['audit']('ticket_file_deleted', ticket_id, f'{kind}: {name}')
+    try:
+        auteur = ' '.join(filter(None, [user.get('prenom'), user.get('nom')])) or user.get('email') or 'Gestionnaire'
+        supabase_rest_request('POST', 'ticket_messages', '', {
+            'ticket_id': ticket_id, 'auteur': auteur,
+            'message': f'Document supprimé : {name}', 'storage_path': None, 'file_name': None
+        }, prefer='return=minimal')
+    except Exception:
+        app.logger.exception('Historique suppression document %s', ticket_id)
+        return jsonify({'ok': True, 'warning': 'Document supprimé, mais trace dans les échanges indisponible.'})
+    return jsonify({'ok': True})
+
+
 def _find_file_info(ticket, filename, kind):
     items = ticket.get('managerSheets') if kind == 'gestionnaire' else ticket.get('files')
     for f in items or []:
