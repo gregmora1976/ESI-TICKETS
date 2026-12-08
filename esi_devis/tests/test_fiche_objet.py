@@ -3,7 +3,7 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
-from esi_devis.fiche_objet import generate_pdf
+from esi_devis.fiche_objet import generate_pdf, apply_dimensions
 from esi_devis.matrice_caisses.integration_2026 import legacy
 from esi_devis.matrice_caisses.objet1 import Objet1Inputs, options_objet1
 
@@ -53,4 +53,18 @@ class FicheObjet1(unittest.TestCase):
             for expected in ('Proteger les angles', 'Caler sans pression', 'Fabrication distincte'):
                 self.assertIn(expected, text)
             with self.assertRaises(ValueError):
-                generate_pdf({}, result, {'observations_calage': 'a' * 241}, {})
+                generate_pdf({}, result, {'observations_calage': 'a' * 1201}, {})
+
+    def test_manual_dimensions(self):
+        original = self.result('Bancs ouverts')
+        updated = apply_dimensions(original, {'dimensions_interieures_longueur': 130.25, 'dimensions_exterieures_longueur': 150})
+        self.assertEqual(updated['dimensions_exterieures_longueur'], 150)
+        self.assertEqual(updated['poids_caisse'], original['poids_caisse'])
+        text = PdfReader(BytesIO(generate_pdf({}, updated, {}, {}))).pages[0].extract_text()
+        self.assertIn('130,25', text)
+        self.assertIn('150', text)
+        self.assertNotIn('CONTRÔLE QUALITÉ', text)
+        with self.assertRaises(ValueError):
+            apply_dimensions(original, {'dimensions_interieures_longueur': 1})
+        with self.assertRaises(ValueError):
+            apply_dimensions(original, {'dimensions_exterieures_longueur': 'nan'})
