@@ -14109,8 +14109,7 @@ def api_ticket_notification_eml(ticket_id):
     )
 
 
-def _supplier_order_message(ticket, supplier, files, sender_email=""):
-    """Build an unsent external order; never use the internal notification body."""
+def _supplier_order_details(ticket):
     fiche = ticket.get('fiche') or {}
     price = _as_text(fiche.get('prixAchat')).strip().replace('€', '').strip()
     if not re.fullmatch(r"[0-9]+(?:[ .,][0-9]+)*", price):
@@ -14124,13 +14123,19 @@ def _supplier_order_message(ticket, supplier, files, sender_email=""):
     if not ref or _as_text(ticket.get('dossier')).strip() in ('', '-') or _as_text(ticket.get('ref')).strip() in ('', '-'):
         raise ValueError('Référence caisse manquante.')
     ref = ref[2:] if ref.upper().startswith('C-') else ref
+    return ref, price, date
+
+
+def _supplier_order_message(ticket, supplier, files, sender_email="", group=None):
+    details = [_supplier_order_details(t) for t in (group or [ticket])]
+    ref, price, date = details[0]
     if not files:
-        raise ValueError('Sélectionnez la fiche de fabrication PDF.')
+        raise ValueError("Sélectionnez la fiche de fabrication PDF.")
     msg = EmailMessage(policy=SMTP)
     msg['To'] = supplier['email']
     if supplier.get('email_cc'):
         msg['Cc'] = supplier['email_cc']
-    msg['Subject'] = 'ESI - Commande caisse ' + ref
+    msg['Subject'] = ('ESI - Commande caisserie - Dossier ' + str(ticket.get('dossier'))) if len(details)>1 else 'ESI - Commande caisse ' + ref
     msg['X-Unsent'] = '1'
     msg['Date'] = formatdate(localtime=True)
     msg['Message-ID'] = make_msgid(domain='esi-tickets.local')
@@ -14140,9 +14145,19 @@ def _supplier_order_message(ticket, supplier, files, sender_email=""):
     if has_signature:
         signature_text = '\nGregory MORA\nDirecteur Technique\nMobile : (+33) 6 74 97 01 31\n\nwww.esi-fine-art.com\n12 avenue du Noyer à la Malice\nZAC de la Butte aux Bergers\n95380 LOUVRES\n'
         signature_html = '<br><div style="font-family:Aptos,Arial,sans-serif;font-size:12pt;color:black"><p style="margin:0"><b>Gregory MORA</b></p><p style="margin:0">Directeur Technique</p><p style="margin:0">Mobile : (+33) 6 74 97 01 31</p><p style="margin:0">&nbsp;</p><p style="margin:0"><img src="cid:esi-signature-logo@esi-tickets.local" width="237" height="88" alt="ESI" style="vertical-align:bottom"> <img src="cid:esi-signature-ecovadis@esi-tickets.local" width="82" height="82" alt="EcoVadis Bronze" style="vertical-align:bottom"></p><p style="margin:0">&nbsp;</p><p style="margin:0"><a href="http://www.esi-fine-art.com/" style="color:#467886;text-decoration:underline">www.esi-fine-art.com</a></p><p style="margin:0;font-style:italic">12 avenue du Noyer à la Malice<br>ZAC de la Butte aux Bergers<br>95380 LOUVRES</p></div>'
-    msg.set_content(f"Bonjour,\n\nMerci de bien prendre en compte la commande suivante :\nCaisse : {ref}\nPrix d'achat : {price} €\nDate de mise à disposition souhaitée : {date}\n\nBien cordialement,\n{signature_text}", charset="utf-8", cte="base64")
+    from decimal import Decimal
+    def amount(value):
+        return Decimal(value.replace(' ', '').replace(',', '.'))
+    intro = 'Merci de bien prendre en compte ' + ('les commandes suivantes :' if len(details)>1 else 'la commande suivante :')
+    text_rows = [f"Caisse : {r}\nPrix d'achat : {p} €\nDate de mise à disposition souhaitée : {d}" for r,p,d in details]
     esc = html.escape
-    msg.add_alternative(f"<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br><br>Merci de bien prendre en compte la commande suivante :<br><br><b>Caisse :</b> {esc(ref)}<br><b>Prix d'achat :</b> {esc(price)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(date)}<br><br>Bien cordialement,<br>{signature_html}</body></html>", subtype='html', charset='utf-8', cte='base64')
+    html_rows = [f"<b>Caisse :</b> {esc(r)}<br><b>Prix d'achat :</b> {esc(p)} €<br><b>Date de mise à disposition souhaitée :</b> {esc(d)}" for r,p,d in details]
+    if len(details)>1:
+        total = format(sum(amount(p) for _,p,_ in details), 'f').replace('.', ',')
+        text_rows.append(f'Total de la commande : {total} €')
+        html_rows.append(f'<b>Total de la commande : {total} €</b>')
+    msg.set_content('Bonjour,\n\n'+intro+'\n\n'+'\n\n'.join(text_rows)+'\n\nBien cordialement,\n'+signature_text, charset='utf-8', cte='base64')
+    msg.add_alternative("<html><body style='font-family:Arial,sans-serif;font-size:14px'>Bonjour,<br><br>"+intro+'<br><br>'+'<br><br>'.join(html_rows)+'<br><br>Bien cordialement,<br>'+signature_html+'</body></html>', subtype='html', charset='utf-8', cte='base64')
     if has_signature:
         signature_assets = Path(__file__).resolve().parent / "static" / "mail_signatures" / "gregory"
         html_part = msg.get_payload()[-1]
@@ -14181,21 +14196,30 @@ def api_supplier_order_eml(ticket_id):
         if len(rows) != 1 or not rows[0].get('email'):
             raise ValueError('Fournisseur inactif ou adresse email manquante.')
         data = request.get_json(silent=True) or {}
-        names = data.get('files')
-        if not isinstance(names, list) or not names or any(not isinstance(n, str) for n in names):
-            raise ValueError('Sélectionnez la fiche de fabrication PDF.')
-        attachments = []
-        for name in dict.fromkeys(names):
-            f = _find_file_info(ticket, name, 'gestionnaire')
-            if not f or not f.get('path') or not name.lower().endswith('.pdf'):
-                raise ValueError('Fiche PDF introuvable.')
-            attachments.append((name, supabase_download_bytes(f['path'])))
-        msg = _supplier_order_message(ticket, rows[0], attachments, sender_email=user.get("email"))
-        # Record preparation only, never infer that Outlook has sent the message.
-        supabase_rest_request('POST', 'supplier_order_history', '', {
-            'ticket_id': ticket_id, 'supplier_id': supplier_id, 'prepared_by': user.get('email') or '',
-            'recipient': rows[0]['email'], 'files': list(dict.fromkeys(names))
-        }, prefer='return=minimal')
+        selections = data.get('orders', [{'id': ticket_id, 'files': data.get('files')}])
+        if not isinstance(selections, list) or not selections or len(selections)>100:
+            raise ValueError('Sélectionnez des caisses.')
+        attachments, group, history, seen = [], [], [], set()
+        for selection in selections:
+            if not isinstance(selection, dict):
+                raise ValueError('Sélection invalide.')
+            tid, names = selection.get('id'), selection.get('files')
+            if not isinstance(tid, str) or tid in seen or not isinstance(names, list) or not names or any(not isinstance(n,str) for n in names):
+                raise ValueError('Sélection invalide.')
+            seen.add(tid)
+            item = ticket if tid == ticket_id else load_ticket(tid)
+            if not item or item.get('module') != 'Fiche de caisse' or item.get('status') != 'Terminé' or item.get('dossier') != ticket.get('dossier') or str(item.get('supplierId')) != supplier_id:
+                raise ValueError('Une caisse ne correspond plus au dossier, au fournisseur ou au statut terminé.')
+            _supplier_order_details(item)
+            group.append(item)
+            for name in dict.fromkeys(names):
+                f = _find_file_info(item, name, 'gestionnaire')
+                if not f or not f.get('path') or not name.lower().endswith('.pdf'):
+                    raise ValueError('Fiche PDF introuvable.')
+                attachments.append((name, supabase_download_bytes(f['path'])))
+            history.append({'ticket_id': tid, 'supplier_id': supplier_id, 'prepared_by': user.get('email') or '', 'recipient': rows[0]['email'], 'files': list(dict.fromkeys(names))})
+        msg = _supplier_order_message(group[0], rows[0], attachments, sender_email=user.get('email'), group=group)
+        supabase_rest_request('POST', 'supplier_order_history', '', history, prefer='return=minimal')
         return send_file(BytesIO(msg.as_bytes()), as_attachment=True, download_name='commande_' + safe_filename(ticket_id) + '.eml', mimetype='message/rfc822')
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
