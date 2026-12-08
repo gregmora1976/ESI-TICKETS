@@ -54,6 +54,32 @@ def register_packing_operations(app, ns):
     def history(esi):
         rows=db('GET','utilisateurs_esi_audit','select=date_evenement,details&evenement=eq.'+EVENT+'&details->>packing_id=eq.'+quote(esi,safe='')+'&order=date_evenement.desc&limit=100') or []
         return [r['details'] for r in rows if isinstance(r.get('details'),dict)]
+    def sync_supplier_receipt(a, event):
+        # Only the exact linked ticket may be updated; never infer a ticket from a reference.
+        tid=str(a.get('ticket_id') or '').strip()
+        if not tid:
+            return 'Caisse sans fiche Packing : réception hors planning.'
+        t=ns['load_ticket'](tid)
+        if not t or t.get('module')!='Fiche de caisse' or str(t.get('dossier') or '')!=str(a.get('dossier') or ''):
+            raise ValueError('Fiche Packing liée introuvable ou incohérente. Contactez le coordinateur.')
+        f=dict(t.get('fiche') or {})
+        if not f: raise ValueError('Fiche Packing manquante. Contactez le coordinateur.')
+        r=dict(t.get('reception') or {})
+        if ns['_is_caisse_receptionnee'](t):
+            # Keep original receipt and BL. A retry of our own partial write can repair the article.
+            if r.get('mode')=='scan_operateur' and r.get('packing_id')==a['esi_id'] and r.get('operation_id')==event['id']:
+                ns['_ensure_packing_article_record'](t)
+                return ''
+            return 'Planning déjà réceptionné : réception initiale et BL conservés.'
+        f['localisation']=event['location']; t['fiche']=f
+        r.update(receptionnee=True,receptionnee_le=event['at'],localisation=event['location'],mode='scan_operateur',operator=event['operator'],packing_id=a['esi_id'],operation_id=event['id'])
+        t['reception']=r; t['updatedAt']=datetime.now(timezone.utc).isoformat()
+        q='ticket_id=eq.'+quote(tid,safe='')
+        db('PATCH','fiches',q,{'localisation':event['location']},prefer='return=minimal')
+        db('PATCH','tickets','id=eq.'+quote(tid,safe=''),{'updated_at':t['updatedAt'],'raw_json':t},prefer='return=minimal')
+        ns['_ensure_packing_article_record'](t)
+        return ''
+
     @app.get('/operateur')
     def packing_operator_page():
         user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, can_return=user()['profil'] != 'OPERATEUR')
@@ -83,13 +109,28 @@ def register_packing_operations(app, ns):
         if not a or action not in ACTIONS or len(location)>200 or (action in LOCATIONS and not location):return jsonify(error='Packing, opération ou lieu invalide.'),400
         with ns['_ARTICLE_LOCK']:
             previous=history(a['esi_id']); last=previous[0] if previous else {}
+            if action=='supplier' and any(e.get('action')=='supplier' for e in previous):
+                return jsonify(error='Réception fournisseur déjà enregistrée. Consultez l’historique.'),409
             if last.get('action')==action and last.get('location')==location:return jsonify(error='Cette opération est déjà la dernière enregistrée.'),409
             event=dict(id=str(uuid.uuid4()),packing_id=a['esi_id'],dossier=a.get('dossier',''),action=action,label=ACTIONS[action],operator=session['packing_operator'],at=datetime.now(timezone.utc).isoformat(),location=location)
+            if action=='supplier' and a.get('ticket_id'):
+                t=ns['load_ticket'](a['ticket_id']) or {}; r=t.get('reception') or {}
+                # Recover the original event if the planning write succeeded but the audit write failed.
+                if r.get('mode')=='scan_operateur' and r.get('packing_id')==a['esi_id'] and r.get('operation_id'):
+                    if r.get('localisation')!=location:return jsonify(error='Réception déjà présente au planning avec un autre lieu. Contactez le coordinateur.'),409
+                    event.update(id=r['operation_id'],at=r.get('receptionnee_le') or event['at'],operator=r.get('operator') or event['operator'])
             event['state']=packing_state(action,last.get('state'))
             event['position']=location
             event['movement_status']='En transit' if action=='load' else 'Sur place'
+            warning=''
+            if action=='supplier':
+                try: warning=sync_supplier_receipt(a,event)
+                except ValueError as exc: return jsonify(error=str(exc)),409
+                except Exception:
+                    app.logger.exception('Synchronisation réception Packing échouée: %s',a['esi_id'])
+                    return jsonify(error='Réception non confirmée. Vérifiez le planning avant de réessayer.'),503
             u=user();db('POST','utilisateurs_esi_audit','',[dict(utilisateur_id=u['id'],email=u['email'],evenement=EVENT,details=event)],prefer='return=minimal')
-        return jsonify(ok=True,event=event)
+        return jsonify(ok=True,event=event,warning=warning)
     @app.get('/api/packing-projet/historique')
     def packing_project_history():
         u=getattr(g,'esi_user',None)
