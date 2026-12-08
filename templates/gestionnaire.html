@@ -767,6 +767,7 @@ async function renderDetail(){
   }
 
   els.requestFiles.innerHTML='';
+  const canDeleteRequestFiles = {{ (g.esi_user is defined and g.esi_user and g.esi_user.profil == "ADMIN")|default(false)|tojson }};
   if(!(ticket.files||[]).length){
     els.requestFiles.innerHTML='<div class="small">Aucun fichier du demandeur.</div>';
   } else {
@@ -779,7 +780,11 @@ async function renderDetail(){
       btn.textContent='Télécharger';
       btn.type='button';
       btn.addEventListener('click',()=>window.open(`${window.location.origin}/api/tickets/${encodeURIComponent(ticket.id)}/download/${encodeURIComponent(file.name)}`,'_blank'));
-      item.appendChild(btn);
+      const actions=document.createElement('div');
+      actions.style.cssText='display:flex;align-items:center;gap:6px;flex-shrink:0';
+      actions.appendChild(btn);
+      if(canDeleteRequestFiles && !state.editMode && file.path) actions.appendChild(ticketFileDeleteButton(ticket,file,'demandeur'));
+      item.appendChild(actions);
       els.requestFiles.appendChild(item);
     });
   }
@@ -799,7 +804,11 @@ async function renderDetail(){
       btn.textContent='Télécharger';
       btn.type='button';
       btn.addEventListener('click',()=>window.open(`${window.location.origin}/api/tickets/${encodeURIComponent(ticket.id)}/download-sheet/${encodeURIComponent(file.name)}`,'_blank'));
-      item.appendChild(btn);
+      const actions=document.createElement('div');
+      actions.style.cssText='display:flex;align-items:center;gap:6px;flex-shrink:0';
+      actions.appendChild(btn);
+      if(true && !state.editMode && file.path) actions.appendChild(ticketFileDeleteButton(ticket,file,'gestionnaire'));
+      item.appendChild(actions);
       els.managerSheetBox.appendChild(item);
     });
   } else {
@@ -850,6 +859,30 @@ async function updateSelectedTicketStatus(status){
   if(!res.ok) return showNotice(data.error || 'Erreur mise à jour');
   await refreshTickets();
   showNotice('Ticket mis à jour');
+}
+function ticketFileDeleteButton(ticket,file,kind){
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.title='Supprimer le document';
+  btn.setAttribute('aria-label','Supprimer '+file.name);
+  btn.style.cssText='display:inline-flex;align-items:center;justify-content:center;color:#dc2626;background:white;border:1px solid #fecaca;border-radius:8px;padding:6px;cursor:pointer';
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>';
+  btn.addEventListener('click',async()=>{
+    if(!confirm('Supprimer définitivement le document « '+file.name+' » ? Le ticket sera conservé.')) return;
+    btn.disabled=true;
+    try{
+      const res=await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/manager-sheet/remove`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({kind,name:file.name,path:file.path})
+      });
+      const data=await res.json();
+      if(!res.ok) throw Error(data.error||'Suppression impossible');
+      await refreshTickets();
+      showNotice(data.warning||'Document supprimé');
+    }catch(e){showNotice(e.message||'Erreur suppression');}
+    finally{btn.disabled=false;}
+  });
+  return btn;
 }
 async function uploadManagerFiles(files){
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
