@@ -5339,18 +5339,9 @@ def api_reception_packing_etiquettes():
     return response
 
 
-@app.route('/api/articles/<path:esi_id>/etiquette')
-def api_article_single_label(esi_id):
-    """Génère à la demande l'étiquette de l'Article, du Pré-Packing ou du Packing."""
-    esi_id = _as_text(esi_id).strip()
-    if not esi_id:
-        abort(404)
-    safe_esi = urllib.parse.quote(esi_id, safe='-')
-    rows = supabase_rest_request('GET', 'articles', f'select=*&esi_id=eq.{safe_esi}&limit=1') or []
-    if not rows:
-        abort(404)
-
-    article = _article_row_to_public(rows[0])
+def _article_identity_label(article):
+    """Shared label data for individual and bulk printing."""
+    esi_id = _as_text(article.get('esi_id')).strip()
     category = _as_text(article.get('categorie_metier')).strip().upper() or 'ARTICLE'
     dossier = _as_text(article.get('dossier')).strip()
     client = _as_text(article.get('client')).strip()
@@ -5375,7 +5366,7 @@ def api_article_single_label(esi_id):
             'bon': bon,
             'qr_url': _colis_qr_url(prepacking_ref),
         }
-        pdf_bytes = _build_labels_pdf_bytes([label], kind='colis')
+        kind = 'colis'
         filename = f"{safe_filename(prepacking_ref)}_etiquette_pre_packing.pdf"
     elif category == 'PACKING':
         packing_ref = _as_text(article.get('reference_affichee') or article.get('reference') or article.get('packing_reference') or article.get('ref_caisse')).strip()
@@ -5383,7 +5374,7 @@ def api_article_single_label(esi_id):
             packing_ref = esi_id
         packing_type = _as_text(article.get('packing_type')).strip()
         label = _packing_identification_label(article)
-        pdf_bytes = _build_labels_pdf_bytes([label], kind='colis')
+        kind = 'colis'
         filename = f"{safe_filename(packing_ref)}_etiquette_packing.pdf"
     else:
         label = {
@@ -5403,8 +5394,26 @@ def api_article_single_label(esi_id):
             'bon': bon,
             'qr_url': _article_qr_url(esi_id),
         }
-        pdf_bytes = _build_labels_pdf_bytes([label], kind='article')
+        kind = 'article'
         filename = f"{safe_filename(esi_id)}_etiquette_article.pdf"
+
+    return label, kind, filename
+
+
+@app.route('/api/articles/<path:esi_id>/etiquette')
+def api_article_single_label(esi_id):
+    """Génère à la demande l'étiquette de l'Article, du Pré-Packing ou du Packing."""
+    esi_id = _as_text(esi_id).strip()
+    if not esi_id:
+        abort(404)
+    safe_esi = urllib.parse.quote(esi_id, safe='-')
+    rows = supabase_rest_request('GET', 'articles', f'select=*&esi_id=eq.{safe_esi}&limit=1') or []
+    if not rows:
+        abort(404)
+
+    article = _article_row_to_public(rows[0])
+    label, kind, filename = _article_identity_label(article)
+    pdf_bytes = _build_labels_pdf_bytes([label], kind=kind)
 
     response = send_file(
         BytesIO(pdf_bytes),
@@ -5414,6 +5423,41 @@ def api_article_single_label(esi_id):
     )
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Content-Disposition'] = f'inline; filename="{filename}"'
+    return response
+
+
+@app.route('/api/articles/etiquettes-selection', methods=['POST'])
+def api_articles_selection_labels():
+    """Read-only export of selected identities, one label per PDF page."""
+    import re
+    data = request.get_json(silent=True)
+    requested = data.get('esi_ids') if isinstance(data, dict) else None
+    if not isinstance(requested, list) or not 1 <= len(requested) <= 500:
+        return jsonify({'error': 'Sélectionner de 1 à 500 éléments.'}), 400
+    if any(not isinstance(x, str) or not re.fullmatch(r'ESI-[0-9]+', x.strip()) for x in requested):
+        return jsonify({'error': 'Identifiant ESI invalide.'}), 400
+    ids = list(dict.fromkeys(x.strip() for x in requested))
+    try:
+        found = {}
+        for chunk in _chunks(ids, 100):
+            rows = supabase_rest_request('GET', 'articles',
+                'select=*&esi_id=in.(' + _in_filter(chunk) + ')&limit=100') or []
+            for row in rows:
+                found[_as_text(row.get('esi_id')).strip()] = row
+        missing = [esi for esi in ids if esi not in found]
+        if missing:
+            return jsonify({'error': 'Éléments introuvables : ' + ', '.join(missing[:10]) + '. Actualisez la liste.'}), 404
+        items = [_article_identity_label(_article_row_to_public(found[esi])) for esi in ids]
+        kinds = {kind for _, kind, _ in items}
+        if len(kinds) != 1:
+            return jsonify({'error': 'Les Articles (70 × 45 mm) et les Packing/Pre-Packing (100 × 148 mm) doivent être imprimés séparément.'}), 400
+        pdf_bytes = _build_labels_pdf_bytes([label for label, _, _ in items], kind=items[0][1])
+    except Exception:
+        app.logger.exception('Erreur génération des étiquettes sélectionnées')
+        return jsonify({'error': 'Impossible de générer les étiquettes. Réessayez.'}), 500
+    response = send_file(BytesIO(pdf_bytes), mimetype='application/pdf',
+                         as_attachment=False, download_name='etiquettes_selection.pdf')
+    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return response
 
 
