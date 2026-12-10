@@ -99,6 +99,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
     </div>
     <div class="selection-actions" id="selectionActions">
       <span class="selection-count" id="selectionCount">0 article sélectionné</span>
+      <button class="btn primary" id="printSelectedBtn" type="button">Imprimer les étiquettes</button>
       <button class="btn primary" id="editSelectedBtn" type="button">Modifier</button>
       <button class="btn danger" id="deleteSelectedBtn" type="button">Supprimer</button>
     </div>
@@ -637,7 +638,25 @@ async function openArticleDetail(esi){
 }
 
 function selectedEsiIds(){return [...document.querySelectorAll('.row-check:checked')].map(cb=>cb.dataset.esi).filter(Boolean)}
-function updateSelectionActions(){const ids=selectedEsiIds(),bar=document.getElementById('selectionActions');document.getElementById('selectionCount').textContent=`${ids.length} élément${ids.length>1?'s':''} sélectionné${ids.length>1?'s':''}`;bar.classList.toggle('show',ids.length>0)}
+function updateSelectionActions(){const ids=selectedEsiIds(),bar=document.getElementById('selectionActions');document.getElementById('selectionCount').textContent=`${ids.length} élément${ids.length>1?'s':''} sélectionné${ids.length>1?'s':''}`;bar.classList.toggle('show',ids.length>0);const printBtn=document.getElementById('printSelectedBtn');if(!printBtn.disabled)printBtn.textContent=`Imprimer les étiquettes (${ids.length})`}
+document.getElementById('printSelectedBtn').onclick=async()=>{
+  const ids=selectedEsiIds();if(!ids.length)return;
+  const btn=document.getElementById('printSelectedBtn');
+  const preview=window.open('','_blank');
+  if(preview){preview.opener=null;preview.document.title='Étiquettes ESI';preview.document.body.textContent='Génération des étiquettes…';}
+  btn.disabled=true;btn.textContent='Génération…';
+  try{
+    const r=await fetch('/api/articles/etiquettes-selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:ids})});
+    if(!r.ok||!String(r.headers.get('Content-Type')||'').includes('application/pdf')){
+      const d=await apiJson(r);throw new Error(d.error||'Le serveur n’a pas renvoyé un PDF.');
+    }
+    const url=URL.createObjectURL(await r.blob());
+    if(preview&&!preview.closed){preview.location.replace(url);}
+    else{const a=document.createElement('a');a.href=url;a.download='etiquettes_selection.pdf';document.body.appendChild(a);a.click();a.remove();}
+    setTimeout(()=>URL.revokeObjectURL(url),600000);
+  }catch(e){if(preview&&!preview.closed)preview.close();alert(e.message||'Impossible de générer les étiquettes.');}
+  finally{btn.disabled=false;updateSelectionActions();}
+};
 const editableFields=[['type_objet','Type'],['reference','Référence'],['description','Description'],['dossier','Dossier'],['client','Client'],['charge_projet','Chargé de projet'],['projet','Projet / expo'],['ref_caisse','Réf. Packing'],['transporteur_ref','Réf. transporteur'],['longueur_cm','Longueur (cm)'],['largeur_cm','Largeur (cm)'],['hauteur_cm','Hauteur (cm)'],['poids_kg','Poids (kg)'],['lieu_stockage','Lieu de stockage'],['statut_logistique','Statut logistique'],['dernier_colis','N° Pre-Packing'],['oeuvre_reference','N° réf œuvre'],['artiste','Nom de l’artiste'],['oeuvre_titre','Titre de l’œuvre'],['oeuvre_technique','Technique de l’œuvre'],['oeuvre_longueur_cm','Longueur œuvre (cm)'],['oeuvre_largeur_cm','Largeur œuvre (cm)'],['oeuvre_hauteur_cm','Hauteur œuvre (cm)'],['oeuvre_poids_kg','Poids œuvre (kg)'],['statut_douanier','Statut douanier'],['ima_numero','N° IMA'],['ima_date','Date de l’IMA']];
 function closeEditModal(){const b=document.getElementById('editModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
 function openEditModal(){
