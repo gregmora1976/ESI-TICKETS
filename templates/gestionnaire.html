@@ -88,6 +88,26 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
 .section-title{color:#0284c7}
 .input,.search,.textarea{background:#eaf6ff;border-radius:16px}
 @media(max-width:720px){.wrap{padding:12px}.hero-top{padding:18px}.hero-top h1{font-size:28px}.content{padding:18px}}
+
+/* Gestionnaire : contenir les grilles et les textes longs dans le cadre. */
+.hero > .content{min-width:0;grid-template-columns:minmax(0,1fr)}
+.content > .layout{min-width:0;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+.content > .card,.layout > .card,.layout > .card > div{min-width:0;max-width:100%}
+.top-actions > div,.top-actions .actions{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.layout .quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.layout .quick-card{min-width:0;overflow-wrap:anywhere;padding-inline:clamp(8px,1vw,16px)}
+.layout .info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.layout .info,.layout .info .v,.layout .comment-display,.layout #detailTitle,
+.layout .detail-pill,.layout .file-item,.layout .file-item > div,
+.layout .ticket-row > div,.layout .thead > div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.layout .file-list{grid-template-columns:minmax(0,1fr)}
+.layout .file-item{flex-wrap:wrap}
+.layout .file-item > div:last-child{flex-wrap:wrap;max-width:100%}
+.layout .actions .btn,.top-actions .actions .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.layout .table{min-width:0;max-width:100%}
+.layout .thead,.layout .ticket-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}
+@media(max-width:1100px){.content > .layout{grid-template-columns:minmax(0,1fr)}.layout .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.layout .info-grid,.layout .thead,.layout .ticket-row,.layout .quick-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 </head>
