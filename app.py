@@ -15371,11 +15371,12 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <article class="card active"><div class="eyebrow">Disponible</div><h3>DEVIS</h3><p>Compare le délai accordé entre la demande et la date de rendu demandée avec le délai réel jusqu’au passage au statut « Terminé ».</p><div class="meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><div class="actions"><a class="btn" href="/reporting/devis">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>CAISSE</h3><p>Suivi des Packings, prix d’achat, prix de cession et marge.</p><div class="meta">Tickets annulés exclus · marge calculée sur le prix d’achat</div><div class="actions"><a class="btn" href="/reporting/caisse">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>UTILISATEURS</h3><p>Activité par créateur connecté ou chargé de projet, y compris les anciens tickets.</p><div class="meta">Tickets annulés exclus · filtres par période et type</div><div class="actions"><a class="btn" href="/reporting/utilisateurs">Ouvrir le reporting</a></div></article>
+<article class="card active"><div class="eyebrow">Disponible</div><h3>SCANS CAISSES</h3><p>Nombre de caisses uniques scannées, opérations validées et historique par caisse.</p><div class="meta">Filtres par période, dossier, opérateur et opération</div><div class="actions"><a class="btn" href="/reporting/scans-caisses">Ouvrir le reporting</a></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>RECEPTION</h3><p>Suivi des réceptions, délais, volumes et activité par période.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>EXPEDITION</h3><p>Suivi des enlèvements et expéditions ainsi que de leurs délais de traitement.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>COLISAGE</h3><p>Suivi des opérations de mise en caisse et de la composition des Packings.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 </div></section>
-<div class="rule"><strong>Principe commun :</strong> les tickets annulés sont exclus de tous les reportings. Les calculs utilisent les dates réellement enregistrées dans ESI TICKETS afin d'éviter de recalculer les délais à partir d'une simple date de dernière modification.</div>
+<div class="rule"><strong>Principe commun :</strong> les tickets annulés sont exclus des reportings de tickets. Le reporting des scans conserve les opérations physiques enregistrées. Les calculs utilisent les dates réellement enregistrées dans ESI TICKETS afin d'éviter de recalculer les délais à partir d'une simple date de dernière modification.</div>
 </div></body></html>"""
     response = app.make_response(page)
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
@@ -16096,6 +16097,8 @@ from packing_listing import register_packing_listing
 register_packing_listing(app, globals())
 from packing_operations import register_packing_operations
 register_packing_operations(app, globals())
+from packing_scan_reporting import register_packing_scan_reporting
+register_packing_scan_reporting(app, globals())
 
 init_db()
 
