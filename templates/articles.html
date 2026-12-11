@@ -145,7 +145,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
     </div>
     <div class="modal-body">
       <div class="import-box">
-        <label class="import-label" for="excelImportMode">Mode d’import</label><select class="import-input" id="excelImportMode"><option value="articles">Articles</option><option value="prepacking">Articles + Pre-packing</option></select><p id="prepackingHelp" style="display:none">Trame : DOSSIER, CLIENT, REFERENCE_ESI, DESIGNATION, NUMERO_PREPACKING, LONGUEUR_CM, LARGEUR_CM, HAUTEUR_CM, POIDS_KG. Les dimensions sont celles du Pre-packing. Les identifiants ESI internes sont générés automatiquement ; la référence historique est conservée.</p><label id="excelDossierLabel" class="import-label" for="excelImportDossierInput">N° de dossier</label>
+        <label class="import-label" for="excelImportMode">Mode d’import</label><select class="import-input" id="excelImportMode"><option value="articles">Articles</option><option value="prepacking">Articles + Pre-packing</option></select><p id="prepackingHelp" style="display:none">Trame : DOSSIER, CLIENT, REFERENCE_ESI, DESIGNATION, NUMERO_PREPACKING, LONGUEUR_CM, LARGEUR_CM, HAUTEUR_CM, POIDS_KG. Les dimensions sont celles du Pre-packing. Les identifiants ESI internes sont générés automatiquement ; la référence historique est conservée.</p><label id="excelDossierLabel" class="import-label" for="excelImportDossierInput">N° de dossier (par défaut si absent du fichier)</label>
         <input class="import-input" id="excelImportDossierInput" type="text" autocomplete="off" placeholder="Ex. 100524">
         <input id="excelImportInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
         <div class="drop-zone" id="excelDropZone" tabindex="0">
@@ -293,7 +293,7 @@ let excelImportRunning=false;
 function updateExcelImportReady(){
   const dossier=String(excelImportDossierInput.value||'').trim();
   const validFile=excelSelectedFile && excelSelectedFile.name.toLowerCase().endsWith('.xlsx');
-  excelImportConfirmBtn.disabled=excelImportRunning || !((dossier || excelImportMode.value==='prepacking') && validFile);
+  excelImportConfirmBtn.disabled=excelImportRunning || !validFile;
 }
 function setExcelSelectedFile(file){excelSelectedFile=file||null;excelDropFile.textContent=excelSelectedFile?excelSelectedFile.name:'Aucun fichier sélectionné';updateExcelImportReady()}
 function openExcelImportModal(){excelImportDossierInput.value='';excelImportInput.value='';excelImportStatus.textContent='';setExcelSelectedFile(null);excelImportModalBackdrop.classList.add('open');excelImportModalBackdrop.setAttribute('aria-hidden','false');setTimeout(()=>excelImportDossierInput.focus(),50)}
@@ -312,26 +312,20 @@ excelDropZone.addEventListener('drop',e=>{const file=e.dataTransfer&&e.dataTrans
 excelImportConfirmBtn.onclick=async()=>{
   const dossier=String(excelImportDossierInput.value||'').trim(),file=excelSelectedFile;
   if(excelImportMode.value==='prepacking'){await importPrepacking(file);return;}
-  if(!dossier){alert('Le N° de dossier est obligatoire.');excelImportDossierInput.focus();return}
-  if(!file){alert('Glisse ou sélectionne un fichier Excel .xlsx.');return}
-  if(!confirm(`Importer ${file.name} dans le dossier ${dossier} ?\n\nLes N° ESI seront créés automatiquement et les doublons seront ignorés.`))return;
-  const fd=new FormData();fd.append('file',file);fd.append('dossier',dossier);
-  excelImportRunning=true;excelImportConfirmBtn.textContent='Import en cours…';excelImportStatus.textContent='Import Excel en cours…';updateExcelImportReady();
-  try{
-    const r=await fetch('/api/articles/import-excel',{method:'POST',body:fd});const d=await apiJson(r);if(!r.ok&&r.status!==207)throw new Error(d.error||'Erreur lors de l’import Excel');
-    const erreurs=d.errors||[];let message=`Import Excel terminé.\n\nDossier : ${d.dossier||dossier}\nLignes lues : ${d.lignes_lues||0}\nArticles demandés : ${d.articles_demandes||0}\nArticles créés : ${d.articles_crees||0}\nDoublons ignorés : ${d.doublons_ignores||0}\nLignes ignorées : ${d.lignes_ignorees||0}`;
-    if(erreurs.length){message+=`\n\nErreurs : ${erreurs.length}`;const apercu=erreurs.slice(0,5).map(x=>`Ligne ${x.ligne||'?'} : ${x.error||'Erreur'}`).join('\n');if(apercu)message+=`\n${apercu}`}
-    alert(message);excelImportRunning=false;closeExcelImportModal();await load();
-  }catch(e){excelImportStatus.textContent=e.message||"Erreur lors de l'import Excel.";alert(e.message||"Erreur lors de l'import Excel.")}
-  finally{excelImportRunning=false;excelImportConfirmBtn.textContent=excelImportMode.value==='prepacking'?'Analyser puis importer':'Importer les articles';updateExcelImportReady()}
+  if(!file)return;
+  excelImportRunning=true;updateExcelImportReady();excelImportMode.disabled=true;
+  const send=async commit=>{const fd=new FormData();fd.append('file',file);fd.append('dossier',dossier);fd.append('commit',commit?'1':'0');const r=await fetch('/api/articles/import-excel',{method:'POST',body:fd});const d=await apiJson(r);if(!r.ok)throw new Error(d.error||'Erreur import');return d};
+  const report=d=>[`Articles à créer : ${d.articles_a_creer}`,`Articles à mettre à jour : ${d.articles_a_mettre_a_jour}`,`Articles inchangés : ${d.articles_inchanges}`,`Colonnes reconnues : ${d.colonnes_reconnues.join(', ')}`,`Colonnes ignorées : ${d.colonnes_ignorees.join(', ')||'aucune'}`, ...d.details.map(x=>`Ligne ${x.ligne} ${x.esi_id} : `+x.changes.map(c=>`${c.field}: ${c.old} → ${c.new}`).join('; ')),...d.errors.map(e=>`Ligne ${e.ligne}: ${e.error}`)].join('\n');
+  try{excelImportStatus.textContent='Analyse sans écriture…';const preview=await send(false);excelImportStatus.textContent=report(preview);if(!(preview.articles_a_creer+preview.articles_a_mettre_a_jour))return;if(!confirm(report(preview)+'\n\nValider les lignes sans anomalie ?'))return;const d=await send(true);excelImportStatus.textContent=`Créés : ${d.articles_crees} ; mis à jour : ${d.articles_mis_a_jour}\n`+report(d);alert(excelImportStatus.textContent);await load()}catch(e){excelImportStatus.textContent=e.message;alert(e.message)}finally{excelImportRunning=false;excelImportMode.disabled=false;updateExcelImportReady()}
+
 };
 
 async function importPrepacking(file){
   if(!file)return;
   excelImportRunning=true;updateExcelImportReady();excelImportMode.disabled=true;
   const requestImport=async(commit,group)=>{const fd=new FormData();if(group!=null)fd.append('groupe',group);fd.append('file',file);fd.append('commit',commit?'1':'0');const r=await fetch('/api/articles/import-prepacking',{method:'POST',body:fd});const d=await apiJson(r);if(!r.ok)throw new Error(d.error||'Erreur import');return d};
-  const report=d=>`Articles à créer : ${d.articles_a_creer}\nArticles existants : ${d.articles_existants}\nPre-packing à créer : ${d.prepackings_a_creer}\nPre-packing existants : ${d.prepackings_existants}\nVolume : ${d.volume_m3} m³\nAnomalies : ${d.errors.length}\n`+d.errors.map(e=>`Ligne ${e.ligne} : ${e.error}`).join('\n');
-  try{excelImportStatus.textContent='Analyse sans écriture…';const preview=await requestImport(false);excelImportStatus.textContent=report(preview);if(!(preview.articles_a_creer+preview.articles_existants))return;if(!confirm(report(preview)+'\n\nImporter uniquement les groupes valides ?'))return;excelImportStatus.textContent='Import en cours…';const d={...preview,articles_crees:0,prepackings_crees:0,errors:[...preview.errors]};let done=0;for(const group of preview.groupes_valides){excelImportStatus.textContent=`Import ${++done}/${preview.groupes_valides.length}…`;const result=await requestImport(true,group);d.articles_crees+=result.articles_crees;d.prepackings_crees+=result.prepackings_crees;d.errors.push(...result.errors)}excelImportStatus.textContent=`Articles créés : ${d.articles_crees} ; Pre-packing créés : ${d.prepackings_crees}\n`+report(d);alert(excelImportStatus.textContent);await load();}catch(e){excelImportStatus.textContent=e.message;alert(e.message)}finally{excelImportRunning=false;excelImportMode.disabled=false;updateExcelImportReady()}
+  const report=d=>`Articles à créer : ${d.articles_a_creer}\nArticles existants : ${d.articles_existants}\nArticles à mettre à jour : ${d.articles_a_mettre_a_jour}\nArticles inchangés : ${d.articles_inchanges}\nColonnes reconnues : ${d.colonnes_reconnues.join(', ')}\nColonnes ignorées : ${d.colonnes_ignorees.join(', ')||'aucune'}\nPre-packing à créer : ${d.prepackings_a_creer}\nPre-packing existants : ${d.prepackings_existants}\nVolume : ${d.volume_m3} m³\nAnomalies : ${d.errors.length}\n`+d.details.map(x=>`Ligne ${x.ligne} ${x.esi_id} : `+x.changes.map(c=>`${c.field}: ${c.old} → ${c.new}`).join('; ')).join('\n')+'\n'+d.errors.map(e=>`Ligne ${e.ligne} : ${e.error}`).join('\n');
+  try{excelImportStatus.textContent='Analyse sans écriture…';const preview=await requestImport(false);excelImportStatus.textContent=report(preview);if(!(preview.articles_a_creer+preview.articles_existants))return;if(!confirm(report(preview)+'\n\nImporter uniquement les groupes valides ?'))return;excelImportStatus.textContent='Import en cours…';const d={...preview,articles_crees:0,articles_mis_a_jour:0,prepackings_crees:0,errors:[...preview.errors]};let done=0;for(const group of preview.groupes_valides){excelImportStatus.textContent=`Import ${++done}/${preview.groupes_valides.length}…`;const result=await requestImport(true,group);d.articles_crees+=result.articles_crees;d.articles_mis_a_jour+=result.articles_mis_a_jour;d.prepackings_crees+=result.prepackings_crees;d.errors.push(...result.errors)}excelImportStatus.textContent=`Articles créés : ${d.articles_crees} ; mis à jour : ${d.articles_mis_a_jour} ; Pre-packing créés : ${d.prepackings_crees}\n`+report(d);alert(excelImportStatus.textContent);await load();}catch(e){excelImportStatus.textContent=e.message;alert(e.message)}finally{excelImportRunning=false;excelImportMode.disabled=false;updateExcelImportReady()}
 }
 
 document.getElementById('migrateBtn').onclick=async()=>{
