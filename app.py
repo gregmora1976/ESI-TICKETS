@@ -5519,6 +5519,7 @@ def article_public_page(esi_id):
         packing_toolbar = (
             '<div class="packing-toolbar"><span>Profil : ' + html.escape(role) + '</span>'
             '<a href="/demandeur">Retour au menu</a>'
+            '<a href="' + html.escape(scan_url, quote=True) + '">Scanner / enregistrer une opération</a>'
             '<a href="' + html.escape(history_url, quote=True) + '">Historique</a>'
             '<form method="post" action="/logout"><input type="hidden" name="csrf" value="' +
             html.escape(session.get('esi_csrf', ''), quote=True) + '"><input type="hidden" name="next" value="' +

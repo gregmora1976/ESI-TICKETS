@@ -18,7 +18,7 @@ def register_packing_operations(app, ns):
     db=ns['supabase_rest_request']; public=ns['_article_row_to_public']
     def user():
         u=getattr(g,'esi_user',None)
-        if not u or u.get('profil') not in ('OPERATEUR','ADMIN','GESTIONNAIRE'): abort(403)
+        if not u or u.get('profil') not in ('OPERATEUR','ADMIN','GESTIONNAIRE','DEMANDEUR'): abort(403)
         return u
     def csrf():
         token=session.get('esi_csrf')
