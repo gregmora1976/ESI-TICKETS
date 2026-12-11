@@ -5361,6 +5361,28 @@ def api_reception_packing_etiquettes():
     return response
 
 
+def _prepacking_label_content(colis_ref, selected_items=None, colis_by_esi=None, projet=''):
+    """Contenu actuel, complété par la réception en cours avant son enregistrement."""
+    members = {a.get('esi_id'): a for a in _colis_articles(colis_ref)}
+    if selected_items is not None:
+        for item in selected_items:
+            for esi_id in item.get('esi_ids') or []:
+                if (colis_by_esi or {}).get(esi_id) == colis_ref:
+                    members[esi_id] = item
+                else:
+                    members.pop(esi_id, None)
+    def values(*keys):
+        result = []
+        for item in members.values():
+            value = next((_as_text(item.get(k)).strip() for k in keys if _as_text(item.get(k)).strip()), '')
+            if value and value not in result:
+                result.append(value)
+        return ' / '.join(result)
+    return {'projet': values('projet') or _as_text(projet).strip(),
+            'designation': values('designation', 'description'),
+            'reference': values('reference')}
+
+
 def _article_identity_label(article):
     """Shared label data for individual and bulk printing."""
     esi_id = _as_text(article.get('esi_id')).strip()
@@ -5378,7 +5400,8 @@ def _article_identity_label(article):
         prepacking_type = _normalise_colis_type(article.get('type_colis'))
         label = {
             'titre': 'PRE-PACKING',
-            'principal': _colis_display(prepacking_ref, prepacking_type),
+            'principal': prepacking_ref,
+            **_prepacking_label_content(prepacking_ref, projet=article.get('projet')),
             'esi_id': esi_id,
             'dossier': dossier,
             'client': client,
@@ -12029,7 +12052,8 @@ def api_reception_avis_arrivee(ticket_id):
 
         colis_labels = [{
             'titre': 'PRE-PACKING',
-            'principal': _colis_display(colis_ref, colis_types.get(colis_ref)),
+            'principal': colis_ref,
+            **_prepacking_label_content(colis_ref, selected, colis_by_esi, projet=avis.get('projet') or ticket.get('expo') or ticket.get('objet') or ''),
             'dossier': numero_dossier,
             'client': avis.get('client') or ticket.get('dossier') or '',
             'charge_projet': charge_projet,
@@ -13051,7 +13075,6 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             stream_lines += ['q', f'{qr_size:.2f} 0 0 {qr_size:.2f} {qr_x:.2f} {qr_y:.2f} cm', '/Qr1 Do', 'Q']
         else:
             # Le N° COLIS reste l'information principale en grand.
-            # Le N° BON DE RECEPTION est affiché plus bas à la place de l'ancien champ Bon.
             principal = _as_text(label.get('principal') or label.get('colis')).strip()
             y = page_height - 88
             if principal:
@@ -13087,35 +13110,57 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             ]
             y -= 22
 
-            fields = [
-                (('packing_type' if is_packing_label else 'type_colis'), ('Type de Packing' if is_packing_label else 'Type de Pre-Packing')),
-                ('dossier', 'Dossier'),
-                ('client', 'Client'),
-                ('charge_projet', 'Chargé de projet'),
-                ('lieu', 'Stockage'),
-                ('bon', 'N° bon réception'),
-            ]
-            for key, field_label in fields:
-                if is_packing_label and key == "lieu":
-                    continue
-                value = _display_prepacking_type(label.get(key)) if key == 'type_colis' else _as_text(label.get(key)).strip()
-                if not value:
-                    continue
-                # Intitulé : plus petit et non gras.
-                stream_lines += [
-                    'BT', '/F1 8 Tf', f'{margin} {y:.2f} Td',
-                    f'({pdf_escape(field_label)}) Tj', 'ET'
-                ]
-                y -= 12
-                wrapped = _tw.wrap(value, width=32) or [value]
-                for part in wrapped[:3]:
-                    # Valeur : plus grande et en gras.
-                    stream_lines += [
-                        'BT', '/F2 12.5 Tf', f'{margin} {y:.2f} Td',
-                        f'({pdf_escape(part)}) Tj', 'ET'
-                    ]
-                    y -= 15
-                y -= 6
+            # Champs compacts : réserver la zone QR et répartir les lignes disponibles.
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            fields = [('dossier', 'Dossier'), ('client', 'Client'),
+                      ('projet', 'Projet'), ('charge_projet', 'Chargé de projet'),
+                      ('designation', 'Désignation'), ('reference', 'Référence'),
+                      ('lieu', 'Stockage')]
+            value_x = margin + 78
+            usable = page_width - margin - value_x
+            def wrap_value(value, size):
+                lines = []
+                for word in value.split():
+                    if lines and stringWidth(lines[-1] + ' ' + word, 'Helvetica-Bold', size) <= usable:
+                        lines[-1] += ' ' + word
+                        continue
+                    while stringWidth(word, 'Helvetica-Bold', size) > usable:
+                        n = 1
+                        while n < len(word) and stringWidth(word[:n+1], 'Helvetica-Bold', size) <= usable:
+                            n += 1
+                        lines.append(word[:n])
+                        word = word[n:]
+                    if word:
+                        lines.append(word)
+                return lines or ['-']
+            rows = [(caption, wrap_value(_as_text(label.get(key)).strip(), 10.5))
+                    for key, caption in fields if _as_text(label.get(key)).strip() or key in ('projet', 'designation', 'reference')]
+            # Une ligne minimum par champ, puis distribuer le reste sans masquer un champ.
+            counts = [1] * len(rows)
+            extra = max(0, int((y - 112 - 5 * len(rows)) // 12) + 1 - len(rows))
+            while extra:
+                changed = False
+                for i, (_, lines) in enumerate(rows):
+                    if counts[i] < len(lines) and extra:
+                        counts[i] += 1
+                        extra -= 1
+                        changed = True
+                if not changed:
+                    break
+            for (caption, lines), count in zip(rows, counts):
+                stream_lines += ['BT', '/F1 8 Tf', f'{margin} {y:.2f} Td',
+                                 f'({pdf_escape(caption)}) Tj', 'ET']
+                visible = lines[:count]
+                if len(lines) > count:
+                    suffix = '...'
+                    while stringWidth(visible[-1] + suffix, 'Helvetica-Bold', 10.5) > usable:
+                        visible[-1] = visible[-1][:-1]
+                    visible[-1] += suffix
+                for part in visible:
+                    stream_lines += ['BT', '/F2 10.5 Tf', f'{value_x:.2f} {y:.2f} Td',
+                                     f'({pdf_escape(part)}) Tj', 'ET']
+                    y -= 12
+                y -= 5
 
             # QR code : 27 mm environ, positionné en bas à droite pour ne pas perturber
             # la mise en page historique de l'étiquette 100 x 148 mm.
@@ -13526,7 +13571,8 @@ def api_create_bon_livraison(ticket_id):
 
         colis_labels = [{
             'titre': 'PRE-PACKING',
-            'principal': _colis_display(colis_ref, colis_types.get(colis_ref)),
+            'principal': colis_ref,
+            **_prepacking_label_content(colis_ref, selected, colis_by_esi, projet=enl.get('exhibition') or ticket.get('expo') or ticket.get('objet') or ''),
             'dossier': numero_dossier,
             'client': enl.get('client') or ticket.get('dossier') or '',
             'charge_projet': charge_projet,
