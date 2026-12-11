@@ -5850,6 +5850,25 @@ def _article_import_existing_counts():
     return counts
 
 
+@app.route('/api/articles/import-prepacking', methods=['POST'])
+def api_articles_import_prepacking():
+    from article_prepacking_import import run
+    fs = request.files.get('file')
+    if not fs or not fs.filename.lower().endswith('.xlsx'):
+        return jsonify({'error': 'Fichier .xlsx obligatoire'}), 400
+    try:
+        content = fs.read()
+        with _ARTICLE_LOCK:
+            result = run(content, request.form.get('commit') == '1', supabase_rest_request,
+                         _article_row_to_public, _create_article_record, _article_search_text,
+                         _article_calculated_metrics, request.form.get('groupe', type=int))
+        return jsonify({'ok': True, **result})
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
+
+
 @app.route('/api/articles/import-excel', methods=['POST'])
 def api_articles_import_excel():
     """

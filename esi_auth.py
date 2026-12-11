@@ -143,7 +143,7 @@ def register_security(app, db_request, load_ticket):
         if path.startswith('/api/articles/') and request.method not in ('GET','HEAD','OPTIONS'):
             # Business change to relationships and destructive migrations are restricted.
             admin_actions = ('/bulk-delete','/delete-duplicates','/migrate','/sync-packings')
-            manager_actions = ('/bulk-update','/colis','/dissocier','/link-search')
+            manager_actions = ('/bulk-update','/colis','/dissocier','/link-search','/import-prepacking')
             if any(x in path for x in admin_actions) and role != 'ADMIN': return forbidden()
             if any(x in path for x in manager_actions) and role == 'DEMANDEUR': return forbidden()
             if request.method == 'DELETE' and role == 'DEMANDEUR': return forbidden()
