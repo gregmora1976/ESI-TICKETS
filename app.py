@@ -5885,7 +5885,8 @@ def api_articles_import_prepacking():
         with _ARTICLE_LOCK:
             result = run(content, request.form.get('commit') == '1', supabase_rest_request,
                          _article_row_to_public, _create_article_record, _article_search_text,
-                         _article_calculated_metrics, request.form.get('groupe', type=int))
+                         _article_calculated_metrics, request.form.get('groupe', type=int),
+                         actor=((getattr(g, 'esi_user', None) or {}).get('email') or ''))
         return jsonify({'ok': True, **result})
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
@@ -5895,249 +5896,23 @@ def api_articles_import_prepacking():
 
 @app.route('/api/articles/import-excel', methods=['POST'])
 def api_articles_import_excel():
-    """
-    Importe le fichier Excel normalisé ESI TICKETS.
-
-    - 1 unité physique = 1 numéro ESI unique ;
-    - la colonne QUANTITE peut donc créer plusieurs ESI pour une même ligne ;
-    - les doublons sont contrôlés par référence + désignation + dimensions + poids ;
-    - les champs œuvre / douane / IMA de la trame sont enregistrés dans la fiche article ;
-    - volumes et surfaces sont recalculés automatiquement à partir des dimensions en cm ;
-    - les photos restent ajoutées directement depuis la fiche article dans ESI TICKETS.
-    """
+    from article_excel_update import run
     fs = request.files.get('file')
-    if not fs or not fs.filename:
-        return jsonify({'ok': False, 'error': 'Fichier Excel manquant'}), 400
-
-    filename = _as_text(fs.filename).strip()
-    dossier = _as_text(request.form.get('dossier')).strip()
-    if not dossier:
-        return jsonify({'ok': False, 'error': 'Le N° de dossier est obligatoire pour importer les articles.'}), 400
-
-    if not filename.lower().endswith('.xlsx'):
-        return jsonify({'ok': False, 'error': 'Le fichier doit être au format .xlsx'}), 400
-
-    content = fs.read()
-    if not content:
-        return jsonify({'ok': False, 'error': 'Le fichier Excel est vide'}), 400
-
+    if not fs or not fs.filename.lower().endswith('.xlsx'):
+        return jsonify({'error': 'Fichier .xlsx obligatoire'}), 400
+    user = getattr(g, 'esi_user', None) or {}
+    actor = (' '.join([_as_text(user.get('prenom')), _as_text(user.get('nom'))]).strip() or user.get('email') or '')
     try:
-        from openpyxl import load_workbook
-        wb = load_workbook(BytesIO(content), read_only=True, data_only=True)
-        ws = wb.active
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Fichier Excel illisible : {e}'}), 400
-
-    # Lecture séquentielle de la feuille : indispensable en mode read_only.
-    # Un accès répété avec ws.cell(...) force OpenPyXL à reparcourir le flux XML et peut
-    # provoquer des délais très importants sur Render, même avec une trame de quelques
-    # centaines de lignes préformatées.
-    row_iter = ws.iter_rows(values_only=True)
-    try:
-        header_values = next(row_iter)
-    except StopIteration:
-        try:
-            wb.close()
-        except Exception:
-            pass
-        return jsonify({'ok': False, 'error': 'Le fichier Excel ne contient aucune ligne.'}), 400
-
-    headers = _article_import_headers(header_values)
-    if 'reference' not in headers and 'description' not in headers:
-        try:
-            wb.close()
-        except Exception:
-            pass
-        return jsonify({
-            'ok': False,
-            'error': "Colonnes non reconnues. Le fichier doit contenir au minimum REFERENCE_PINTO/REFERENCE ou DESIGNATION/DESCRIPTION."
-        }), 400
-
-    stats = {
-        'lignes_lues': 0,
-        'articles_demandes': 0,
-        'articles_crees': 0,
-        'doublons_ignores': 0,
-        'lignes_ignorees': 0,
-        'errors': [],
-        'esi_ids': [],
-    }
-
-    try:
-        existing_counts = _article_import_existing_counts()
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Impossible de vérifier les doublons : {e}'}), 500
-
-    now = datetime.now().isoformat()
-
-    # Si ce dossier existe déjà, tous les nouveaux articles reprennent automatiquement
-    # le même Client et le même Projet.
-    try:
-        dossier_identity = _article_dossier_identity(dossier)
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Impossible de lire les informations du dossier : {e}'}), 500
-
-    with _ARTICLE_LOCK:
-        for row_num, row_values in enumerate(row_iter, start=2):
-            def cell(field):
-                index = headers.get(field)
-                if index is None or index >= len(row_values):
-                    return None
-                return row_values[index]
-
-            values = {
-                'reference': _article_import_text(cell('reference')),
-                'description': _article_import_text(cell('description')),
-                'longueur_cm': _article_import_text(cell('longueur_cm')),
-                'largeur_cm': _article_import_text(cell('largeur_cm')),
-                'hauteur_cm': _article_import_text(cell('hauteur_cm')),
-                'volume_m3': _article_import_text(cell('volume_m3')),
-                'surface_m2': _article_import_text(cell('surface_m2')),
-                'poids_kg': _article_import_text(cell('poids_kg')),
-                'oeuvre_reference': _article_import_text(cell('oeuvre_reference')),
-                'artiste': _article_import_text(cell('artiste')),
-                'oeuvre_titre': _article_import_text(cell('oeuvre_titre')),
-                'oeuvre_technique': _article_import_text(cell('oeuvre_technique')),
-                'oeuvre_longueur_cm': _article_import_text(cell('oeuvre_longueur_cm')),
-                'oeuvre_largeur_cm': _article_import_text(cell('oeuvre_largeur_cm')),
-                'oeuvre_hauteur_cm': _article_import_text(cell('oeuvre_hauteur_cm')),
-                'oeuvre_volume_m3': _article_import_text(cell('oeuvre_volume_m3')),
-                'oeuvre_surface_m2': _article_import_text(cell('oeuvre_surface_m2')),
-                'oeuvre_poids_kg': _article_import_text(cell('oeuvre_poids_kg')),
-                'statut_douanier': _article_import_customs_status(cell('statut_douanier')),
-                'ima_numero': _article_import_text(cell('ima_numero')),
-                'ima_date': _article_import_date(cell('ima_date')),
-            }
-
-            # Les valeurs calculées sont recalculées côté ESI TICKETS à l'import.
-            # Cela rend la trame fiable même si Excel n'a pas encore enregistré le cache des formules.
-            volume_calc, surface_calc = _article_calculated_metrics(
-                values['longueur_cm'], values['largeur_cm'], values['hauteur_cm']
-            )
-            if volume_calc:
-                values['volume_m3'] = volume_calc
-            if surface_calc:
-                values['surface_m2'] = surface_calc
-
-            oeuvre_volume_calc, oeuvre_surface_calc = _article_calculated_metrics(
-                values['oeuvre_longueur_cm'], values['oeuvre_largeur_cm'], values['oeuvre_hauteur_cm']
-            )
-            if oeuvre_volume_calc:
-                values['oeuvre_volume_m3'] = oeuvre_volume_calc
-            if oeuvre_surface_calc:
-                values['oeuvre_surface_m2'] = oeuvre_surface_calc
-
-            # Une ligne totalement vide n'est pas une erreur.
-            if not any(values.values()) and not _article_import_text(cell('quantite')):
-                continue
-
-            stats['lignes_lues'] += 1
-
-            if not values['reference'] and not values['description']:
-                stats['lignes_ignorees'] += 1
-                stats['errors'].append({
-                    'ligne': row_num,
-                    'error': 'Référence et désignation toutes les deux vides'
-                })
-                continue
-
-            qty = _article_quantity(cell('quantite'), 1)
-            stats['articles_demandes'] += qty
-
-            signature = _article_import_signature(values)
-            already = existing_counts.get(signature, 0)
-            to_create = max(0, qty - already)
-            skipped = qty - to_create
-            stats['doublons_ignores'] += skipped
-
-            created_for_row = 0
-            for unit_index in range(already + 1, already + to_create + 1):
-                payload = {
-                    # Un import Excel dans la base Articles n'est pas rattache a un ticket.
-                    # ticket_id reste a NULL : en PostgreSQL, la contrainte UNIQUE
-                    # (ticket_id, source_index, unit_index) ne bloque pas plusieurs lignes
-                    # lorsque ticket_id est NULL. source_index et unit_index restent renseignes
-                    # car la table impose notamment unit_index NOT NULL.
-                    'ticket_id': None,
-                    'source_module': 'Import Excel',
-                    'source_index': row_num,
-                    'unit_index': unit_index,
-                    'reference': values['reference'],
-                    'description': values['description'],
-                    'dossier': dossier,
-                    'client': dossier_identity.get('client', ''),
-                    'projet': dossier_identity.get('projet', ''),
-                    'ref_caisse': '',
-                    'transporteur_ref': '',
-                    'longueur_cm': values['longueur_cm'],
-                    'largeur_cm': values['largeur_cm'],
-                    'hauteur_cm': values['hauteur_cm'],
-                    'volume_m3': values['volume_m3'],
-                    'surface_m2': values['surface_m2'],
-                    'poids_kg': values['poids_kg'],
-                    'lieu_stockage': '',
-                    'statut_logistique': 'Créé',
-                    'created_at': now,
-                    'updated_at': now,
-                    'raw_json': {
-                        'source': 'import_excel',
-                        'filename': filename,
-                        'dossier': dossier,
-                        'excel_row': row_num,
-                        'quantity_source': qty,
-                        'unit_index': unit_index,
-                        'article_fields': {
-                            'charge_projet': _as_text(dossier_identity.get('charge_projet')).strip(),
-                            'oeuvre_reference': values['oeuvre_reference'],
-                            'artiste': values['artiste'],
-                            'oeuvre_titre': values['oeuvre_titre'],
-                            'oeuvre_technique': values['oeuvre_technique'],
-                            'oeuvre_longueur_cm': values['oeuvre_longueur_cm'],
-                            'oeuvre_largeur_cm': values['oeuvre_largeur_cm'],
-                            'oeuvre_hauteur_cm': values['oeuvre_hauteur_cm'],
-                            'oeuvre_volume_m3': values['oeuvre_volume_m3'],
-                            'oeuvre_surface_m2': values['oeuvre_surface_m2'],
-                            'oeuvre_poids_kg': values['oeuvre_poids_kg'],
-                            'statut_douanier': values['statut_douanier'],
-                            'ima_numero': values['ima_numero'],
-                            'ima_date': values['ima_date'],
-                        },
-                    },
-                }
-                payload['search_text'] = _article_search_text(payload)
-
-                try:
-                    article = _create_article_record(payload)
-                    stats['articles_crees'] += 1
-                    created_for_row += 1
-                    if article.get('esi_id'):
-                        stats['esi_ids'].append(article['esi_id'])
-                except Exception as e:
-                    stats['errors'].append({'ligne': row_num, 'error': str(e)})
-                    break
-
-            # Seules les créations réellement réussies deviennent des doublons pour les lignes suivantes.
-            existing_counts[signature] = already + created_for_row
-
-    try:
-        wb.close()
-    except Exception:
-        pass
-
-    # Uniformise également les anciens articles du dossier si une identité Client/Projet existe.
-    try:
-        if dossier_identity.get('client') or dossier_identity.get('projet'):
-            _article_sync_dossier_identity(
-                dossier, dossier_identity.get('client') or None, dossier_identity.get('projet') or None
-            )
-    except Exception as e:
-        stats['errors'].append({'ligne': 0, 'error': f'Synchronisation dossier : {e}'})
-
-    return jsonify({
-        'ok': len(stats['errors']) == 0,
-        'dossier': dossier,
-        **stats,
-    }), (200 if not stats['errors'] else 207)
+        with _ARTICLE_LOCK:
+            result = run(fs.read(), request.form.get('commit') == '1', supabase_rest_request,
+                         _article_row_to_public, _create_article_record, _article_search_text,
+                         _article_calculated_metrics, _article_dossier_identity,
+                         _as_text(request.form.get('dossier')).strip(), actor, _article_import_text, _article_import_date)
+        return jsonify({'ok': True, **result})
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        return jsonify({'error': str(exc)}), 500
 
 
 @app.route('/api/articles/migrate', methods=['POST'])
