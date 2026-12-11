@@ -75,18 +75,24 @@ def run(content, commit, db, public, create, search, metrics, identity, default_
                 if eid:
                     eid=re.sub(r'^ESI[- ]?','',eid,flags=re.I); matches=lookup('select=*&esi_id=eq.'+quote('ESI-'+eid,safe='')+'&limit=2')
                     if len(matches)!=1 or public(matches[0])['categorie_metier']!='ARTICLE': raise ValueError('N ESI introuvable ou non Article')
-                    a=matches[0]; d=d or a.get('dossier')
-                    if d!=a.get('dossier'): raise ValueError('Changement de dossier non autorise par import')
+                    a=matches[0]
+                    # Le dossier de la fenetre ne s'applique pas aux articles identifies.
+                    existing_dossier=text(a.get('dossier'))
+                    if values.get('dossier') and values['dossier']!=existing_dossier:
+                        raise ValueError('Changement de dossier non autorise par import')
+                    d=existing_dossier
+                    values.pop('dossier',None)
                     if values.get('client') and norm(values['client'])!=norm(a.get('client')): raise ValueError('Client incompatible avec N ESI')
-                if not d: raise ValueError('Dossier requis')
-                if d not in cache:
+                if not d and not a: raise ValueError('Dossier requis')
+                if not a and d not in cache:
                     rows=[]; offset=0
                     while True:
                         part=lookup('select=*&dossier=eq.'+quote(d,safe='')+'&order=article_no.asc&limit=200&offset='+str(offset)); rows+=part
                         if len(part)<200: break
                         offset+=len(part)
                     cache[d]=(rows,identity(d))
-                rows,ident=cache[d]; client=values.get('client') or (a or {}).get('client') or ident.get('client','')
+                rows,ident=cache[d] if not a else ([],{})
+                client=values.get('client') or (a or {}).get('client') or ident.get('client','')
                 if not a and ref:
                     candidates=[r for r in rows if public(r)['categorie_metier']=='ARTICLE' and refkey(r.get('reference'))==refkey(ref) and norm(r.get('client'))==norm(client)]
                     if len(candidates)>1: raise ValueError('Reference ambigue : fournir le N ESI')
