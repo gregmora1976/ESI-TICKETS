@@ -858,7 +858,8 @@ async function openReceptionModal(){
             </div>`}
           </div>
           <div class="delivery-meta">Qté prévue : ${esc(planned)} · Déjà reçue : ${esc(received)} · Reste : ${esc(remaining)}</div>
-          ${fullyReceived?'':`<div class="delivery-parts"><label><input type="checkbox" class="arrival-parts-check" data-index="${index}"> Article en plusieurs parties</label><div class="delivery-parts-count-wrap">Nombre de parties <input class="delivery-parts-count arrival-parts-count" data-index="${index}" type="number" min="2" max="20" value="2" disabled></div></div>`}
+          ${fullyReceived?'':`<div class="delivery-meta"><label>Projet / Expo <input class="arrival-project" data-index="${index}" type="text" value="${esc(i.projet??(a.projet||openedTicket.expo||openedTicket.objet||''))}"></label></div>`}
+        ${fullyReceived?'':`<div class="delivery-parts"><label><input type="checkbox" class="arrival-parts-check" data-index="${index}"> Article en plusieurs parties</label><div class="delivery-parts-count-wrap">Nombre de parties <input class="delivery-parts-count arrival-parts-count" data-index="${index}" type="number" min="2" max="20" value="2" disabled></div></div>`}
           ${fullyReceived?`<div class="delivery-meta"><strong>Déjà réceptionné en totalité</strong>${i.lieu_stockage?` · ${esc(i.lieu_stockage)}`:''}${i.receptionne_par?` · ${esc(i.receptionne_par)}`:''}</div>`:''}
         </div>
       </div>`;
@@ -972,7 +973,8 @@ async function validateArrivalReception(){
     const qtyEl=document.querySelector(`.arrival-reception-qty[data-index="${index}"]`);
     return {
       index,
-      quantite_recue:Number(qtyEl?.value||0)
+      quantite_recue:Number(qtyEl?.value||0),
+      projet:document.querySelector(`.arrival-project[data-index="${index}"]`)?.value.trim()||''
     };
   });
 
@@ -1137,6 +1139,7 @@ function openDeliveryModal(){
           </div>`}
         </div>
         <div class="delivery-meta">Qté prévue : ${esc(planned)} · Déjà reçue : ${esc(received)} · Reste : ${esc(remaining)}${i.dimensions?` · Dimensions : ${esc(i.dimensions)}`:''}</div>
+        ${fullyReceived?'':`<div class="delivery-meta"><label>Projet / Expo <input class="delivery-project" data-index="${index}" type="text" value="${esc(i.projet??((openedTicket.enlevement||{}).exhibition||openedTicket.expo||openedTicket.objet||''))}"></label></div>`}
         ${fullyReceived?'':`<div class="delivery-parts"><label><input type="checkbox" class="delivery-parts-check" data-index="${index}"> Article en plusieurs parties</label><div class="delivery-parts-count-wrap">Nombre de parties <input class="delivery-parts-count" data-index="${index}" type="number" min="2" max="20" value="2" disabled></div></div>`}
         ${fullyReceived?`<div class="delivery-meta"><strong>Déjà réceptionné en totalité</strong>${i.lieu_stockage?` · ${esc(i.lieu_stockage)}`:''}${i.receptionne_par?` · ${esc(i.receptionne_par)}`:''}</div>`:''}
       </div>
@@ -1232,7 +1235,7 @@ async function validateDelivery(){
     const index=Number(el.dataset.index);
     const qtyEl=document.querySelector(`.delivery-qty[data-index="${index}"]`);
     const quantite_recue=Number(qtyEl?.value||0);
-    return {index,quantite_recue};
+    return {index,quantite_recue,projet:document.querySelector(`.delivery-project[data-index="${index}"]`)?.value.trim()||''};
   });
 
   if(!receiver){alert("Renseigne le nom et prénom de la personne qui réceptionne.");return;}

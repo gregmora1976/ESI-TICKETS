@@ -384,7 +384,7 @@ function setupArticleMetricAutocalc(){
 }
 function setupArticleDossierAutofill(){
   const dossier=document.querySelector('[data-article-field="dossier"]');if(!dossier)return;let seq=0;
-  async function fill(){const value=String(dossier.value||'').trim(),mine=++seq;if(!value)return;try{const r=await fetch('/api/dossiers/lookup?dossier='+encodeURIComponent(value),{cache:'no-store'}),d=await apiJson(r);if(!r.ok||mine!==seq||!d.found)return;const fields={client:d.client,projet:d.projet,charge_projet:d.charge_projet};Object.entries(fields).forEach(([name,val])=>{const el=document.querySelector(`[data-article-field="${name}"]`);if(el&&String(val||'').trim())el.value=val})}catch(e){}}
+  async function fill(){const value=String(dossier.value||'').trim(),mine=++seq;if(!value)return;try{const r=await fetch('/api/dossiers/lookup?dossier='+encodeURIComponent(value),{cache:'no-store'}),d=await apiJson(r);if(!r.ok||mine!==seq||!d.found)return;const fields={client:d.client,charge_projet:d.charge_projet};Object.entries(fields).forEach(([name,val])=>{const el=document.querySelector(`[data-article-field="${name}"]`);if(el&&String(val||'').trim())el.value=val})}catch(e){}}
   dossier.addEventListener('change',fill);dossier.addEventListener('blur',fill);
 }
 function articleTypeEditField(value){
