@@ -2348,7 +2348,7 @@ def _ensure_articles_for_ticket(ticket, save=True):
 
 def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réceptionné",
                               colis=None, colis_by_esi=None, colis_type_by_esi=None,
-                              colis_esi_by_ref=None, reception_ref="", receptionne_par=""):
+                              colis_esi_by_ref=None, reception_ref="", receptionne_par="", projet_by_esi=None):
     """Met à jour la fiche globale des articles après une réception, avec colis et type précis par ESI."""
     colis_by_esi = dict(colis_by_esi or {})
     colis_type_by_esi = dict(colis_type_by_esi or {})
@@ -2376,6 +2376,8 @@ def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réc
         history.append({"date": datetime.now().isoformat(), "lieu_stockage": lieu_stockage,
                         "colis": article_colis_list, "type_colis": article_type_colis,
                         "reception_ref": reception_ref, "receptionne_par": receptionne_par})
+        if esi_id in (projet_by_esi or {}):
+            history[-1]['projet'] = projet_by_esi[esi_id]
         raw["receptions"] = history
         raw["colis_actuel"] = article_colis or (article_colis_list[0] if len(article_colis_list)==1 else "")
         raw["type_colis_actuel"] = article_type_colis
@@ -2390,6 +2392,8 @@ def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réc
                  "dernier_colis": article_colis or ", ".join(article_colis_list),
                  "derniere_reception_ref": _as_text(reception_ref).strip(),
                  "updated_at": datetime.now().isoformat(), "raw_json": raw}
+        if esi_id in (projet_by_esi or {}):
+            patch['projet'] = projet_by_esi[esi_id]
         merged = dict(current); merged.update(patch); patch["search_text"] = _article_search_text(merged)
         supabase_rest_request("PATCH", "articles", f"esi_id=eq.{safe_esi}", patch, prefer="return=minimal")
 
@@ -2844,7 +2848,7 @@ def api_article_create_manual():
     # Pour un dossier déjà connu, l'identité existante reste prioritaire afin
     # d'éviter des Client / Projet différents pour un même N° de dossier.
     client = _as_text(identity.get('client')).strip() or _as_text(data.get('client')).strip()
-    projet = _as_text(identity.get('projet')).strip() or _as_text(data.get('projet')).strip()
+    projet = _as_text(data.get('projet') if 'projet' in data else identity.get('projet')).strip()
     charge_projet = _as_text(identity.get('charge_projet')).strip() or _as_text(data.get('charge_projet')).strip()
     now = datetime.now().isoformat()
 
@@ -3903,6 +3907,7 @@ def _article_reception_history_from_ticket(ticket, article):
 
         history.append({
             "type": "Réception",
+            "projet": linked_item.get("projet"),
             "reference": reception.get("reference") or "",
             "date": reception.get("receptionnee_le") or reception.get("created_at") or reception.get("date_reception") or "",
             "date_affichee": reception.get("date_reception") or "",
@@ -4004,7 +4009,7 @@ def _article_dossier_identity(dossier):
 
 
 def _article_sync_dossier_identity(dossier, client=None, projet=None, charge_projet=None):
-    """Uniformise Client / Projet / Chargé de projet sur les articles du même dossier."""
+    """Uniformise client et chargé de projet, jamais le projet individuel."""
     dossier = _as_text(dossier).strip()
     if not dossier:
         return {"updated_count": 0, "client": "", "projet": "", "charge_projet": ""}
@@ -4028,8 +4033,6 @@ def _article_sync_dossier_identity(dossier, client=None, projet=None, charge_pro
         patch = {}
         if final_client and _as_text(row.get("client")).strip() != final_client:
             patch["client"] = final_client
-        if final_projet and _as_text(row.get("projet")).strip() != final_projet:
-            patch["projet"] = final_projet
 
         raw = row.get("raw_json") if isinstance(row.get("raw_json"), dict) else {}
         raw = dict(raw or {})
@@ -4134,8 +4137,6 @@ def api_articles_bulk_update():
         identity = _article_dossier_identity(target_dossier)
         if 'client' not in clean_changes and identity.get('client'):
             clean_changes['client'] = identity['client']
-        if 'projet' not in clean_changes and identity.get('projet'):
-            clean_changes['projet'] = identity['projet']
         if 'charge_projet' not in clean_changes and identity.get('charge_projet'):
             clean_changes['charge_projet'] = identity['charge_projet']
 
@@ -4226,6 +4227,20 @@ def api_articles_bulk_update():
                     raw['article_fields'] = extra
                     patch['raw_json'] = raw
 
+                tracked = ('projet', 'lieu_stockage', 'longueur_cm', 'largeur_cm', 'hauteur_cm', 'poids_kg', 'oeuvre_longueur_cm', 'oeuvre_largeur_cm', 'oeuvre_hauteur_cm', 'oeuvre_poids_kg', 'ref_caisse', 'dernier_colis', 'statut_logistique')
+                events = list(raw.get('article_change_history') or [])
+                user = getattr(g, 'esi_user', None) or {}
+                actor = (' '.join([_as_text(user.get('prenom')), _as_text(user.get('nom'))]).strip() or user.get('email') or '')
+                for field in tracked:
+                    if field not in clean_changes:
+                        continue
+                    old = _as_text(current_public.get(field)).strip()
+                    new = _as_text(patch.get(field, extra.get(field))).strip()
+                    if old != new:
+                        events.append({'date': now, 'field': field, 'old': old, 'new': new, 'actor': actor})
+                if events:
+                    raw['article_change_history'] = events
+                    patch['raw_json'] = raw
                 patch['updated_at'] = now
                 merged = dict(current)
                 merged.update(patch)
@@ -5147,6 +5162,12 @@ def api_article_detail(esi_id):
     # Historique unifie des mouvements de l'element. On conserve les sources historiques
     # existantes dans raw_json et on les expose sous une forme commune pour la carte d'identite.
     mouvements = []
+    fields = {'projet': 'Projet / Expo', 'lieu_stockage': 'Stockage', 'longueur_cm': 'Longueur', 'largeur_cm': 'Largeur', 'hauteur_cm': 'Hauteur', 'poids_kg': 'Poids', 'oeuvre_longueur_cm': 'Longueur œuvre', 'oeuvre_largeur_cm': 'Largeur œuvre', 'oeuvre_hauteur_cm': 'Hauteur œuvre', 'oeuvre_poids_kg': 'Poids œuvre', 'ref_caisse': 'Packing', 'dernier_colis': 'Pre-packing', 'statut_logistique': 'Statut'}
+    if article.get('created_at'):
+        mouvements.append({'type': 'CRÉATION', 'date': article['created_at'], 'description': 'Création de la fiche'})
+    for event in raw.get('article_change_history') or []:
+        if isinstance(event, dict):
+            mouvements.append({'type': 'MODIFICATION', 'date': event.get('date'), 'operateur': event.get('actor'), 'description': fields.get(event.get('field'), event.get('field', '')) + ' : ' + (event.get('old') or '—') + ' → ' + (event.get('new') or '—')})
 
     def _movement_date(value):
         return _as_text(value).strip()
@@ -5238,6 +5259,7 @@ def api_article_detail(esi_id):
             detail["receptions"].append({
                 "type": "Réception",
                 "reference": ref,
+                "projet": r.get("projet"),
                 "date": r.get("date") or "",
                 "date_affichee": "",
                 "receptionne_par": r.get("receptionne_par") or "",
@@ -5260,7 +5282,7 @@ def api_article_detail(esi_id):
             'type': 'RÉCEPTION',
             'date': _movement_date(rec.get('date') or rec.get('date_affichee')),
             'reference': _as_text(rec.get('reference')).strip(),
-            'description': 'Réception physique',
+            'description': 'Réception physique' + (' · Projet : ' + (_as_text(rec.get('projet')).strip() or 'Non renseigné') if rec.get('projet') is not None else ' · Projet historique non enregistré'),
             'lieu_stockage': _as_text(rec.get('lieu_stockage')).strip(),
             'operateur': _as_text(rec.get('receptionne_par')).strip(),
             'ticket_id': '',
@@ -12103,6 +12125,7 @@ def api_reception_avis_arrivee(ticket_id):
         reception_esi_ids.extend(received_esi_ids)
 
         selected_item = {
+            'projet': _as_text(entry.get('projet') if 'projet' in entry else item.get('projet', avis.get('projet') or ticket.get('expo') or ticket.get('objet') or '')).strip(),
             'index': idx,
             'quantite': str(qty_received),
             'quantite_prevue': str(planned),
@@ -12330,6 +12353,7 @@ def api_reception_avis_arrivee(ticket_id):
                 colis_esi_by_ref=colis_esi_by_ref,
                 reception_ref=reception_ref,
                 receptionne_par=receptionne_par,
+                projet_by_esi={esi: item['projet'] for item in selected for esi in item.get('esi_ids', [])},
             )
         except Exception as e:
             print(f"[ARTICLES] Mise à jour logistique avis impossible: {e}")
@@ -12520,6 +12544,7 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                     'parent_esi': _as_text(parent_esi_par_esi.get(esi_id)).strip(),
                     'colis_ref': colis_ref,
                     'colis_type': colis_type,
+                    'projet': row.get('projet', projet),
                     'dimensions': row.get('dimensions'),
                     'quantite': '1',
                     'lieu_stockage': row.get('lieu_stockage') or bon.get('lieu_stockage'),
@@ -12542,7 +12567,8 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                 'designation': row.get('designation') or row.get('description'),
                 'colis_ref': legacy_ref,
                 'colis_type': _normalise_colis_type(bon_colis_types.get(legacy_ref)),
-                'dimensions': row.get('dimensions'),
+                'projet': row.get('projet', projet),
+                    'dimensions': row.get('dimensions'),
                 'quantite': '1',
                 'lieu_stockage': row.get('lieu_stockage') or bon.get('lieu_stockage'),
             })
@@ -12678,11 +12704,10 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
         txt(40, 704, 'DOSSIER', 9, True, WHITE)
 
         cols = [
-            (30,100,'Ref. dossier',dossier),
-            (130,110,'Nom du client',client),
-            (240,110,'Projet ou expo',projet),
-            (350,110,'Chargé de projet',coordinateur),
-            (460,105,'Date de reception',bon.get('date_reception')),
+            (30,125,'Ref. dossier',dossier),
+            (155,140,'Nom du client',client),
+            (295,145,'Chargé de projet',coordinateur),
+            (440,125,'Date de reception',bon.get('date_reception')),
         ]
         for x,w,label,value in cols:
             rect(x, 652, w, 43, fill=PALE, stroke=LINE)
@@ -12703,8 +12728,8 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
 
         # Tableau marchandises groupe par colis.
         table_top = 517
-        widths = [60, 75, 180, 70, 50, 100]
-        headers = ['N° ESI','Ref. item','Description de la marchandise','Dimensions','Qte recue','Stockage']
+        widths = [58, 68, 153, 78, 64, 42, 72]
+        headers = ['N° ESI','Ref. item','Description de la marchandise','Projet / Expo','Dimensions','Qte recue','Stockage']
         x = 30
         for w, header in zip(widths, headers):
             rect(x, table_top-34, w, 34, fill=NAVY, stroke=WHITE, lw=0.4)
@@ -12739,6 +12764,7 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                 row.get('esi_id'),
                 row.get('reference'),
                 row.get('designation'),
+                row.get('projet'),
                 row.get('dimensions'),
                 row.get('quantite') if row else '',
                 row.get('lieu_stockage') if row else '',
@@ -13613,6 +13639,7 @@ def api_create_bon_livraison(ticket_id):
         reception_esi_ids.extend(received_esi_ids)
 
         selected_item = {
+            'projet': _as_text(entry.get('projet') if 'projet' in entry else item.get('projet', enl.get('exhibition') or ticket.get('expo') or ticket.get('objet') or '')).strip(),
             'index': idx,
             'quantite': str(qty_received),
             'quantite_prevue': str(planned),
@@ -13787,6 +13814,7 @@ def api_create_bon_livraison(ticket_id):
                 colis_esi_by_ref=colis_esi_by_ref,
                 reception_ref=blr_ref,
                 receptionne_par=receptionne_par,
+                projet_by_esi={esi: item['projet'] for item in selected for esi in item.get('esi_ids', [])},
             )
         except Exception as e:
             print(f"[ARTICLES] Mise à jour logistique BLR impossible: {e}")
