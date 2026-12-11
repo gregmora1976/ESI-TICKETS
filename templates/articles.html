@@ -145,7 +145,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
     </div>
     <div class="modal-body">
       <div class="import-box">
-        <label class="import-label" for="excelImportDossierInput">N° de dossier</label>
+        <label class="import-label" for="excelImportMode">Mode d’import</label><select class="import-input" id="excelImportMode"><option value="articles">Articles</option><option value="prepacking">Articles + Pre-packing</option></select><p id="prepackingHelp" style="display:none">Trame : DOSSIER, CLIENT, REFERENCE_ESI, DESIGNATION, NUMERO_PREPACKING, LONGUEUR_CM, LARGEUR_CM, HAUTEUR_CM, POIDS_KG. Les dimensions sont celles du Pre-packing. Les identifiants ESI internes sont générés automatiquement ; la référence historique est conservée.</p><label id="excelDossierLabel" class="import-label" for="excelImportDossierInput">N° de dossier</label>
         <input class="import-input" id="excelImportDossierInput" type="text" autocomplete="off" placeholder="Ex. 100524">
         <input id="excelImportInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
         <div class="drop-zone" id="excelDropZone" tabindex="0">
@@ -153,7 +153,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
           <div class="drop-zone-sub">ou cliquez dans cette zone pour sélectionner un fichier .xlsx</div>
           <div class="drop-file" id="excelDropFile">Aucun fichier sélectionné</div>
         </div>
-        <div class="import-status" id="excelImportStatus"></div>
+        <div class="import-status" id="excelImportStatus" style="white-space:pre-wrap;max-height:240px;overflow:auto"></div>
       </div>
       <div class="modal-actions">
         <button class="btn" id="excelImportCancelBtn" type="button">Annuler</button>
@@ -286,12 +286,14 @@ const excelDropZone=document.getElementById('excelDropZone');
 const excelDropFile=document.getElementById('excelDropFile');
 const excelImportStatus=document.getElementById('excelImportStatus');
 const excelImportConfirmBtn=document.getElementById('excelImportConfirmBtn');
+const excelImportMode=document.getElementById('excelImportMode');
+excelImportMode.onchange=()=>{const p=excelImportMode.value==='prepacking';excelImportDossierInput.style.display=p?'none':'';document.getElementById('excelDossierLabel').style.display=p?'none':'';document.getElementById('prepackingHelp').style.display=p?'block':'none';excelImportConfirmBtn.textContent=p?'Analyser puis importer':'Importer les articles';updateExcelImportReady()};
 let excelSelectedFile=null;
 let excelImportRunning=false;
 function updateExcelImportReady(){
   const dossier=String(excelImportDossierInput.value||'').trim();
   const validFile=excelSelectedFile && excelSelectedFile.name.toLowerCase().endsWith('.xlsx');
-  excelImportConfirmBtn.disabled=excelImportRunning || !(dossier && validFile);
+  excelImportConfirmBtn.disabled=excelImportRunning || !((dossier || excelImportMode.value==='prepacking') && validFile);
 }
 function setExcelSelectedFile(file){excelSelectedFile=file||null;excelDropFile.textContent=excelSelectedFile?excelSelectedFile.name:'Aucun fichier sélectionné';updateExcelImportReady()}
 function openExcelImportModal(){excelImportDossierInput.value='';excelImportInput.value='';excelImportStatus.textContent='';setExcelSelectedFile(null);excelImportModalBackdrop.classList.add('open');excelImportModalBackdrop.setAttribute('aria-hidden','false');setTimeout(()=>excelImportDossierInput.focus(),50)}
@@ -309,6 +311,7 @@ excelImportInput.addEventListener('change',()=>{const file=excelImportInput.file
 excelDropZone.addEventListener('drop',e=>{const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.xlsx')){alert('Sélectionne un fichier Excel .xlsx');return}setExcelSelectedFile(file)});
 excelImportConfirmBtn.onclick=async()=>{
   const dossier=String(excelImportDossierInput.value||'').trim(),file=excelSelectedFile;
+  if(excelImportMode.value==='prepacking'){await importPrepacking(file);return;}
   if(!dossier){alert('Le N° de dossier est obligatoire.');excelImportDossierInput.focus();return}
   if(!file){alert('Glisse ou sélectionne un fichier Excel .xlsx.');return}
   if(!confirm(`Importer ${file.name} dans le dossier ${dossier} ?\n\nLes N° ESI seront créés automatiquement et les doublons seront ignorés.`))return;
@@ -320,8 +323,16 @@ excelImportConfirmBtn.onclick=async()=>{
     if(erreurs.length){message+=`\n\nErreurs : ${erreurs.length}`;const apercu=erreurs.slice(0,5).map(x=>`Ligne ${x.ligne||'?'} : ${x.error||'Erreur'}`).join('\n');if(apercu)message+=`\n${apercu}`}
     alert(message);excelImportRunning=false;closeExcelImportModal();await load();
   }catch(e){excelImportStatus.textContent=e.message||"Erreur lors de l'import Excel.";alert(e.message||"Erreur lors de l'import Excel.")}
-  finally{excelImportRunning=false;excelImportConfirmBtn.textContent='Importer les articles';updateExcelImportReady()}
+  finally{excelImportRunning=false;excelImportConfirmBtn.textContent=excelImportMode.value==='prepacking'?'Analyser puis importer':'Importer les articles';updateExcelImportReady()}
 };
+
+async function importPrepacking(file){
+  if(!file)return;
+  excelImportRunning=true;updateExcelImportReady();excelImportMode.disabled=true;
+  const requestImport=async(commit,group)=>{const fd=new FormData();if(group!=null)fd.append('groupe',group);fd.append('file',file);fd.append('commit',commit?'1':'0');const r=await fetch('/api/articles/import-prepacking',{method:'POST',body:fd});const d=await apiJson(r);if(!r.ok)throw new Error(d.error||'Erreur import');return d};
+  const report=d=>`Articles à créer : ${d.articles_a_creer}\nArticles existants : ${d.articles_existants}\nPre-packing à créer : ${d.prepackings_a_creer}\nPre-packing existants : ${d.prepackings_existants}\nVolume : ${d.volume_m3} m³\nAnomalies : ${d.errors.length}\n`+d.errors.map(e=>`Ligne ${e.ligne} : ${e.error}`).join('\n');
+  try{excelImportStatus.textContent='Analyse sans écriture…';const preview=await requestImport(false);excelImportStatus.textContent=report(preview);if(!(preview.articles_a_creer+preview.articles_existants))return;if(!confirm(report(preview)+'\n\nImporter uniquement les groupes valides ?'))return;excelImportStatus.textContent='Import en cours…';const d={...preview,articles_crees:0,prepackings_crees:0,errors:[...preview.errors]};let done=0;for(const group of preview.groupes_valides){excelImportStatus.textContent=`Import ${++done}/${preview.groupes_valides.length}…`;const result=await requestImport(true,group);d.articles_crees+=result.articles_crees;d.prepackings_crees+=result.prepackings_crees;d.errors.push(...result.errors)}excelImportStatus.textContent=`Articles créés : ${d.articles_crees} ; Pre-packing créés : ${d.prepackings_crees}\n`+report(d);alert(excelImportStatus.textContent);await load();}catch(e){excelImportStatus.textContent=e.message;alert(e.message)}finally{excelImportRunning=false;excelImportMode.disabled=false;updateExcelImportReady()}
+}
 
 document.getElementById('migrateBtn').onclick=async()=>{
   if(!confirm("Attribuer un numéro ESI aux articles déjà présents dans les tickets ?"))return;
