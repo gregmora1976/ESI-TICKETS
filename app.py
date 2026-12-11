@@ -5903,10 +5903,20 @@ def api_articles_import_prepacking():
     try:
         content = fs.read()
         with _ARTICLE_LOCK:
-            result = run(content, request.form.get('commit') == '1', supabase_rest_request,
+            if request.form.get('mode') == 'pymo_storage':
+                if (getattr(g, 'esi_user', None) or {}).get('profil') not in ('ADMIN','GESTIONNAIRE'):
+                    return jsonify({'error':'Accès réservé'}), 403
+                from pymo_storage_import import run as storage_import
+                result = storage_import(content, request.form.get('commit') == '1', supabase_rest_request,
                          _article_row_to_public, _create_article_record, _article_search_text,
-                         _article_calculated_metrics, request.form.get('groupe', type=int),
-                         actor=((getattr(g, 'esi_user', None) or {}).get('email') or ''))
+                         _article_calculated_metrics, _as_text(request.form.get('dossier')).strip(),
+                         (getattr(g, 'esi_user', None) or {}).get('email') or '', request.form.get('groupe', type=int))
+                result['import_mode'] = 'pymo_storage'
+            else:
+                result = run(content, request.form.get('commit') == '1', supabase_rest_request,
+                             _article_row_to_public, _create_article_record, _article_search_text,
+                             _article_calculated_metrics, request.form.get('groupe', type=int),
+                             actor=((getattr(g, 'esi_user', None) or {}).get('email') or ''))
         return jsonify({'ok': True, **result})
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
@@ -15295,6 +15305,7 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <article class="card active"><div class="eyebrow">Disponible</div><h3>DEVIS</h3><p>Compare le délai accordé entre la demande et la date de rendu demandée avec le délai réel jusqu’au passage au statut « Terminé ».</p><div class="meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><div class="actions"><a class="btn" href="/reporting/devis">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>CAISSE</h3><p>Suivi des Packings, prix d’achat, prix de cession et marge.</p><div class="meta">Tickets annulés exclus · marge calculée sur le prix d’achat</div><div class="actions"><a class="btn" href="/reporting/caisse">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>UTILISATEURS</h3><p>Activité par créateur connecté ou chargé de projet, y compris les anciens tickets.</p><div class="meta">Tickets annulés exclus · filtres par période et type</div><div class="actions"><a class="btn" href="/reporting/utilisateurs">Ouvrir le reporting</a></div></article>
+<article class="card active"><div class="eyebrow">Disponible</div><h3>STOCKAGE</h3><p>Volumes et surfaces par dossier, sans double comptage.</p><div class="actions"><a class="btn" href="/reporting/stockage">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>SCANS CAISSES</h3><p>Nombre de caisses uniques scannées, opérations validées et historique par caisse.</p><div class="meta">Filtres par période, dossier, opérateur et opération</div><div class="actions"><a class="btn" href="/reporting/scans-caisses">Ouvrir le reporting</a></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>RECEPTION</h3><p>Suivi des réceptions, délais, volumes et activité par période.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>EXPEDITION</h3><p>Suivi des enlèvements et expéditions ainsi que de leurs délais de traitement.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
@@ -16021,6 +16032,8 @@ from packing_listing import register_packing_listing
 register_packing_listing(app, globals())
 from packing_operations import register_packing_operations
 register_packing_operations(app, globals())
+from storage_reporting import register_storage_reporting
+register_storage_reporting(app, globals())
 from packing_scan_reporting import register_packing_scan_reporting
 register_packing_scan_reporting(app, globals())
 
