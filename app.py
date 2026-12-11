@@ -5916,7 +5916,7 @@ def api_articles_import_prepacking():
 
 @app.route('/api/articles/import-excel', methods=['POST'])
 def api_articles_import_excel():
-    from article_excel_update import run
+    from article_excel_update import run, IMPORT_VERSION
     fs = request.files.get('file')
     if not fs or not fs.filename.lower().endswith('.xlsx'):
         return jsonify({'error': 'Fichier .xlsx obligatoire'}), 400
@@ -5927,8 +5927,9 @@ def api_articles_import_excel():
             result = run(fs.read(), request.form.get('commit') == '1', supabase_rest_request,
                          _article_row_to_public, _create_article_record, _article_search_text,
                          _article_calculated_metrics, _article_dossier_identity,
-                         _as_text(request.form.get('dossier')).strip(), actor, _article_import_text, _article_import_date)
-        return jsonify({'ok': True, **result})
+                         _as_text(request.form.get('dossier')).strip(), actor, _article_import_text, _article_import_date,
+                         force_pymo=request.form.get("mode") == "pymo")
+        return jsonify({'ok': True, "import_version": IMPORT_VERSION, **result})
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
     except Exception as exc:

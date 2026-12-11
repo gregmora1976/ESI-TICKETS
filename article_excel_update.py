@@ -111,7 +111,9 @@ def pymo_update(ws, commit, db, public, search, metrics, dossier, actor, text):
                 except Exception as e: stats['errors'].append(dict(ligne=n,error=str(e)))
     return stats
 
-def run(content, commit, db, public, create, search, metrics, identity, default_dossier, actor, text, date):
+IMPORT_VERSION = "PYMO-20261211-R3"
+
+def run(content, commit, db, public, create, search, metrics, identity, default_dossier, actor, text, date, force_pymo=False):
     from io import BytesIO
     from openpyxl import load_workbook
     wb=load_workbook(BytesIO(content),read_only=True,data_only=True)
@@ -120,7 +122,11 @@ def run(content, commit, db, public, create, search, metrics, identity, default_
     def lookup(query): return db('GET','articles',query) or []
     try:
         it=wb.active.iter_rows(values_only=True); first=next(it,())
-        if pymo_layout(first): return pymo_update(wb.active,commit,db,public,search,metrics,default_dossier,actor,text)
+        if force_pymo or pymo_layout(first):
+            if not pymo_layout(first): raise ValueError("Format PYMO non reconnu : " + repr([norm(v) for v in first if v is not None]))
+            result = pymo_update(wb.active,commit,db,public,search,metrics,default_dossier,actor,text)
+            return dict(result, import_version=IMPORT_VERSION, import_mode="pymo")
+        if any("pymo" in norm(v) for v in first): raise ValueError("Inventaire PYMO detecte mais colonnes requises manquantes : " + repr([norm(v) for v in first if v is not None]))
         h,ignored=headers(first)
         stats.update(colonnes_reconnues=list(h),colonnes_ignorees=ignored)
         if not set(h)&{'reference','esi_id','description'}: raise ValueError('Reference, N ESI ou designation requis')
