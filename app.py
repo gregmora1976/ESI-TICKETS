@@ -5357,6 +5357,7 @@ def _article_identity_label(article):
         label = {
             'titre': 'PRE-PACKING',
             'principal': _colis_display(prepacking_ref, prepacking_type),
+            'esi_id': esi_id,
             'dossier': dossier,
             'client': client,
             'charge_projet': charge_projet,
@@ -12208,6 +12209,25 @@ def api_reception_avis_arrivee(ticket_id):
         article_labels_filename = f"{reception_ref}_etiquettes_articles.pdf"
         article_labels_path = f"{ticket_id}/receptions_avis/{now.strftime('%Y%m%d%H%M%S')}_{article_labels_filename}"
 
+        # Creer/reutiliser les Pre-Packings avant impression de leur identifiant ESI.
+        try:
+            colis_records, colis_esi_by_ref = _ensure_colis_article_records(
+                ticket_id=ticket_id,
+                numero_dossier=numero_dossier,
+                colis_refs=colis_refs,
+                colis_types=colis_types,
+                colis_by_esi=colis_by_esi,
+                selected_items=selected,
+                client=avis.get('client') or ticket.get('dossier') or '',
+                projet=avis.get('projet') or ticket.get('expo') or ticket.get('objet') or '',
+                charge_projet=charge_projet,
+                lieu_stockage=lieu_stockage,
+                reception_ref=reception_ref,
+            )
+        except Exception as e:
+            print(f"[COLIS ARTICLES] Creation impossible pour {reception_ref}: {e}")
+            return jsonify({'ok': False, 'error': f'Impossible de créer les Pre-Packings dans la base Articles : {e}'}), 500
+
         colis_labels = [{
             'titre': 'PRE-PACKING',
             'principal': _colis_display(colis_ref, colis_types.get(colis_ref)),
@@ -12217,6 +12237,7 @@ def api_reception_avis_arrivee(ticket_id):
             'colis': colis_ref,
             'type_colis': colis_types.get(colis_ref, ''),
             'lieu': lieu_stockage,
+            'esi_id': colis_esi_by_ref.get(colis_ref, ''),
             'bon': reception_ref,
             'qr_url': _colis_qr_url(colis_ref),
         } for colis_ref in colis_refs]
@@ -12251,24 +12272,7 @@ def api_reception_avis_arrivee(ticket_id):
             print(f"[RAR] Erreur upload étiquettes: {e}")
             return jsonify({'ok': False, 'error': f'Impossible d’enregistrer les PDF d’étiquettes : {e}'}), 500
 
-        # Une fois les documents générés, crée les fiches COLIS dans la base Articles.
-        try:
-            colis_records, colis_esi_by_ref = _ensure_colis_article_records(
-                ticket_id=ticket_id,
-                numero_dossier=numero_dossier,
-                colis_refs=colis_refs,
-                colis_types=colis_types,
-                colis_by_esi=colis_by_esi,
-                selected_items=selected,
-                client=avis.get('client') or ticket.get('dossier') or '',
-                projet=avis.get('projet') or ticket.get('expo') or ticket.get('objet') or '',
-                charge_projet=charge_projet,
-                lieu_stockage=lieu_stockage,
-                reception_ref=reception_ref,
-            )
-        except Exception as e:
-            print(f"[COLIS ARTICLES] Creation impossible pour {reception_ref}: {e}")
-            return jsonify({'ok': False, 'error': f'Impossible de créer les Pre-Packings dans la base Articles : {e}'}), 500
+
 
         avis['items'] = items
         ticket['avisArrivee'] = avis
@@ -13137,8 +13141,8 @@ def _build_labels_pdf_bytes(labels, kind="article"):
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         None,
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     ]
 
     image_obj_num = None
@@ -13254,13 +13258,25 @@ def _build_labels_pdf_bytes(labels, kind="article"):
                     f'(N\260 {packaging_name}) Tj', 'ET'
                 ]
                 y -= 18
-                principal_size = 23 if len(principal) <= 18 else 19
-                for part in _tw.wrap(principal, width=22) or [principal]:
-                    stream_lines += [
-                        'BT', f'/F2 {principal_size} Tf', f'{margin} {y:.2f} Td',
-                        f'({pdf_escape(part)}) Tj', 'ET'
-                    ]
-                    y -= principal_size + 9
+                from reportlab.pdfbase.pdfmetrics import stringWidth
+                principal_size = min(23 if len(principal) <= 18 else 19,
+                                     (page_width - 2 * margin) / max(stringWidth(principal, 'Helvetica-Bold', 1), 0.01))
+                stream_lines += [
+                    'BT', f'/F2 {principal_size:.3f} Tf', f'{margin} {y:.2f} Td',
+                    f'({pdf_escape(principal)}) Tj', 'ET'
+                ]
+                y -= principal_size + 9
+
+            # Identifiant interne du Pre-Packing, distinct de sa reference operationnelle.
+            esi_id = _as_text(label.get('esi_id')).strip()
+            if esi_id:
+                from reportlab.pdfbase.pdfmetrics import stringWidth
+                esi_text = f'N° ESI : {esi_id}'
+                esi_size = min(12, (page_width - 2 * margin) / max(stringWidth(esi_text, 'Helvetica-Bold', 1), 0.01))
+                stream_lines += [
+                    'BT', f'/F2 {esi_size:.2f} Tf', f'{margin} {y + 13:.2f} Td',
+                    f'({pdf_escape(esi_text)}) Tj', 'ET'
+                ]
 
             # Trait de séparation.
             y -= 2
@@ -13302,6 +13318,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             # QR code : 27 mm environ, positionné en bas à droite pour ne pas perturber
             # la mise en page historique de l'étiquette 100 x 148 mm.
             if qr_obj_num:
+                from reportlab.pdfbase.pdfmetrics import stringWidth
                 qr_size = 76
                 qr_x = page_width - margin - qr_size
                 qr_y = 28
@@ -13310,7 +13327,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
                     f'{qr_size:.2f} 0 0 {qr_size:.2f} {qr_x:.2f} {qr_y:.2f} cm',
                     '/Qr1 Do',
                     'Q',
-                    'BT', '/F2 6 Tf', f'{qr_x + 1:.2f} 17 Td',
+                    'BT', '/F2 6 Tf', f'{page_width - margin - stringWidth("SCAN - CONTENU PRE-PACKING", "Helvetica-Bold", 6):.2f} 17 Td',
                     f'({"SCAN - CARTE IDENTITE PACKING" if is_packing_label else "SCAN - CONTENU PRE-PACKING"}) Tj', 'ET',
                 ]
 
@@ -13685,31 +13702,7 @@ def api_create_bon_livraison(ticket_id):
         article_labels_path = f"{ticket_id}/bons_livraison/{now.strftime('%Y%m%d%H%M%S')}_{article_labels_filename}"
 
         # Étiquettes colis
-        colis_labels = [{
-            'titre': 'PRE-PACKING',
-            'principal': _colis_display(colis_ref, colis_types.get(colis_ref)),
-            'dossier': numero_dossier,
-            'client': enl.get('client') or ticket.get('dossier') or '',
-            'charge_projet': charge_projet,
-            'colis': colis_ref,
-            'type_colis': colis_types.get(colis_ref, ''),
-            'lieu': lieu_stockage,
-            'bon': blr_ref,
-            'qr_url': _colis_qr_url(colis_ref),
-        } for colis_ref in colis_refs]
-        colis_labels_bytes = _build_labels_pdf_bytes(colis_labels, kind="colis")
-        colis_labels_filename = f"{blr_ref}_etiquettes_pre_packing.pdf"
-        colis_labels_path = f"{ticket_id}/bons_livraison/{now.strftime('%Y%m%d%H%M%S')}_{colis_labels_filename}"
-
-        try:
-            supabase_upload_bytes(storage_path, pdf_bytes, "application/pdf")
-            supabase_upload_bytes(article_labels_path, article_labels_bytes, "application/pdf")
-            supabase_upload_bytes(colis_labels_path, colis_labels_bytes, "application/pdf")
-        except Exception as e:
-            print(f"[BLR] Erreur upload PDF: {e}")
-            return jsonify({'ok': False, 'error': f'Impossible d’enregistrer les PDF : {e}'}), 500
-
-        # Une fois les documents générés, crée les fiches COLIS dans la base Articles.
+        # Creer/reutiliser les Pre-Packings avant impression de leur identifiant ESI.
         try:
             colis_records, colis_esi_by_ref = _ensure_colis_article_records(
                 ticket_id=ticket_id,
@@ -13727,6 +13720,33 @@ def api_create_bon_livraison(ticket_id):
         except Exception as e:
             print(f"[COLIS ARTICLES] Creation impossible pour {blr_ref}: {e}")
             return jsonify({'ok': False, 'error': f'Impossible de créer les Pre-Packings dans la base Articles : {e}'}), 500
+
+        colis_labels = [{
+            'titre': 'PRE-PACKING',
+            'principal': _colis_display(colis_ref, colis_types.get(colis_ref)),
+            'dossier': numero_dossier,
+            'client': enl.get('client') or ticket.get('dossier') or '',
+            'charge_projet': charge_projet,
+            'colis': colis_ref,
+            'type_colis': colis_types.get(colis_ref, ''),
+            'lieu': lieu_stockage,
+            'esi_id': colis_esi_by_ref.get(colis_ref, ''),
+            'bon': blr_ref,
+            'qr_url': _colis_qr_url(colis_ref),
+        } for colis_ref in colis_refs]
+        colis_labels_bytes = _build_labels_pdf_bytes(colis_labels, kind="colis")
+        colis_labels_filename = f"{blr_ref}_etiquettes_pre_packing.pdf"
+        colis_labels_path = f"{ticket_id}/bons_livraison/{now.strftime('%Y%m%d%H%M%S')}_{colis_labels_filename}"
+
+        try:
+            supabase_upload_bytes(storage_path, pdf_bytes, "application/pdf")
+            supabase_upload_bytes(article_labels_path, article_labels_bytes, "application/pdf")
+            supabase_upload_bytes(colis_labels_path, colis_labels_bytes, "application/pdf")
+        except Exception as e:
+            print(f"[BLR] Erreur upload PDF: {e}")
+            return jsonify({'ok': False, 'error': f'Impossible d’enregistrer les PDF : {e}'}), 500
+
+
 
         bon['filename'] = filename
         bon['storage_path'] = storage_path
