@@ -55,14 +55,29 @@ def changes(row, values, public, metrics, actor='', text=str):
         raw['article_fields']=extra; raw['article_change_history']=list(raw.get('article_change_history') or [])+events; patch['raw_json']=raw
     return patch,events
 
+PYMO_COLUMNS = {
+    'reference pymo': ('reference pymo', 'projet', 'projet expo'),
+    'nouvelle reference pymo': ('nouvelle reference pymo', 'nouveau projet'),
+    'reference esi': ('reference esi', 'n esi', 'numero esi'),
+    'n de serie': ('n de serie', 'numero de serie', 'reference'),
+    'designation': ('designation', 'description', 'titre'),
+    'date sortie': ('date sortie', 'date de sortie'),
+}
+
+def pymo_headers(row):
+    raw={norm(v):i for i,v in enumerate(row) if v is not None}
+    return {k:next(raw[a] for a in aliases if a in raw)
+            for k,aliases in PYMO_COLUMNS.items() if any(a in raw for a in aliases)}
+
 def pymo_layout(row):
-    return {'reference pymo','nouvelle reference pymo','reference esi','designation'} <= {norm(v) for v in row}
+    h=pymo_headers(row)
+    return {'reference pymo','nouvelle reference pymo','reference esi','designation'} <= set(h)
 
 def pymo_update(ws, commit, db, public, search, metrics, dossier, actor, text):
     """Legacy inventory: update projects only; never treat old identifiers as ESI IDs."""
     if not dossier: raise ValueError('Inventaire PYMO : renseigner le dossier ESI-TICKETS actuel')
-    it=ws.iter_rows(); h={norm(c.value):i for i,c in enumerate(next(it,())) if c.value is not None}
-    stats=dict(articles_a_creer=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,errors=[],details=[],colonnes_reconnues=['reference pymo (projet origine)','nouvelle reference pymo (projet prioritaire)','reference esi (historique)','n de serie','designation','date sortie'],colonnes_ignorees=[k for k in h if k not in ('reference pymo','nouvelle reference pymo','reference esi','n de serie','designation','date sortie')])
+    it=ws.iter_rows(); first=[c.value for c in next(it,())]; h=pymo_headers(first)
+    stats=dict(articles_a_creer=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,errors=[],details=[],colonnes_reconnues=['reference pymo (projet origine)','nouvelle reference pymo (projet prioritaire)','reference esi (historique)','n de serie','designation','date sortie'],colonnes_ignorees=[str(v) for i,v in enumerate(first) if v is not None and i not in h.values()])
     rows=[]; offset=0
     while True:
         part=db('GET','articles','select=*&dossier=eq.'+quote(dossier,safe='')+'&order=article_no.asc&limit=200&offset='+str(offset)) or []
@@ -111,7 +126,7 @@ def pymo_update(ws, commit, db, public, search, metrics, dossier, actor, text):
                 except Exception as e: stats['errors'].append(dict(ligne=n,error=str(e)))
     return stats
 
-IMPORT_VERSION = "PYMO-20261211-R3"
+IMPORT_VERSION = "PYMO-20261211-R4"
 
 def run(content, commit, db, public, create, search, metrics, identity, default_dossier, actor, text, date, force_pymo=False):
     from io import BytesIO
