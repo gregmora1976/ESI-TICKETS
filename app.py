@@ -5371,16 +5371,13 @@ def _prepacking_label_content(colis_ref, selected_items=None, colis_by_esi=None,
                     members[esi_id] = item
                 else:
                     members.pop(esi_id, None)
-    def values(*keys):
-        result = []
-        for item in members.values():
-            value = next((_as_text(item.get(k)).strip() for k in keys if _as_text(item.get(k)).strip()), '')
-            if value and value not in result:
-                result.append(value)
-        return ' / '.join(result)
-    return {'projet': values('projet') or _as_text(projet).strip(),
-            'designation': values('designation', 'description'),
-            'reference': values('reference')}
+    # Une entree par identifiant ESI, sans fusion des valeurs identiques.
+    return {'articles': [
+        {'projet': _as_text(item.get('projet')).strip(),
+         'designation': _as_text(item.get('designation') or item.get('description')).strip(),
+         'reference': _as_text(item.get('reference')).strip()}
+        for item in members.values()
+    ]}
 
 
 def _article_identity_label(article):
@@ -13113,54 +13110,91 @@ def _build_labels_pdf_bytes(labels, kind="article"):
             # Champs compacts : réserver la zone QR et répartir les lignes disponibles.
             from reportlab.pdfbase.pdfmetrics import stringWidth
             fields = [('dossier', 'Dossier'), ('client', 'Client'),
-                      ('projet', 'Projet'), ('charge_projet', 'Chargé de projet'),
-                      ('designation', 'Désignation'), ('reference', 'Référence'),
-                      ('lieu', 'Stockage')]
+                      ('charge_projet', 'Chargé de projet'), ('lieu', 'Stockage')]
             value_x = margin + 78
             usable = page_width - margin - value_x
-            def wrap_value(value, size):
+
+            def wrap_value(value, size, width, font='Helvetica-Bold'):
                 lines = []
                 for word in value.split():
-                    if lines and stringWidth(lines[-1] + ' ' + word, 'Helvetica-Bold', size) <= usable:
+                    if lines and stringWidth(lines[-1] + ' ' + word, font, size) <= width:
                         lines[-1] += ' ' + word
                         continue
-                    while stringWidth(word, 'Helvetica-Bold', size) > usable:
+                    while stringWidth(word, font, size) > width:
                         n = 1
-                        while n < len(word) and stringWidth(word[:n+1], 'Helvetica-Bold', size) <= usable:
+                        while n < len(word) and stringWidth(word[:n+1], font, size) <= width:
                             n += 1
                         lines.append(word[:n])
                         word = word[n:]
                     if word:
                         lines.append(word)
                 return lines or ['-']
-            rows = [(caption, wrap_value(_as_text(label.get(key)).strip(), 10.5))
-                    for key, caption in fields if _as_text(label.get(key)).strip() or key in ('projet', 'designation', 'reference')]
-            # Une ligne minimum par champ, puis distribuer le reste sans masquer un champ.
-            counts = [1] * len(rows)
-            extra = max(0, int((y - 112 - 5 * len(rows)) // 12) + 1 - len(rows))
-            while extra:
-                changed = False
-                for i, (_, lines) in enumerate(rows):
-                    if counts[i] < len(lines) and extra:
-                        counts[i] += 1
-                        extra -= 1
-                        changed = True
-                if not changed:
-                    break
-            for (caption, lines), count in zip(rows, counts):
-                stream_lines += ['BT', '/F1 8 Tf', f'{margin} {y:.2f} Td',
-                                 f'({pdf_escape(caption)}) Tj', 'ET']
+
+            def clipped(lines, count, size, width, font='Helvetica-Bold'):
                 visible = lines[:count]
                 if len(lines) > count:
-                    suffix = '...'
-                    while stringWidth(visible[-1] + suffix, 'Helvetica-Bold', 10.5) > usable:
+                    while visible[-1] and stringWidth(visible[-1] + '...', font, size) > width:
                         visible[-1] = visible[-1][:-1]
-                    visible[-1] += suffix
-                for part in visible:
-                    stream_lines += ['BT', '/F2 10.5 Tf', f'{value_x:.2f} {y:.2f} Td',
-                                     f'({pdf_escape(part)}) Tj', 'ET']
-                    y -= 12
-                y -= 5
+                    visible[-1] += '...'
+                return visible
+
+            def draw_text(text, x, baseline, size, font='F2'):
+                stream_lines.extend(['BT', f'/{font} {size} Tf', f'{x:.2f} {baseline:.2f} Td',
+                                     f'({pdf_escape(text)}) Tj', 'ET'])
+
+            for key, caption in fields:
+                value = _as_text(label.get(key)).strip()
+                if not value:
+                    continue
+                draw_text(caption, margin, y, 8, 'F1')
+                for part in clipped(wrap_value(value, 10.5, usable), 1, 10.5, usable):
+                    draw_text(part, value_x, y, 10.5)
+                y -= 17
+
+            # Tableau : chaque ligne appartient a un seul article, projet inclus.
+            y -= 5
+            draw_text('CONTENU DU PRE-PACKING', margin, y, 8.5)
+            y -= 15
+            table_width = page_width - 2 * margin
+            widths = [table_width * .25, table_width * .45, table_width * .30]
+            xs = [margin, margin + widths[0], margin + widths[0] + widths[1]]
+            for caption, x in zip(('Projet', 'Désignation', 'Référence'), xs):
+                draw_text(caption, x + 2, y, 8)
+            y -= 4
+            stream_lines += ['0.3 w', f'{margin} {y:.2f} m {page_width-margin:.2f} {y:.2f} l S']
+            y -= 10
+            articles = label.get('articles') or []
+            keys = ('projet', 'designation', 'reference')
+            floor = 113
+            # Essayer plusieurs corps avant de limiter les lignes visibles.
+            for size in (9, 8, 7):
+                step = size + 2
+                rows = [[wrap_value(_as_text(item.get(key)).strip(), size, width - 5)
+                         for key, width in zip(keys, widths)] for item in articles]
+                heights = [max(len(cell) for cell in row) * step + 3 for row in rows]
+                if sum(heights) <= y - floor:
+                    break
+            if not articles:
+                draw_text('Aucun article associé', margin, y, 8, 'F1')
+            else:
+                for i, (row, height) in enumerate(zip(rows, heights)):
+                    remaining = len(rows) - i - 1
+                    reserve = 10 if remaining else 0
+                    available = y - floor - reserve
+                    if height > available:
+                        # Si possible, conserver le couple complet sur une ligne compacte.
+                        count = int((available - 3) // step)
+                        if count < 1:
+                            draw_text(f'+ {len(rows)-i} article(s) : voir QR code', margin, y, 7, 'F1')
+                            break
+                        row = [clipped(cell, count, size, width - 5) for cell, width in zip(row, widths)]
+                        height = max(len(cell) for cell in row) * step + 3
+                    for cell, x in zip(row, xs):
+                        for j, part in enumerate(cell):
+                            draw_text(part, x + 2, y - j * step, size)
+                    line_y = y - height + 5
+                    stream_lines += ['0.15 w', f'{margin} {line_y:.2f} m {page_width-margin:.2f} {line_y:.2f} l S']
+                    y -= height
 
             # QR code : 27 mm environ, positionné en bas à droite pour ne pas perturber
             # la mise en page historique de l'étiquette 100 x 148 mm.
