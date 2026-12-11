@@ -55,6 +55,62 @@ def changes(row, values, public, metrics, actor='', text=str):
         raw['article_fields']=extra; raw['article_change_history']=list(raw.get('article_change_history') or [])+events; patch['raw_json']=raw
     return patch,events
 
+def pymo_layout(row):
+    return {'reference pymo','nouvelle reference pymo','reference esi','designation'} <= {norm(v) for v in row}
+
+def pymo_update(ws, commit, db, public, search, metrics, dossier, actor, text):
+    """Legacy inventory: update projects only; never treat old identifiers as ESI IDs."""
+    if not dossier: raise ValueError('Inventaire PYMO : renseigner le dossier ESI-TICKETS actuel')
+    it=ws.iter_rows(); h={norm(c.value):i for i,c in enumerate(next(it,())) if c.value is not None}
+    stats=dict(articles_a_creer=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,errors=[],details=[],colonnes_reconnues=['reference pymo (projet origine)','nouvelle reference pymo (projet prioritaire)','reference esi (historique)','n de serie','designation','date sortie'],colonnes_ignorees=[k for k in h if k not in ('reference pymo','nouvelle reference pymo','reference esi','n de serie','designation','date sortie')])
+    rows=[]; offset=0
+    while True:
+        part=db('GET','articles','select=*&dossier=eq.'+quote(dossier,safe='')+'&order=article_no.asc&limit=200&offset='+str(offset)) or []
+        rows.extend(part)
+        if len(part)<200: break
+        offset+=len(part)
+    rows=[r for r in rows if public(r)['categorie_metier']=='ARTICLE' and norm(r.get('client'))=='pymo']
+    plans={}; conflicts=set()
+    def red(c):
+        for color in (getattr(getattr(c,'font',None),'color',None),getattr(getattr(c,'fill',None),'fgColor',None)):
+            if color is not None and color.type=='rgb' and str(color.rgb)[-6:].upper()=='FF0000': return True
+        return False
+    for n,r in enumerate(it,2):
+        def val(k):
+            i=h.get(k,-1); return text(r[i].value) if 0<=i<len(r) and r[i].value is not None else ''
+        legacy=val('reference esi'); serial=val('n de serie'); desc=val('designation'); project=val('nouvelle reference pymo') or val('reference pymo')
+        if not any((legacy,serial,desc,project)): continue
+        if val('date sortie') or any(red(c) for c in r if c.value is not None): continue
+        if not project: continue
+        try:
+            if not desc or not (legacy or serial): raise ValueError('Identification historique insuffisante')
+            def matches(a):
+                raw=a.get('raw_json') or {}; old=refkey(raw.get('reference_esi_origine')); ref=refkey(a.get('reference'))
+                return (bool(legacy) and refkey(legacy) in (old,ref)) or (bool(serial) and refkey(serial)==ref)
+            candidates=[a for a in rows if matches(a)]
+            verified=[a for a in candidates if norm(a.get('description'))==norm(desc)]
+            if len(candidates)!=1 or len(verified)!=1: raise ValueError('Correspondance historique absente ou ambigue : '+legacy+' / '+serial+' / '+desc)
+            a=verified[0]; aid=a['esi_id']
+            if norm(a.get('statut_logistique'))=='sorti': raise ValueError('Article sorti')
+            if aid in plans:
+                conflicts.add(aid); raise ValueError('Article repete dans le fichier : '+aid)
+            patch,events=changes(a,{'projet':project},public,metrics,actor)
+            plans[aid]=(n,a,patch,events)
+        except Exception as e: stats['errors'].append(dict(ligne=n,error=str(e)))
+    for aid,(n,a,patch,events) in plans.items():
+        if aid in conflicts:
+            stats['errors'].append(dict(ligne=n,error='Article repete : aucune modification')); continue
+        stats['articles_a_mettre_a_jour' if events else 'articles_inchanges']+=1
+        if events:
+            stats['details'].append(dict(ligne=n,esi_id=aid,changes=events))
+            if commit:
+                try:
+                    patch['updated_at']=datetime.now().isoformat(); patch['search_text']=search(dict(a,**patch))
+                    if not db('PATCH','articles','esi_id=eq.'+quote(aid,safe=''),patch,prefer='return=representation'): raise ValueError('Modification non confirmee')
+                    stats['articles_mis_a_jour']+=1
+                except Exception as e: stats['errors'].append(dict(ligne=n,error=str(e)))
+    return stats
+
 def run(content, commit, db, public, create, search, metrics, identity, default_dossier, actor, text, date):
     from io import BytesIO
     from openpyxl import load_workbook
@@ -63,7 +119,9 @@ def run(content, commit, db, public, create, search, metrics, identity, default_
     cache={}; plans=[]; seen=set()
     def lookup(query): return db('GET','articles',query) or []
     try:
-        it=wb.active.iter_rows(values_only=True); h,ignored=headers(next(it,()))
+        it=wb.active.iter_rows(values_only=True); first=next(it,())
+        if pymo_layout(first): return pymo_update(wb.active,commit,db,public,search,metrics,default_dossier,actor,text)
+        h,ignored=headers(first)
         stats.update(colonnes_reconnues=list(h),colonnes_ignorees=ignored)
         if not set(h)&{'reference','esi_id','description'}: raise ValueError('Reference, N ESI ou designation requis')
         for n,r in enumerate(it,2):

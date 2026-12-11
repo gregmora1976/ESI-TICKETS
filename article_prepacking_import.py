@@ -6,7 +6,7 @@ from urllib.parse import quote
 import math
 import re
 from openpyxl import load_workbook
-from article_excel_update import headers, changes, DB, EXTRA, norm
+from article_excel_update import headers, changes, DB, EXTRA, norm, pymo_layout
 
 HEADERS = ('DOSSIER','CLIENT','REFERENCE_ESI','DESIGNATION','NUMERO_PREPACKING','LONGUEUR_CM','LARGEUR_CM','HAUTEUR_CM','POIDS_KG')
 DIMS = ('longueur_cm','largeur_cm','hauteur_cm')
@@ -27,7 +27,9 @@ def parse(content):
     wb=load_workbook(BytesIO(content),read_only=True,data_only=True)
     try:
         ws=wb.active; ws.reset_dimensions(); it=ws.iter_rows(values_only=True)
-        h,ignored=headers(next(it,()))
+        first=next(it,())
+        if pymo_layout(first): raise ValueError("Inventaire historique PYMO : choisir le mode Articles pour mettre a jour les projets sans modifier les emballages.")
+        h,ignored=headers(first)
         required=('dossier','client','reference','description','serial','longueur_cm','largeur_cm','hauteur_cm','poids_kg')
         if not all(k in h for k in required[:-1]):
             raise ValueError('Colonnes requises : '+', '.join(required[:-1]))
