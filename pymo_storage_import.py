@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from article_excel_update import pymo_headers, headers, norm, refkey, changes
 from article_prepacking_import import text, number, DIMS
 
-IMPORT_VERSION = "PYMO-SERIES-R2"
+IMPORT_VERSION = "PYMO-SERIES-R3"
 
 
 def run(content, commit, db, public, create, search, metrics, dossier, actor, selected=None):
@@ -41,11 +41,31 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
     finally: wb.close()
     rows=[]; off=0
     while True:
-        page=db('GET','articles','select=*&dossier=eq.'+quote(dossier,safe='')+'&order=article_no.asc&limit=200&offset='+str(off))
+        page=db('GET','articles','select=*&client=ilike.*PYMO*&order=article_no.asc&limit=200&offset='+str(off))
         if not isinstance(page,list): raise ValueError('Lecture base impossible')
         if not page: break
         rows+=page; off+=len(page)
-    stats=dict(import_version=IMPORT_VERSION, lignes_avec_serie=sum(len(v) for v in groups.values()), articles_a_creer=0,articles_existants=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,prepackings_a_creer=0,prepackings_existants=0,prepackings_crees=0,prepackings_a_mettre_a_jour=0,prepackings_mis_a_jour=0,volume_m3=0,errors=errors,details=[],groupes_valides=[],colonnes_reconnues=list(h)+list(dh),colonnes_ignorees=[],exclus=excluded)
+    rows=[a for a in rows if norm(a.get('client'))=='pymo']
+    pres=[a for a in rows if public(a)['categorie_metier']=='PRE-PACKING']
+    arts=[a for a in rows if public(a)['categorie_metier']=='ARTICLE']
+    def linked_to(a,pre):
+        pub=public(a); raw=pre.get('raw_json') or {}
+        ids=set(raw.get('article_esi_ids') or [])
+        ids.update(x.get('esi_id') for x in raw.get('articles_lies') or [] if isinstance(x,dict))
+        link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis'))
+        return link==text(pre.get('esi_id')) or text(a.get('esi_id')) in ids or (bool(ref) and ref==refkey(pre.get('reference')) and text(a.get('dossier'))==text(pre.get('dossier')))
+    def candidates(serial):
+        key=refkey(serial)
+        direct=[p for p in pres if refkey(p.get('reference')) in {key,refkey(text(p.get('dossier'))+'-'+serial)}]
+        matched_articles=[a for a in arts if key==refkey(a.get('reference'))]
+        via=[p for p in pres if any(linked_to(a,p) for a in matched_articles)]
+        combined={p['esi_id']:p for p in direct+via}
+        return list(combined.values()),matched_articles
+    resolutions={key:candidates(items[0]['serial']) for key,items in groups.items()}
+    target_keys=defaultdict(set)
+    for key,(found,_) in resolutions.items():
+        for p in found: target_keys[p['esi_id']].add(key)
+    stats=dict(import_version=IMPORT_VERSION, pymo_articles_lus=len(arts), pymo_prepackings_lus=len(pres), dossiers_pymo=sorted({text(a.get('dossier')) for a in rows}), series_article_trouvees=sum(bool(a) for _,a in resolutions.values()), series_prepacking_trouvees=sum(len(p)==1 for p,_ in resolutions.values()), lignes_avec_serie=sum(len(v) for v in groups.values()), articles_a_creer=0,articles_existants=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,prepackings_a_creer=0,prepackings_existants=0,prepackings_crees=0,prepackings_a_mettre_a_jour=0,prepackings_mis_a_jour=0,volume_m3=0,errors=errors,details=[],groupes_valides=[],colonnes_reconnues=list(h)+list(dh),colonnes_ignorees=[],exclus=excluded)
     def patch(a,p):
         p=dict(p,updated_at=datetime.now().isoformat()); p['search_text']=search(dict(a,**p))
         if not db('PATCH','articles','esi_id=eq.'+quote(a['esi_id'],safe=''),p,prefer='return=representation'): raise ValueError('Ecriture non confirmee')
@@ -59,10 +79,10 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
                 known={v for v in values if v is not None}
                 if len(known)>1: raise ValueError('Mesures contradictoires pour '+serial+' : '+k)
                 if known: vals[k]=known.pop()
-            refs={refkey(serial),refkey(pref)}
-            found=[a for a in rows if public(a)['categorie_metier']=='PRE-PACKING' and norm(a.get('client'))=='pymo' and refkey(a.get('reference')) in refs]
+            found,matched_articles=resolutions[key]
             if len(found)!=1: raise ValueError(('Pre-packing introuvable (aucune creation automatique) : ' if not found else 'Pre-packing ambigu : ')+serial)
             pre=found[0]; pref=text(pre.get('reference')); pid=text(pre.get('esi_id'))
+            if len(target_keys[pid])>1: raise ValueError('Plusieurs series visent le meme Pre-packing : '+pref+' ; aucune modification')
             if norm(pre.get('statut_logistique'))=='sorti': raise ValueError('Pre-packing sorti : '+serial)
             raw=pre.get('raw_json') or {}; ids=set(raw.get('article_esi_ids') or [])
             ids.update(x.get('esi_id') for x in raw.get('articles_lies') or [] if isinstance(x,dict) and x.get('esi_id'))
@@ -70,14 +90,14 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             for a in rows:
                 if public(a)['categorie_metier']!='ARTICLE' or norm(a.get('client'))!='pymo': continue
                 pub=public(a); aid=text(a.get('esi_id')); link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis'))
-                if link==pid or ref==refkey(pref) or aid in ids:
+                if linked_to(a,pre):
                     if (link and link!=pid) or (ref and ref!=refkey(pref)):
                         raise ValueError('Liaison contradictoire : '+aid)
                     if norm(a.get('statut_logistique'))!='sorti': linked.append(a)
             members=[]; projects={}
             for i in items:
                 if not i['project']: continue
-                candidates=[a for a in linked if (not i['legacy'] or refkey(i['legacy']) in (refkey(a.get('reference')),refkey((a.get('raw_json') or {}).get('reference_esi_origine')))) and (not i['desc'] or norm(a.get('description'))==norm(i['desc']))]
+                candidates=[a for a in linked if (not i['legacy'] or refkey(i['legacy']) in (refkey(a.get('reference')),refkey((a.get('raw_json') or {}).get('reference_esi_origine')))) and (not i['desc'] or norm(a.get('description'))==norm(i['desc'])) and (not matched_articles or a in matched_articles)]
                 if len(candidates)!=1:
                     errors.append(dict(ligne=i['n'],error='Projet non modifie : article lie absent ou ambigu pour '+serial)); continue
                 a=candidates[0]; aid=a['esi_id']; previous=projects.get(aid)
