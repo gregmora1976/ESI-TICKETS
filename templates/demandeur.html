@@ -191,6 +191,7 @@
             <a class="btn secondary" href="/gestion-packing" style="text-decoration:none;text-align:center">GESTION PACKING</a>
             <button class="btn primary" id="openTools" type="button">OUTILS</button>
             <button class="btn secondary" id="openManager" type="button">GESTION TICKETS</button>
+            <a class="btn secondary" id="openCaisserie" href="/caisserie" style="display:none;text-decoration:none;text-align:center">CAISSERIE</a>
             <button class="btn secondary" id="planningCaisserie" type="button">GESTION RECEPTION</button>
             <a class="btn secondary" id="esiAdminUsers" style="display:none;text-decoration:none;text-align:center;background:#fee2e2;color:#991b1b" href="/administrateur">ADMINISTRATEUR</a>
           </div></div>
@@ -210,9 +211,10 @@
           <div>
             <form id="form-caisse" class="card">
               <div class="section-title">Formulaire fiche de Packing</div>
+              <div class="field" style="margin-bottom:16px"><label>Type de demande</label><div style="display:flex;gap:20px;flex-wrap:wrap"><label><input type="radio" name="circuitCaisse" value="MUSEE" checked> CAISSE MUSÉE</label><label><input type="radio" name="circuitCaisse" value="DECO"> CAISSE DÉCO</label></div><div id="decoNumberHint" class="small" hidden>Le numéro de caisse sera attribué par la Caisserie.</div></div>
               <div class="grid">
                 <div class="field"><label>N° dossier</label><input class="input" id="caisse-dossier" /></div>
-                <div class="field"><label>N° Packing</label><input class="input" id="caisse-numero" /></div>
+                <div class="field" id="caisse-numero-field"><label>N° Packing</label><input class="input" id="caisse-numero" /></div>
                 <div class="field"><label>Prêteur</label><input class="input" id="caisse-preteur" /></div>
                 <div class="field"><label>Titre de l'expo</label><input class="input" id="caisse-expo" /></div>
 <div class="field"><label>Chargé de projet</label><input class="input" id="caisse-charge-projet" autocomplete="off" /></div>
@@ -438,7 +440,7 @@
           <div class="card" id="ticketTrackingPanel">
             <div class="row">
               <div>
-                <div class="section-title" style="margin-bottom:6px">Suivi des tickets</div>
+                <div class="section-title" id="trackingTitle" style="margin-bottom:6px">Suivi des tickets – CAISSE MUSÉE</div>
                 <div class="small">Suivi des fiches de Packing, demandes de devis et demandes Aller voir. Recherche par N° de ticket, N° dossier, Packing, client, projet ou chargé de projet.</div>
               </div>
               <input class="search" id="doneSearch" placeholder="Rechercher un ticket..." style="max-width:220px;margin-right:8px"><button class="btn secondary" id="refreshDone" type="button">Rafraîchir</button>
@@ -498,7 +500,7 @@
 <script>
 const urlParams = new URLSearchParams(window.location.search);
 let esiAuthEnabled = false;
-fetch('/api/esi/me').then(r=>r.json()).then(u=>{esiAuthEnabled = Boolean(u.enabled);const scan=document.getElementById('esiScanPacking');if(scan&&['ADMIN','GESTIONNAIRE','DEMANDEUR'].includes(u.profil))scan.style.display='inline-block';const b=document.getElementById('esiAdminUsers');if(b&&u.profil==='ADMIN') b.style.display='inline-block';if(u.enabled&&u.profil==='DEMANDEUR'){const m=document.getElementById('openManager');if(m)m.style.display='none';const c=document.getElementById('tab-mise-en-caisse');if(c)c.style.display='none';}const mail=document.getElementById('esiUserEmail');if(mail&&u.enabled&&u.email){mail.textContent=u.email;mail.style.display='inline-block';}const quit=document.getElementById('esiLogout');if(quit&&u.enabled){quit.style.display='inline-block';quit.addEventListener('click',()=>{let form=document.createElement('form');form.method='POST';form.action='/logout';let el=document.createElement('input');el.type='hidden';el.name='csrf';el.value=u.csrf;form.append(el);document.body.append(form);form.submit();});}}).catch(()=>{});
+fetch('/api/esi/me').then(r=>r.json()).then(u=>{esiAuthEnabled = Boolean(u.enabled);const cs=document.getElementById('openCaisserie');if(cs&&(!u.enabled||['ADMIN','CAISSERIE'].includes(u.profil)))cs.style.display='inline-block';if(u.profil==='CAISSERIE'){location.replace('/caisserie');return;}const scan=document.getElementById('esiScanPacking');if(scan&&['ADMIN','GESTIONNAIRE','DEMANDEUR'].includes(u.profil))scan.style.display='inline-block';const b=document.getElementById('esiAdminUsers');if(b&&u.profil==='ADMIN') b.style.display='inline-block';if(u.enabled&&u.profil==='DEMANDEUR'){const m=document.getElementById('openManager');if(m)m.style.display='none';const c=document.getElementById('tab-mise-en-caisse');if(c)c.style.display='none';}const mail=document.getElementById('esiUserEmail');if(mail&&u.enabled&&u.email){mail.textContent=u.email;mail.style.display='inline-block';}const quit=document.getElementById('esiLogout');if(quit&&u.enabled){quit.style.display='inline-block';quit.addEventListener('click',()=>{let form=document.createElement('form');form.method='POST';form.action='/logout';let el=document.createElement('input');el.type='hidden';el.name='csrf';el.value=u.csrf;form.append(el);document.body.append(form);form.submit();});}}).catch(()=>{});
 const state = {
   currentModule:'caisse',
   filesCaisse:[],
@@ -833,17 +835,21 @@ document.getElementById("packing-article-picker").onclick = async () => {
   const next = await selectPackingArticles(dossier, packingArticleDossier===dossier?packingArticleSelection:{});
   if(next){packingArticleSelection=next;packingArticleDossier=dossier;document.getElementById("packing-article-summary").textContent=[...next.items.map(a=>[a.oeuvre_reference||a.reference,a.esi_id].join(" / ")),...next.new.map(r=>r+" (à créer)")].join(" ; ");}
 };
+function caisseCircuit(){return document.querySelector('input[name="circuitCaisse"]:checked')?.value || 'MUSEE';}
+function updateCaisseCircuit(){const deco=caisseCircuit()==='DECO';document.getElementById('caisse-numero-field').style.display=deco?'none':'';document.getElementById('caisse-numero').disabled=deco;document.getElementById('decoNumberHint').hidden=!deco;}
+document.querySelectorAll('input[name="circuitCaisse"]').forEach(el=>el.addEventListener('change',()=>{updateCaisseCircuit();renderDoneTickets();}));
 async function sendCaisse(){
   const dossier = document.getElementById('caisse-dossier').value.trim();
-  const numero = document.getElementById('caisse-numero').value.trim();
-  if(!dossier || !numero){
-    showNotice('Merci de renseigner au minimum le N° dossier et le N° Packing.');
+  const circuit = caisseCircuit();
+  const numero = circuit==='DECO'?'':document.getElementById('caisse-numero').value.trim();
+  if(!dossier || (circuit==='MUSEE' && !numero)){
+    showNotice(circuit==='DECO'?'Merci de renseigner le N° dossier.':'Merci de renseigner au minimum le N° dossier et le N° Packing.');
     return;
   }
 
   try{
     const existingTickets = await readTicketsFromFolder();
-    const duplicate = existingTickets.find(t =>
+    const duplicate = numero && existingTickets.find(t =>
       t.module === 'Fiche de caisse' &&
       String(t.dossier || '').trim() === dossier &&
       String(t.ref || '').trim() === numero
@@ -855,6 +861,7 @@ async function sendCaisse(){
 
     const fd = new FormData();
     fd.append('module','Fiche de caisse');
+    fd.append('circuitCaisse', circuit);
     if(packingArticleDossier===dossier)fd.append('packingArticles',JSON.stringify(packingArticleSelection));
     fd.append('dossier', dossier);
     fd.append('ref', numero);
@@ -880,6 +887,7 @@ async function sendCaisse(){
 
     packingArticleSelection={};packingArticleDossier='';document.getElementById('packing-article-summary').textContent='';
     document.getElementById('form-caisse').reset();
+    document.querySelector('input[name="circuitCaisse"][value="'+circuit+'"]').checked=true;updateCaisseCircuit();
     state.filesCaisse.length = 0;
     renderAllFiles();
     await renderDoneTickets();
@@ -1706,7 +1714,7 @@ function openDoneTicketDetails(ticket){
 
   const module = ticket.module || '';
   if(module === 'Fiche de caisse'){
-    title.textContent = packingReference(ticket.dossier,ticket.ref);
+    title.textContent = (ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref));
   } else if(module === 'Demande de devis'){
     title.textContent = `${displayValue(ticket.dossier)} - ${displayValue(ticket.expo || ticket.objet)}`;
   } else if(module === 'Demande Aller voir'){
@@ -1720,7 +1728,7 @@ function openDoneTicketDetails(ticket){
       <h3>Suivi</h3>
       <div class="info-grid">
         ${infoBox('N° ticket', ticket.id)}
-        ${infoBox('Type de demande', moduleDisplay(ticket.module))}
+        ${infoBox('Type de demande', ticket.module==='Fiche de caisse'?(ticket.circuitCaisse==='DECO'?'CAISSE DÉCO':'CAISSE MUSÉE'):moduleDisplay(ticket.module))}
         <div class="info-box"><div class="info-label">Statut</div><div class="info-value">${ticketStatusBadge(ticket.status)}</div></div>
       </div>
     </div>
@@ -1732,11 +1740,13 @@ function openDoneTicketDetails(ticket){
         <h3>Formulaire fiche de Packing</h3>
         <div class="info-grid">
           ${infoBox('N° dossier', ticket.dossier)}
-          ${infoBox('N° Packing', packingReference(ticket.dossier,ticket.ref))}
+          ${infoBox('N° Packing', (ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref)))}
           ${infoBox('Prêteur', ticket.preteur)}
           ${infoBox("Titre de l'expo", ticket.expo || ticket.objet)}
           ${infoBox('Chargé de projet', ticket.chargeProjet)}
           ${infoBox('Date mise à dispo', ticket.dateEmballage)}
+          ${ticket.circuitCaisse==='DECO'?infoBox('État fabrication',ticket.etatFabrication||'À planifier'):''}
+          ${ticket.circuitCaisse==='DECO'?infoBox('Date fabrication',ticket.dateFabrication||'-'):''}
           ${infoBox('Prix devis', ticket.prixDevis)}
           ${infoBox('Type de Packing', ticket.typeCaisse)}
           ${infoBox('Dimensions demandées', ticket.dimensions)}
@@ -1880,6 +1890,7 @@ async function renderDoneTickets(){
       const directTicket = (allTickets || []).find(t => String(t.id || '') === String(state.directTicketId));
       if(directTicket && directTicket.module){
         const targetModule = moduleKeyFromTicketModule(directTicket.module);
+        if(targetModule==='caisse'){document.querySelector('input[name="circuitCaisse"][value="'+(directTicket.circuitCaisse==='DECO'?'DECO':'MUSEE')+'"]').checked=true;updateCaisseCircuit();}
         if(state.currentModule !== targetModule){
           activateModule(targetModule);
         }
@@ -1915,6 +1926,8 @@ async function renderDoneTickets(){
       tickets = tickets.filter(t => String(t.module || '').trim() === activeTicketModule);
     }
 
+    const trackingTitle=document.getElementById('trackingTitle');if(trackingTitle)trackingTitle.textContent=state.currentModule==='caisse'?'Suivi des tickets – CAISSE '+(caisseCircuit()==='DECO'?'DÉCO':'MUSÉE'):'Suivi des tickets';
+    if(state.currentModule==='caisse') tickets=tickets.filter(t=>(t.circuitCaisse==='DECO'?'DECO':'MUSEE')===caisseCircuit());
     const search = (state.doneSearch || '').trim().toLowerCase();
     if(search){
       tickets = tickets.filter(t => ticketSearchText(t).includes(search));
@@ -1962,7 +1975,7 @@ async function renderDoneTickets(){
 
       const doneTitle =
         ticket.module === 'Fiche de caisse'
-          ? packingReference(ticket.dossier,ticket.ref)
+          ? (ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref))
           : ticket.module === 'Demande de devis'
             ? `${ticket.dossier || '-'} - ${ticket.expo || ticket.objet || '-'}`
             : ticket.module === 'Demande Aller voir'

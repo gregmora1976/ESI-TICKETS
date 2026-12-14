@@ -119,26 +119,28 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
       <img class="logo-big" src="/static/logo.png" alt="Logo ESI">
       <div>
         <div class="eyebrow">ESI Tickets</div>
-        <h1>GESTION TICKETS</h1>
+        <h1>{{ "CAISSERIE" if caisserie else "GESTION TICKETS" }}</h1>
         <p class="sub">Suivi, traitement et validation des tickets</p>
       </div>
     </div>
     <div class="content">
       <section class="card top-actions">
         <div>
-          <div class="section-title" style="margin-bottom:6px">Gestion des tickets</div>
+          <div class="section-title" style="margin-bottom:6px">{{ "Demandes de caisses Déco" if caisserie else "Gestion des tickets" }}</div>
           <div class="small">Le dossier partagé est géré automatiquement par l'application Python.</div>
           <div class="folder-state" id="folderState" style="margin-top:10px">Chargement...</div>
         </div>
         <div class="actions">
-          <button class="btn secondary" id="toggleReferentielsBtn" type="button">Référentiels</button>
-          <button class="btn secondary" id="openDemandeur" type="button">Ouvrir le portail demandeur</button>
-          <button class="btn primary" id="exportExcel" type="button">Exporter Excel</button>
+          {% if caisserie %}<button class="btn primary" id="caisseriePlanningBtn" type="button">Planning fabrication</button><a class="btn secondary" id="caisserieBack" href="/demandeur" hidden>Portail demandeur</a><button class="btn secondary" id="caisserieLogout" type="button" hidden>Déconnexion</button>{% endif %}
+          <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="toggleReferentielsBtn" type="button">Référentiels</button>
+          <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="openDemandeur" type="button">Ouvrir le portail demandeur</button>
+          <button {% if caisserie %}style="display:none"{% endif %} class="btn primary" id="exportExcel" type="button">Exporter Excel</button>
         </div>
       </section>
 
 
 
+      {% if caisserie %}<section class="card" id="caisseriePlanning" hidden style="margin-bottom:16px"><div class="section-title">Planning de fabrication Déco</div><div class="small">Dates de fabrication prévisionnelles et dates de mise à disposition. Cliquer sur une demande pour la modifier.</div><div style="display:flex;gap:10px;align-items:center;margin:12px 0"><label>Mois <input class="input" type="month" id="caisserieMonth"></label><button class="btn secondary" id="caisserieAllMonths" type="button">Toutes les dates</button></div><div id="caisseriePlanningRows"></div></section>{% endif %}
       <div class="layout">
         <section class="card">
           <div class="section-title">Vue rapide</div>
@@ -152,8 +154,8 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
           <div class="filters" id="moduleFilters">
             <button class="pill active" type="button" data-filter="all">Tous</button>
             <button class="pill" type="button" data-filter="Fiche de caisse">📦 Fiches de Packing</button>
-            <button class="pill" type="button" data-filter="Demande de devis">💰 Demandes de devis</button>
-            <button class="pill" type="button" data-filter="Demande Aller voir">📅 Demandes Aller voir</button>
+            <button {% if caisserie %}style="display:none"{% endif %} class="pill" type="button" data-filter="Demande de devis">💰 Demandes de devis</button>
+            <button {% if caisserie %}style="display:none"{% endif %} class="pill" type="button" data-filter="Demande Aller voir">📅 Demandes Aller voir</button>
           </div>
           <div style="height:10px"></div>
           <div class="filters" id="statusFilters">
@@ -601,7 +603,8 @@ function filteredTickets(){
   return list;
 }
 async function refreshTickets(){
-  const res = await fetch('/api/tickets');
+  const res = await fetch('/api/tickets?circuit={{ "deco" if caisserie else "musee" }}');
+  if(!res.ok){showNotice('Impossible de charger les tickets.');return;}
   const tickets = await res.json();
   const allowedModules = new Set(['fiche de caisse','demande de devis','demande aller voir']);
   state.tickets = tickets.filter(t => allowedModules.has(String(t.module || '').toLowerCase().replace(/demandes/g,'demande').trim()));
@@ -618,6 +621,7 @@ async function refreshTickets(){
 
   await esiChatActivity();
   renderTable();
+  if(typeof renderCaisseriePlanning==='function')renderCaisseriePlanning();
   await renderDetail();
   updateCounts();
 }
@@ -653,7 +657,7 @@ function renderTable(){
     if(state.currentFilter === 'Fiche de caisse'){
       rowHtml = `
         <div>${escapeHtml(ticket.dossier||'-')}</div>
-        <div>${escapeHtml(packingReference(ticket.dossier,ticket.ref))}</div>
+        <div>${escapeHtml((ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref)))}</div>
         <div>${escapeHtml(ticket.chargeProjet||'-')}</div>
         <div><span class="badge ${badgeClass(ticket.status||'Demande créée')}">${escapeHtml(ticket.status||'Demande créée')}</span></div>
       `;
@@ -673,7 +677,7 @@ function renderTable(){
       `;
     } else {
       rowHtml = `
-        <div><strong>${moduleIcon(ticket.module)} ${escapeHtml(ticket.module||'-')}</strong></div>
+        <div><strong>${moduleIcon(ticket.module)} ${escapeHtml(ticket.circuitCaisse==='DECO'?(ticket.ref?packingReference(ticket.dossier,ticket.ref):ticket.id+' · N° à attribuer'):(ticket.module||'-'))}</strong></div>
         <div>${escapeHtml(ticket.dossier||'-')}</div>
         <div>${escapeHtml(ticket.chargeProjet||'-')}</div>
         <div>${escapeHtml(ticket.createdAt ? new Date(ticket.createdAt).toLocaleDateString('fr-FR') : '-')}</div>
@@ -710,7 +714,7 @@ async function renderDetail(){
   document.getElementById('esiChatManagerHost').innerHTML=`<button type="button" class="esi-chat-trigger" id="esiChatManagerTrigger">💬 ÉCHANGES ${esiChatBadge(ticket.id)}</button>`;
   document.getElementById('esiChatManagerTrigger').addEventListener('click',()=>esiChatLaunchModal(ticket.id));
   if(ticket.module === 'Fiche de caisse'){
-    els.detailTitle.textContent = packingReference(ticket.dossier,ticket.ref);
+    els.detailTitle.textContent = (ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref));
   }else if(ticket.module === 'Demande de devis'){
     els.detailTitle.textContent = `${ticket.dossier || '-'} - ${ticket.expo || ticket.objet || '-'}`;
   }else if(ticket.module === 'Demande Aller voir'){
@@ -763,15 +767,19 @@ async function renderDetail(){
 
   if(ticket.module === 'Fiche de caisse'){
     entries = [
-      ['Module', escapeHtml(moduleDisplay(ticket.module) || '-')],
+      ['Module', escapeHtml(ticket.circuitCaisse==='DECO'?'CAISSE DÉCO':'CAISSE MUSÉE')],
       ['N° dossier', canEdit ? input('edit-dossier', ticket.dossier || '') : escapeHtml(ticket.dossier||'-')],
-      ['N° Packing / Réf.', canEdit ? input('edit-ref', ticket.ref || '') : escapeHtml(packingReference(ticket.dossier,ticket.ref))],
+      ['N° Packing / Réf.', canEdit ? input('edit-ref', ticket.ref || '') : escapeHtml((ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref)))],
       ['Prêteur', canEdit ? input('edit-preteur', ticket.preteur || '') : escapeHtml(ticket.preteur||'-')],
       ['Chargé projet', canEdit ? input('edit-chargeProjet', ticket.chargeProjet || '') : escapeHtml(ticket.chargeProjet||'-')],
       ['Titre expo', canEdit ? input('edit-expo', ticket.expo || ticket.objet || '') : escapeHtml(ticket.expo||ticket.objet||'-')],
       ['Type de Packing', canEdit ? input('edit-typeCaisse', ticket.typeCaisse || '') : escapeHtml(ticket.typeCaisse||'-')],
       ['Dimensions œuvre', canEdit ? input('edit-dimensions', ticket.dimensions || '') : escapeHtml(ticket.dimensions||'-')],
       ['Date mise à dispo', canEdit ? input('edit-dateEmballage', ticket.dateEmballage || '', 'date') : escapeHtml(formatDateSimpleFR(ticket.dateEmballage))],
+      ...(ticket.circuitCaisse==='DECO' ? [
+        ['Date fabrication',canEdit?input('edit-dateFabrication',ticket.dateFabrication||'','date'):escapeHtml(formatDateSimpleFR(ticket.dateFabrication))],
+        ['État fabrication',canEdit?`<select class="input" id="edit-etatFabrication">${['À planifier','Planifiée','En fabrication','Disponible'].map(v=>`<option ${v===(ticket.etatFabrication||'À planifier')?'selected':''}>${v}</option>`).join('')}</select>`:escapeHtml(ticket.etatFabrication||'À planifier')]
+      ]:[]),
       ['Prix devis', canEdit ? input('edit-prixDevis', ticket.prixDevis || '') : escapeHtml((ticket.prixDevis && !String(ticket.prixDevis).includes('€')) ? ticket.prixDevis+' €' : ticket.prixDevis||'-')],
       ['Commentaire', commentValue],
       ['Date création', escapeHtml(ticket.createdAt?fmtDateFR(ticket.createdAt):'-')]
@@ -805,7 +813,7 @@ async function renderDetail(){
     entries = [
       ['Module', escapeHtml(moduleDisplay(ticket.module) || '-')],
       ['N° dossier / Client', canEdit ? input('edit-dossier', ticket.dossier || '') : escapeHtml(ticket.dossier||'-')],
-      ['N° Packing / Réf.', canEdit ? input('edit-ref', ticket.ref || '') : escapeHtml(packingReference(ticket.dossier,ticket.ref))],
+      ['N° Packing / Réf.', canEdit ? input('edit-ref', ticket.ref || '') : escapeHtml((ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref)))],
       ['Prêteur', canEdit ? input('edit-preteur', ticket.preteur || '') : escapeHtml(ticket.preteur||'-')],
       ['Chargé projet', canEdit ? input('edit-chargeProjet', ticket.chargeProjet || '') : escapeHtml(ticket.chargeProjet||'-')],
       ['Titre expo / Projet', canEdit ? input('edit-expo', ticket.expo || ticket.objet || '') : escapeHtml(ticket.expo||ticket.objet||'-')],
@@ -1019,6 +1027,7 @@ async function saveEditedTicket(){
     commentaire: getValue('edit-commentaire')
   };
 
+  if(ticket.circuitCaisse==='DECO'){payload.dateFabrication=getValue('edit-dateFabrication');payload.etatFabrication=getValue('edit-etatFabrication');}
   const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}`, {
     method:'PUT',
     headers:{'Content-Type':'application/json'},
@@ -1419,6 +1428,23 @@ document.addEventListener('keydown', (e)=>{
   if(e.key === 'Escape') closeReferentielsModal();
 });
 document.getElementById('openDemandeur').addEventListener('click',()=>window.open('/demandeur','_blank'));
+function renderCaisseriePlanning(){
+  const panel=document.getElementById('caisseriePlanningRows');if(!panel)return;
+  const month=document.getElementById('caisserieMonth').value;
+  const active=state.tickets.filter(t=>t.status!=='Annulé'&&t.status!=='Terminé');
+  const visible=active.filter(t=>!t.dateFabrication||!month||t.dateFabrication.startsWith(month));
+  visible.sort((a,b)=>(a.dateFabrication||'9999').localeCompare(b.dateFabrication||'9999')||String(a.dateEmballage||'').localeCompare(String(b.dateEmballage||'')));
+  panel.replaceChildren();
+  if(!visible.length){panel.textContent='Aucune fabrication à afficher.';return;}
+  for(const t of visible){const line=document.createElement('button');line.type='button';line.className='btn secondary';line.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;white-space:normal';line.textContent=[t.dateFabrication?formatDateSimpleFR(t.dateFabrication):'À planifier',t.ref?packingReference(t.dossier,t.ref):t.id+' — N° à attribuer',t.expo||t.preteur||'',t.etatFabrication||'À planifier','Mise à dispo : '+formatDateSimpleFR(t.dateEmballage)].join('  ·  ');line.onclick=()=>{state.selectedTicketId=t.id;state.editMode=false;renderTable();renderDetail();document.getElementById('detailTitle').scrollIntoView({behavior:'smooth'});};panel.append(line);}
+}
+if(document.getElementById('caisseriePlanningBtn')){
+  fetch('/api/esi/me').then(r=>r.json()).then(u=>{const back=document.getElementById('caisserieBack'),quit=document.getElementById('caisserieLogout');back.hidden=u.profil==='CAISSERIE';back.style.display=back.hidden?'none':'';quit.hidden=!u.enabled;quit.style.display=quit.hidden?'none':'';quit.onclick=()=>{const f=document.createElement('form');f.method='POST';f.action='/logout';const i=document.createElement('input');i.type='hidden';i.name='csrf';i.value=u.csrf;f.append(i);document.body.append(f);f.submit();};}).catch(()=>{});
+
+  const month=document.getElementById('caisserieMonth');const now=new Date();month.value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');month.onchange=renderCaisseriePlanning;
+  document.getElementById('caisserieAllMonths').onclick=()=>{month.value='';renderCaisseriePlanning();};
+  document.getElementById('caisseriePlanningBtn').onclick=()=>{const p=document.getElementById('caisseriePlanning');p.hidden=!p.hidden;renderCaisseriePlanning();if(!p.hidden)p.scrollIntoView({behavior:'smooth'});};
+}
 document.getElementById('exportExcel').addEventListener('click',()=>window.open('/api/export/excel','_blank'));
 els.searchInput.addEventListener('input',e=>{state.searchTerm=e.target.value;renderTable();});
 els.pillBtns.forEach(btn=>btn.addEventListener('click',()=>{

@@ -1210,7 +1210,7 @@ function updateStats(){
 }
 
 async function loadTickets(){
-  const res = await fetch('/api/tickets');
+  const res = await fetch('/api/tickets?circuit=musee');
   tickets = await res.json();
   updateStats();
   renderCalendar();
