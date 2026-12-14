@@ -5910,7 +5910,7 @@ def api_articles_import_prepacking():
                 result = storage_import(content, request.form.get('commit') == '1', supabase_rest_request,
                          _article_row_to_public, _create_article_record, _article_search_text,
                          _article_calculated_metrics, _as_text(request.form.get('dossier')).strip(),
-                         (getattr(g, 'esi_user', None) or {}).get('email') or '', request.form.get('groupe', type=int))
+                         (getattr(g, 'esi_user', None) or {}).get('email') or '', request.form.get('groupe', type=int), update_existing=request.form.get('update_existing') == '1', create_missing=request.form.get('create_missing') == '1')
                 result['import_mode'] = 'pymo_storage'
             else:
                 result = run(content, request.form.get('commit') == '1', supabase_rest_request,

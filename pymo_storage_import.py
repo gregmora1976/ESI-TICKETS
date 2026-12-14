@@ -10,11 +10,11 @@ from openpyxl import load_workbook
 from article_excel_update import pymo_headers, headers, norm, refkey, changes
 from article_prepacking_import import text, number, DIMS
 
-IMPORT_VERSION = "PYMO-SERIES-R4"
+IMPORT_VERSION = "PYMO-SERIES-R5"
 
 
-def run(content, commit, db, public, create, search, metrics, dossier, actor, selected=None):
-    if not dossier: raise ValueError('Renseigner le dossier actuel PYMO')
+def run(content, commit, db, public, create, search, metrics, dossier, actor, selected=None, update_existing=True, create_missing=False):
+    if commit and selected is None: raise ValueError('Validation par groupe obligatoire')
     wb=load_workbook(BytesIO(content),data_only=True)
     groups=defaultdict(list); errors=[]; excluded=0
     try:
@@ -58,11 +58,14 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
         ids.update(x.get('esi_id') for x in raw.get('articles_lies') or [] if isinstance(x,dict))
         link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis') or pub.get('numero_colis'))
         return link==text(pre.get('esi_id')) or text(a.get('esi_id')) in ids or (bool(ref) and ref==refkey(pre.get('reference')) and text(a.get('dossier'))==text(pre.get('dossier')))
+    def relation_refs(a):
+        pub=public(a); raw=a.get('raw_json') or {}
+        return {refkey(v) for v in (a.get('dernier_colis'),pub.get('numero_colis'),raw.get('colis_actuel')) if text(v)}
     def candidates(serial):
         key=refkey(serial)
         direct=[p for p in pres if refkey(p.get('reference')) in {key,refkey(text(p.get('dossier'))+'-'+serial)}]
         matched_articles=[a for a in arts if key==refkey(a.get('reference'))]
-        via=[p for p in all_pres if any(linked_to(a,p) for a in matched_articles)]
+        via=[p for p in all_pres if any(linked_to(a,p) or refkey(p.get('reference')) in relation_refs(a) or refkey(p.get('esi_id')) in relation_refs(a) for a in matched_articles)]
         combined={p['esi_id']:p for p in direct+via}
         return list(combined.values()),matched_articles
     resolutions={key:candidates(items[0]['serial']) for key,items in groups.items()}
@@ -84,7 +87,32 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
                 if len(known)>1: raise ValueError('Mesures contradictoires pour '+serial+' : '+k)
                 if known: vals[k]=known.pop()
             found,matched_articles=resolutions[key]
+            if not found and create_missing:
+                if len(matched_articles)!=1: raise ValueError('Creation impossible : article absent ou ambigu')
+                a=matched_articles[0]; aid=text(a.get('esi_id')); pub=public(a); ar=a.get('raw_json') or {}
+                ad=text(a.get('dossier')); pref=ad+'-'+serial
+                if not ad or not aid or not all(k in vals for k in DIMS): raise ValueError('Creation impossible : dossier, identifiant et trois dimensions requis')
+                if relation_refs(a) or text(pub.get('colis_esi')) or text(a.get('ref_caisse')) or text(ar.get('packing_actuel')) or text(pub.get('packing_reference')) or norm(a.get('statut_logistique'))=='sorti': raise ValueError('Article deja lie ou sorti : controle manuel')
+                if any(refkey(r.get('reference')) in (refkey(pref),key) for r in all_rows if public(r)['categorie_metier']!='ARTICLE'): raise ValueError('Reference contenant deja utilisee : controle manuel')
+                if any(a in aa and k!=key for k,(_,aa) in resolutions.items()): raise ValueError('Article vise par plusieurs series')
+                # Project changes require a unique, consistent value; never write artwork dimensions.
+                project_values={i['project'] for i in items if i['project']}
+                if len({norm(v) for v in project_values})>1: raise ValueError('Projets contradictoires pour '+serial)
+                adelta,aevents=changes(a,{'projet':next(iter(project_values),'')},public,metrics,actor)
+                stats['prepackings_a_creer']+=1; stats['articles_existants']+=1; stats['articles_a_mettre_a_jour']+=1
+                stats['groupes_valides'].append(n); stats['volume_m3']+=vals[DIMS[0]]*vals[DIMS[1]]*vals[DIMS[2]]/1e6
+                stats['details'].append(dict(ligne=n,esi_id=aid,changes=[dict(field='Pre-packing',old='',new=pref)]+aevents))
+                if commit:
+                    now=datetime.now().isoformat(); volume,surface=metrics(*(vals[k] for k in DIMS))
+                    payload=dict(ticket_id=None,source_module='Import Excel inventaire',source_index=n,unit_index=1,dossier=ad,client=a['client'],projet='',ref_caisse='',transporteur_ref='',lieu_stockage=text(a.get('lieu_stockage')),statut_logistique='Créé',created_at=now,updated_at=now,type_objet='CONTENANT',reference=pref,description='Pre-Packing',dernier_colis='',volume_m3=volume,surface_m2=surface,poids_kg=text(vals.get('poids_kg')),raw_json={'source':'import_inventaire','colis_ref':pref,'article_esi_ids':[aid],'articles_lies':[dict(esi_id=aid,reference=a.get('reference',''),description=a.get('description',''))],'article_fields':{'numero_colis':pref,'articles_lies':aid}})
+                    payload.update({k:text(vals[k]) for k in DIMS}); payload['search_text']=search(payload)
+                    pre=create(payload); stats['prepackings_crees']+=1
+                    raw=dict(adelta.get('raw_json') or ar); extra=dict(raw.get('article_fields') or {}); extra.update(numero_colis=pref,colis_esi=pre['esi_id']); raw.update(article_fields=extra,colis_actuel=pref)
+                    raw['article_change_history']=list(raw.get('article_change_history') or [])+[dict(date=now,field='dernier_colis',old='',new=pref,actor=actor,source='Import PYMO R5')]
+                    patch(a,dict(adelta,dernier_colis=pref,raw_json=raw)); stats['articles_mis_a_jour']+=1
+                continue
             if len(found)!=1: raise ValueError(('Pre-packing introuvable (aucune creation automatique) : ' if not found else 'Pre-packing ambigu : ')+serial)
+            if not update_existing: continue
             pre=found[0]; pref=text(pre.get('reference')); pid=text(pre.get('esi_id'))
             if norm(pre.get('client'))!='pymo': raise ValueError('Pre-packing lie hors client PYMO : controle manuel requis')
             if len(target_keys[pid])>1: raise ValueError('Plusieurs series visent le meme Pre-packing : '+pref+' ; aucune modification')
@@ -95,8 +123,8 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             for a in rows:
                 if public(a)['categorie_metier']!='ARTICLE' or norm(a.get('client'))!='pymo': continue
                 pub=public(a); aid=text(a.get('esi_id')); link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis') or pub.get('numero_colis'))
-                if linked_to(a,pre):
-                    if (link and link!=pid) or (ref and ref!=refkey(pref)):
+                if linked_to(a,pre) or refkey(pref) in relation_refs(a) or refkey(pid) in relation_refs(a):
+                    if (link and link!=pid) or (relation_refs(a)-{refkey(pref),refkey(pid)}):
                         raise ValueError('Liaison contradictoire : '+aid)
                     if norm(a.get('statut_logistique'))!='sorti': linked.append(a)
             members=[]; projects={}
@@ -136,7 +164,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
         for key,items in groups.items():
             found,aa=resolutions[key]
             for i in items:
-                n=i['n']; msg='; '.join(byline[n]) or ('Modification proposee' if items[0]['n'] in stats['groupes_valides'] else 'Aucune modification')
+                n=i['n']; msg='; '.join(byline[n]) or (('Creation Pre-packing proposee' if not found else 'Modification proposee') if items[0]['n'] in stats['groupes_valides'] else 'Aucune modification')
                 ws.append([n,i['serial'],', '.join(text(a.get('esi_id')) for a in aa),', '.join(text(a.get('esi_id')) for a in found),', '.join(text(a.get('reference')) for a in found),', '.join(text(a.get('client')) for a in found),', '.join(text(a.get('dossier')) for a in found),' / '.join(text(v) for v in i['dims']),'; '.join(' / '.join(text(a.get(k)) for k in DIMS) for a in found),msg])
         other=report.create_sheet('Anomalies'); other.append(['Ligne','Motif'])
         for e in errors: other.append([e['ligne'],e['error']])
