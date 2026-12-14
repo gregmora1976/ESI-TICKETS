@@ -1,10 +1,8 @@
 """Read-only storage report; count outermost known physical containers only."""
 from collections import defaultdict
-from io import BytesIO
-from flask import abort, g, request, jsonify, render_template, send_file
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from flask import abort, g, request, jsonify, render_template
 from article_prepacking_import import number, text
+from reporting_excel import workbook, sheet, download
 from article_excel_update import norm
 
 
@@ -50,7 +48,7 @@ def calculate(rows, filters):
         elif r!=aid: state='Inclus dans '+r
         elif status in ('receptionne','stocke','en stockage') and location: state='Stockage confirme'
         else: state='Presence a verifier'
-        result.append(dict(esi_id=aid,reference=text(a.get('reference_affichee') or a.get('reference')),dossier=text(a.get('dossier')),client=text(a.get('client')),projet=' / '.join(proj),lieu_stockage=location,categorie_metier=kind,dimensions=' × '.join(str(x or '—') for x in dims),volume=volume,surface=surface,poids=number(a.get('poids_kg')),state=state,issue=issues.get(aid,'')))
+        result.append(dict(esi_id=aid,reference=text(a.get('reference_affichee') or a.get('reference')),dossier=text(a.get('dossier')),client=text(a.get('client')),projet=' / '.join(proj),lieu_stockage=location,categorie_metier=kind,designation=text(a.get('description') or a.get('designation') or a.get('titre')),longueur=dims[0],largeur=dims[1],hauteur=dims[2],dimensions=' × '.join(str(x or '—') for x in dims),volume=volume,surface=surface,poids=number(a.get('poids_kg')),state=state,issue=issues.get(aid,'')))
     return result
 
 
@@ -66,14 +64,31 @@ def register_storage_reporting(app, ns):
     def api_storage():
         admin(); rows=data(); filters={k:request.args.get(k,'') for k in ('dossier','client','projet','lieu_stockage','categorie_metier')}; result=calculate(rows,filters)
         if request.args.get('export')=='xlsx':
-            wb=Workbook(); ws=wb.active; ws.title='Stockage'; keys=['esi_id','reference','dossier','client','projet','lieu_stockage','categorie_metier','dimensions','volume','surface','poids','state','issue']; ws.append(keys)
+            wb=workbook()
+            columns=[('esi_id','N° ESI'),('reference','Référence'),('categorie_metier','Type'),('client','Client'),('dossier','Dossier'),('projet','Projet / Expo'),('designation','Désignation'),('lieu_stockage','Stockage'),('longueur','Longueur (cm)'),('largeur','Largeur (cm)'),('hauteur','Hauteur (cm)'),('volume','Volume géométrique (m³)'),('surface','Surface géométrique (m²)'),('poids','Poids (kg)'),('state','Comptage / présence'),('volume_confirme','Volume confirmé (m³)'),('volume_verifier','Volume à vérifier (m³)'),('issue','Anomalie')]
             for row in result:
-                ws.append([row[k] for k in keys]);
-                for c in ws[ws.max_row]:
-                    if c.data_type=='f': c.data_type='s'
-            for c in ws[1]: c.font=Font(bold=True,color='FFFFFF'); c.fill=PatternFill('solid',fgColor='174F79')
-            ws.freeze_panes='A2'; ws.auto_filter.ref=ws.dimensions
-            for col in ws.columns: ws.column_dimensions[col[0].column_letter].width=min(45,max(14,max(len(str(c.value or '')) for c in col)+2))
-            out=BytesIO(); wb.save(out); out.seek(0); return send_file(out,as_attachment=True,download_name='Reporting_stockage.xlsx',mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                row['volume_confirme']=row['volume'] if row['state']=='Stockage confirme' else None
+                row['volume_verifier']=row['volume'] if row['state']=='Presence a verifier' else None
+            sheet(wb,'Inventaire détaillé',columns,result)
+            groups=defaultdict(list)
+            for row in result:
+                if row['state']!='Sorti': groups[(row['client'],row['dossier'],row['projet'])].append(row)
+            def summary(key, items):
+                return dict(client=key[0],dossier=key[1],projet=key[2],**{k:sum(r['categorie_metier']==k for r in items) for k in ('ARTICLE','PRE-PACKING','PACKING')},volume_confirme=sum(r['volume_confirme'] or 0 for r in items),volume_verifier=sum(r['volume_verifier'] or 0 for r in items),manquants=sum(r['volume'] is None for r in items))
+            sc=[('client','Client'),('dossier','Dossier'),('projet','Projet / combinaison de projets'),('ARTICLE','Articles'),('PRE-PACKING','Pre-packings'),('PACKING','Packings'),('volume_confirme','Volume confirmé (m³)'),('volume_verifier','Volume à vérifier (m³)'),('manquants','Sans dimensions')]
+            summaries=[summary(k,v) for k,v in sorted(groups.items())]
+            summaries.append(summary(('TOTAL','',''),[r for r in result if r['state']!='Sorti']))
+            sheet(wb,'Synthèse par projet',sc,summaries)
+            anomalies=[]
+            for row in result:
+                if row['state']=='Sorti': continue
+                problems=[row['issue']] if row['issue'] else []
+                if row['state'] in ('Presence a verifier','Liaison a verifier'): problems.append(row['state'])
+                if row['volume'] is None: problems.append('Dimensions manquantes')
+                if not row['lieu_stockage']: problems.append('Emplacement non renseigné')
+                if problems: anomalies.append(dict(row,issue=' / '.join(problems)))
+            sheet(wb,'Anomalies',columns,anomalies)
+            sheet(wb,'Filtres et règles',[('k','Paramètre'),('v','Valeur')],[{'k':k,'v':v or 'Tous'} for k,v in filters.items()]+[{'k':'Comptage','v':'Volumes retenus uniquement pour les contenants extérieurs, selon les mêmes règles que le reporting.'},{'k':'Projets mixtes','v':'Groupés par combinaison de projets pour éviter les doubles comptes.'},{'k':'Dimensions','v':'Une dimension manquante reste vide ; les totaux portent sur les volumes connus.'}])
+            return download(wb,'Stockage')
         options={k:sorted({text(a.get(k)) for a in rows if text(a.get(k))}) for k in filters}
         return jsonify(rows=result,options=options),200,{'Cache-Control':'no-store'}
