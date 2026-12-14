@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 from flask import request, session, jsonify, redirect, url_for, render_template_string, abort, g
 from werkzeug.security import check_password_hash, generate_password_hash
 
-ROLES = {'DEMANDEUR', 'GESTIONNAIRE', 'ADMIN', 'OPERATEUR'}
+ROLES = {'DEMANDEUR', 'GESTIONNAIRE', 'ADMIN', 'OPERATEUR', 'CAISSERIE'}
 AUTH_ENABLED = os.environ.get('ESI_AUTH_ENABLED', '0').strip() == '1'
 _LOGIN_TRIES = {}
 
@@ -104,6 +104,25 @@ def register_security(app, db_request, load_ticket):
             if not origin and (not referer or urlsplit(referer).netloc != request.host):
                 return jsonify({'error':'Requête non autorisée'}),403
         role = user['profil']
+        if path == '/caisserie' and role not in ('ADMIN', 'CAISSERIE'):
+            return forbidden()
+        if role == 'CAISSERIE':
+            if path in ('/', '/demandeur'):
+                return redirect('/caisserie')
+            read = request.method in ('GET', 'HEAD', 'OPTIONS')
+            allowed_pages = ('/caisserie', '/changer-mot-de-passe', '/api/esi/me', '/api/status', '/api/ticket-messages/activity')
+            if not (path in allowed_pages or path == '/api/tickets' and read or path.startswith('/api/tickets/') or read and path.startswith(('/api/articles/', '/api/referentiels/'))):
+                return forbidden()
+            if path.startswith('/api/tickets/'):
+                parts = path[len('/api/tickets/'):].split('/')
+                ticket = load_ticket(parts[0])
+                if not ticket or ticket.get('module') != 'Fiche de caisse' or ticket.get('circuitCaisse') != 'DECO':
+                    return forbidden()
+        if role == 'GESTIONNAIRE' and path.startswith('/api/tickets/') and request.method not in ('GET','HEAD','OPTIONS'):
+            parts = path[len('/api/tickets/'):].split('/')
+            ticket = load_ticket(parts[0])
+            if ticket and ticket.get('module') == 'Fiche de caisse' and ticket.get('circuitCaisse') == 'DECO' and not (len(parts) > 1 and parts[1] == 'messages'):
+                return forbidden()
         if role == 'OPERATEUR':
             if path == '/demandeur' or path == '/': return redirect('/operateur')
             if path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe'):
@@ -477,7 +496,7 @@ def register_security(app, db_request, load_ticket):
             <label>Nom</label><input name="nom" maxlength="100" placeholder="Nom" required>
             <label>Prénom</label><input name="prenom" maxlength="100" placeholder="Prénom">
             <label>Adresse e-mail</label><input name="email" type="email" maxlength="254" placeholder="Adresse professionnelle" required>
-            <label>Profil</label><select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>ADMIN</option><option>OPERATEUR</option></select>
+            <label>Profil</label><select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>CAISSERIE</option><option>ADMIN</option><option>OPERATEUR</option></select>
             <button>AJOUTER UN UTILISATEUR</button>
           </form>
           <p><a href="/admin/journal">Consulter le journal d'activité</a></p>
@@ -498,7 +517,7 @@ def register_security(app, db_request, load_ticket):
               <td><input form="edit-user-{{loop.index}}" aria-label="Adresse e-mail" name="email" type="email" maxlength="254" value="{{u.email}}" required></td>
               <td><select form="edit-user-{{loop.index}}" aria-label="Profil" name="profil">
                 <option value="DEMANDEUR" {% if u.profil=='DEMANDEUR' %}selected{% endif %}>DEMANDEUR</option>
-                <option value="GESTIONNAIRE" {% if u.profil=='GESTIONNAIRE' %}selected{% endif %}>GESTIONNAIRE</option>
+                <option value="GESTIONNAIRE" {% if u.profil=='GESTIONNAIRE' %}selected{% endif %}>GESTIONNAIRE</option><option value="CAISSERIE" {% if u.profil=='CAISSERIE' %}selected{% endif %}>CAISSERIE</option>
                 <option value="ADMIN" {% if u.profil=='ADMIN' %}selected{% endif %}>ADMIN</option><option value="OPERATEUR" {% if u.profil=='OPERATEUR' %}selected{% endif %}>OPERATEUR</option>
               </select></td>
               <td><select form="edit-user-{{loop.index}}" aria-label="Compte actif" name="actif">
@@ -789,8 +808,8 @@ def register_security(app, db_request, load_ticket):
         </style></head><body><div class="wrap"><main class="hero"><header class="header"><img src="/static/logo.png" alt="ESI"><div><div class="eyebrow">ESI TICKETS</div><h1>ADMINISTRATEUR</h1><div class="muted">Gestion des utilisateurs et pilotage de l'activité</div></div><div class="header-actions"><a href="/demandeur" class="btn">RETOUR</a></div></header><div class="body">
         <section class="stats"><div class="stat">Comptes utilisateurs<strong>{{users|length}}</strong><span class="muted">Collaborateurs enregistrés</span></div><div class="stat">Demandes en attente<strong class="{{'warn' if pending else ''}}">{{pending|length}}</strong><span class="muted">À examiner par un administrateur</span></div></section>
         <section class="card"><h2>Outils d'administration</h2><div class="tile-actions"><a href="/admin/utilisateurs" class="btn primary">GÉRER LES UTILISATEURS</a><a href="/reporting" class="btn primary">REPORTING</a><a href="/cleaner" class="btn primary">CLEANER</a><a href="#demandes" class="btn">DEMANDES D'ACCÈS ({{pending|length}})</a><a href="/admin/journal" class="btn">JOURNAL D'ACTIVITÉ</a></div></section>
-        <section class="card"><h2>Créer un utilisateur</h2><form method="post" action="/administrateur/creer" class="fields"><input type="hidden" name="csrf" value="{{csrf}}"><div class="field"><label>Nom</label><input name="nom" maxlength="100" required></div><div class="field"><label>Prénom</label><input name="prenom" maxlength="100"></div><div class="field"><label>Adresse e-mail</label><input name="email" type="email" maxlength="254" required></div><div class="field"><label>Profil</label><select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>ADMIN</option><option>OPERATEUR</option></select></div><div class="field full"><button class="primary">CRÉER L'UTILISATEUR</button></div></form></section>
-        <section class="card" id="demandes"><h2>Demandes d'accès en attente</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Adresse e-mail</th><th>Nature</th><th>Action</th></tr></thead><tbody>{% for d in pending %}<tr><td>{{d.created_at}}</td><td>{{d.email}}</td><td>{{d.type}}</td><td><form method="post" action="/administrateur/traiter" class="actionform"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{d.id}}">{% if d.type=='CREATION' %}<select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>ADMIN</option><option>OPERATEUR</option></select>{% endif %}<button name="decision" class="accept" value="ACCEPTEE">Accepter</button><button name="decision" class="reject" value="REFUSEE">Refuser</button></form></td></tr>{% else %}<tr><td colspan="4">Aucune demande en attente.</td></tr>{% endfor %}</tbody></table></div></section>
+        <section class="card"><h2>Créer un utilisateur</h2><form method="post" action="/administrateur/creer" class="fields"><input type="hidden" name="csrf" value="{{csrf}}"><div class="field"><label>Nom</label><input name="nom" maxlength="100" required></div><div class="field"><label>Prénom</label><input name="prenom" maxlength="100"></div><div class="field"><label>Adresse e-mail</label><input name="email" type="email" maxlength="254" required></div><div class="field"><label>Profil</label><select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>CAISSERIE</option><option>ADMIN</option><option>OPERATEUR</option></select></div><div class="field full"><button class="primary">CRÉER L'UTILISATEUR</button></div></form></section>
+        <section class="card" id="demandes"><h2>Demandes d'accès en attente</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Adresse e-mail</th><th>Nature</th><th>Action</th></tr></thead><tbody>{% for d in pending %}<tr><td>{{d.created_at}}</td><td>{{d.email}}</td><td>{{d.type}}</td><td><form method="post" action="/administrateur/traiter" class="actionform"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{d.id}}">{% if d.type=='CREATION' %}<select name="profil"><option>DEMANDEUR</option><option>GESTIONNAIRE</option><option>CAISSERIE</option><option>ADMIN</option><option>OPERATEUR</option></select>{% endif %}<button name="decision" class="accept" value="ACCEPTEE">Accepter</button><button name="decision" class="reject" value="REFUSEE">Refuser</button></form></td></tr>{% else %}<tr><td colspan="4">Aucune demande en attente.</td></tr>{% endfor %}</tbody></table></div></section>
         <section class="card"><h2>Utilisateurs</h2><div class="tablewrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Profil</th><th>État</th><th>Action</th></tr></thead><tbody>{% for u in users %}<tr class="{{'user-activated' if u.actif and u.mot_de_passe_hash else ''}}"><td>{{u.nom}} {{u.prenom}}</td><td>{{u.email}}</td><td>{{u.profil}}</td><td>{{'Actif' if u.actif else 'Suspendu'}} · {{'Activé' if u.mot_de_passe_hash else 'À activer'}}</td><td><a href="/admin/utilisateurs" class="link">MODIFIER</a>{% if u.id|string != admin_id %}<form method="post" action="/admin/utilisateurs/supprimer" style="display:inline-block;margin:4px" onsubmit="return confirm('Supprimer cet accès ? Le compte sera archivé, son historique conservé et son adresse e-mail libérée.');"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="id" value="{{u.id}}"><button type="submit" class="mini" style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:6px 9px;margin:0;font-size:12px">SUPPRIMER</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section></div></main></div></body></html>"""
         return render_template_string(page, users=users, pending=pending, csrf=csrf(), admin_id=str(user['id']))
 

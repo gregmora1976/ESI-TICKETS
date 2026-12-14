@@ -6409,7 +6409,7 @@ def migrate_caisses_avant_18_aout_2026():
 
         for ticket in all_tickets:
             try:
-                if ticket.get('module') != 'Fiche de caisse':
+                if ticket.get('module') != 'Fiche de caisse' or _is_deco_ticket(ticket):
                     continue
 
                 changed = False
@@ -8952,7 +8952,7 @@ let linkedLoadSeq=0;
 function currentTicket(){
   try{return state.tickets.find(t=>t.id===state.selectedTicketId)||null}catch(e){return null}
 }
-function isFicheCaisse(ticket){return !!ticket && ticket.module==='Fiche de caisse'}
+function isFicheCaisse(ticket){return !!ticket && ticket.module==='Fiche de caisse' && !(ticket.circuitCaisse==='DECO' && !ticket.ref)}
 function refLabel(article){return String((article&&article.reference)||'').trim()||String((article&&article.esi_id)||'').trim()||'Sans référence'}
 
 function ensurePanel(){
@@ -9108,6 +9108,7 @@ setTimeout(()=>{try{loadLinks(true)}catch(e){}},100);
 })();"""
 
 
+@app.route('/caisserie')
 @app.route('/gestionnaire')
 def gestionnaire():
     from flask import request, redirect, url_for
@@ -9115,7 +9116,7 @@ def gestionnaire():
         return redirect(url_for('login'))
 
     # Injection inline volontaire : pas de fichier JS externe, donc pas de probleme de cache/404.
-    page = render_template('gestionnaire.html')
+    page = render_template('gestionnaire.html', caisserie=request.path == '/caisserie')
     inline = '<script>' + GESTIONNAIRE_ARTICLES_LIES_JS + '</script>'
     if '</body>' in page:
         page = page.replace('</body>', inline + '\n</body>', 1)
@@ -10620,7 +10621,19 @@ def api_tickets():
     # sont considérées comme réceptionnées.
     migrate_caisses_avant_18_aout_2026()
 
-    tickets = list_tickets(status=status, limit=limit)
+    scope = request.args.get('circuit')
+    role = (getattr(g, 'esi_user', None) or {}).get('profil')
+    if scope == 'deco' and role not in (None, 'ADMIN', 'CAISSERIE'):
+        return jsonify(error='Accès Caisserie réservé.'), 403
+    if role == 'CAISSERIE':
+        scope = 'deco'
+    tickets = list_tickets(status=status, limit=limit) if not scope else list_tickets(status=status, all_pages=True)
+    if scope == 'deco':
+        tickets = [t for t in tickets if _is_deco_ticket(t)]
+    elif scope == 'musee':
+        tickets = [t for t in tickets if not _is_deco_ticket(t)]
+    if scope and limit:
+        tickets = tickets[:int(limit)]
 
     # Expose un indicateur logistique normalisé pour le planning.
     # Cela ne modifie jamais le statut métier du ticket.
@@ -11066,6 +11079,25 @@ def _packing_inventory_apply(ticket, plan):
             raise ValueError(response[0].get_json().get('error', 'Liaison impossible'))
 
 
+def _is_deco_ticket(ticket):
+    return ticket.get('module') == 'Fiche de caisse' and ticket.get('circuitCaisse') == 'DECO'
+
+
+def _packing_reference_conflict(ticket, dossier, numero):
+    reference = _packing_reference(dossier, numero).casefold()
+    if not reference:
+        return False
+    query = 'select=*&module=eq.' + urllib.parse.quote('Fiche de caisse', safe='') + '&dossier=eq.' + urllib.parse.quote(dossier, safe='') + '&order=id.asc'
+    for row in _reporting_paginated_rows('tickets', query):
+        other = _ticket_from_db_row(row)
+        if other.get('id') != ticket.get('id') and _packing_reference(other.get('dossier'), other.get('ref')).casefold() == reference:
+            return True
+    for row in supabase_rest_request('GET', 'articles', 'select=*&type_objet=eq.CONTENANT&reference=eq.' + urllib.parse.quote(_packing_reference(dossier, numero), safe='')) or []:
+        if _article_row_to_public(row).get('categorie_metier') == 'PACKING' and row.get('ticket_id') != ticket.get('id'):
+            return True
+    return False
+
+
 @app.route('/api/tickets', methods=['POST'])
 def api_create_ticket():
     form = request.form
@@ -11187,11 +11219,18 @@ def api_create_ticket():
                 'error': "Le bon d'enlèvement doit être un fichier PDF."
             }), 400
 
+    circuit = form.get('circuitCaisse', 'MUSEE') if module == 'Fiche de caisse' else ''
+    if module == 'Fiche de caisse' and circuit not in ('MUSEE', 'DECO'):
+        return jsonify(ok=False, error='Type de caisse invalide.'), 400
     ticket_id = next_id(prefix)
     ticket_dossier = form.get('dossier','')
     ticket_ref = form.get('ref','')
     if module == 'Fiche de caisse':
-        ticket_ref = _packing_local_number(ticket_dossier, ticket_ref)
+        ticket_ref = '' if circuit == 'DECO' else _packing_local_number(ticket_dossier, ticket_ref)
+        if not ticket_dossier.strip() or (circuit == 'MUSEE' and not ticket_ref):
+            return jsonify(ok=False, error='N° dossier et N° Packing requis pour une caisse Musée.'), 400
+        if ticket_ref and _packing_reference_conflict({'id': ticket_id}, ticket_dossier.strip(), ticket_ref):
+            return jsonify(ok=False, error='Cette référence Packing existe déjà.'), 409
 
     ticket = {
         'id': ticket_id,
@@ -11222,6 +11261,9 @@ def api_create_ticket():
         'files': [],
         'managerSheets': []
     }
+
+    if module == 'Fiche de caisse':
+        ticket['circuitCaisse'] = circuit
 
     if is_sortie_stock and sortie_stock:
         ticket['sortieStock'] = sortie_stock
@@ -11324,7 +11366,11 @@ def api_create_ticket():
     packing_plan = None
     if module == 'Fiche de caisse' and form.get('packingArticles'):
         try:
-            packing_plan = _packing_inventory_plan(ticket, json.loads(form['packingArticles']))
+            selection = json.loads(form['packingArticles'])
+            packing_plan = _packing_inventory_plan(ticket, selection)
+            if _is_deco_ticket(ticket):
+                ticket['pendingPackingArticles'] = selection
+                packing_plan = None
         except (ValueError, TypeError) as e:
             return jsonify(ok=False, error=str(e)), 400
 
@@ -11758,6 +11804,41 @@ def api_update_ticket(ticket_id):
     if _as_text(ticket.get('module')).strip() == 'Sortie de stock':
         return jsonify({'ok': False, 'error': 'Utilise Modifier dans le planning des bons de sortie.'}), 409
 
+    if _is_deco_ticket(ticket):
+        role = (getattr(g, 'esi_user', None) or {}).get('profil')
+        if role == 'DEMANDEUR' and ('ref' in data or 'dossier' in data):
+            if any(_as_text(data.get(k)).strip() != _as_text(ticket.get(k)).strip() for k in ('ref', 'dossier') if k in data):
+                return jsonify(error='La référence et le dossier sont gérés par la Caisserie.'), 403
+        dossier = _as_text(data.get('dossier', ticket.get('dossier'))).strip()
+        numero = _packing_local_number(dossier, data.get('ref', ticket.get('ref')))
+        if numero and numero.upper().startswith('C-'):
+            return jsonify(error='Saisir uniquement le numéro local de caisse, sans autre dossier.'), 400
+        if not dossier or (ticket.get('ref') and not numero):
+            return jsonify(error='Le dossier est obligatoire et un numéro attribué ne peut pas être effacé.'), 400
+        if ticket.get('ref') and (dossier != ticket.get('dossier') or numero != ticket.get('ref')):
+            return jsonify(error='La référence attribuée est verrouillée pour préserver les liens Articles et QR. Contacter un administrateur pour une correction.'), 409
+        if numero and not ticket.get('ref') and _packing_reference_conflict(ticket, dossier, numero):
+            return jsonify(error='Cette référence Packing existe déjà (Musée ou Déco).'), 409
+        if 'dateFabrication' in data:
+            date_fab = _as_text(data['dateFabrication']).strip()
+            if date_fab:
+                try:
+                    datetime.strptime(date_fab, '%Y-%m-%d')
+                except ValueError:
+                    return jsonify(error='Date de fabrication invalide.'), 400
+            ticket['dateFabrication'] = date_fab
+        if 'etatFabrication' in data:
+            if data['etatFabrication'] not in ('', 'À planifier', 'Planifiée', 'En fabrication', 'Disponible'):
+                return jsonify(error='État de fabrication invalide.'), 400
+            if data['etatFabrication'] in ('En fabrication', 'Disponible') and not numero:
+                return jsonify(error='Attribuer un N° Packing avant la fabrication.'), 400
+            ticket['etatFabrication'] = data['etatFabrication']
+    if ticket.get('module') == 'Fiche de caisse' and not _is_deco_ticket(ticket) and ('ref' in data or 'dossier' in data):
+        dossier = _as_text(data.get('dossier', ticket.get('dossier'))).strip()
+        numero = _packing_local_number(dossier, data.get('ref', ticket.get('ref')))
+        if (dossier != ticket.get('dossier') or numero != _packing_local_number(dossier, ticket.get('ref'))) and numero and _packing_reference_conflict(ticket, dossier, numero):
+            return jsonify(error='Cette référence Packing existe déjà.'), 409
+
     editable_fields = [
         'dossier',
         'ref',
@@ -11788,7 +11869,20 @@ def api_update_ticket(ticket_id):
         ticket['objet'] = data.get('expo', '')
 
     ticket['updatedAt'] = datetime.now().isoformat()
+    pending = ticket.get('pendingPackingArticles') if _is_deco_ticket(ticket) and ticket.get('ref') else None
+    if pending:
+        try:
+            plan = _packing_inventory_plan(ticket, pending)
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 409
     save_ticket(ticket)
+    if pending:
+        try:
+            _packing_inventory_apply(ticket, plan)
+            ticket.pop('pendingPackingArticles', None)
+            save_ticket(ticket)
+        except Exception as exc:
+            return jsonify(error='Référence enregistrée, liaison Articles à reprendre : ' + str(exc)), 409
     return jsonify({'ok': True})
 
 
@@ -13711,6 +13805,8 @@ def api_update_status(ticket_id):
 
     data = request.get_json(silent=True) or {}
     nouveau_statut = _as_text(data.get('status', ancien_statut)).strip()
+    if _is_deco_ticket(ticket) and nouveau_statut == 'Terminé' and not ticket.get('ref'):
+        return jsonify(error='Attribuer un N° Packing avant de terminer le ticket.'), 400
     now_iso = datetime.now().isoformat()
     mise_en_caisse_result = None
 
@@ -13741,6 +13837,8 @@ def api_update_status(ticket_id):
         if not any(_reporting_parse_datetime(ticket.get(key)) for key in ('termineAt', 'termine_at', 'terminatedAt', 'completedAt', 'finishedAt', 'closedAt', 'termine_le', 'dateTerminee')):
             ticket['termineAt'] = now_iso
 
+    if _is_deco_ticket(ticket) and nouveau_statut == 'Terminé':
+        ticket['etatFabrication'] = 'Disponible'
     ticket['status'] = nouveau_statut
     ticket['updatedAt'] = now_iso
     save_ticket(ticket)
