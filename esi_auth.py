@@ -154,7 +154,7 @@ def register_security(app, db_request, load_ticket):
                 # All operational validation, status, reception, file linking managed by gestionnaires.
                 operational = ('/status','/localisation','/reception-','/enlevement','/bon-livraison',
                                '/manager-sheet','/fiche','/articles-lies','/valider-sortie','/annuler-enlevement',
-                               '/validate-aller-voir')
+                               '/validate-aller-voir','/modifier-sortie')
                 if any(x in suffix for x in operational) and role == 'DEMANDEUR':
                     return forbidden()  # Le DEMANDEUR ne peut JAMAIS changer un statut, y compris le sien.
                 if request.method == 'DELETE' and role != 'ADMIN': return forbidden()

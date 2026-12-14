@@ -11755,6 +11755,9 @@ def api_update_ticket(ticket_id):
             print(f'[ANNULATION RECEPTION] {ticket_id} {reference}: {e}')
             return jsonify({'ok': False, 'error': str(e)}), 500
 
+    if _as_text(ticket.get('module')).strip() == 'Sortie de stock':
+        return jsonify({'ok': False, 'error': 'Utilise Modifier dans le planning des bons de sortie.'}), 409
+
     editable_fields = [
         'dossier',
         'ref',
@@ -15971,7 +15974,100 @@ def _apply_sortie_to_articles(ticket, validee_par=''):
         'affected_ids': changed,
         'count': len(changed),
         'validated_at': now,
+        'pdf_snapshot': _sortie_pdf_snapshot(selected, changed, rows),
     }
+
+
+def _sortie_is_locked(ticket):
+    sortie = _sortie_stock_data(ticket)
+    return bool(sortie.get('sortie_validee') or sortie.get('validee') or sortie.get('sortie_validee_le') or _as_text(ticket.get('status')).strip().lower() in ('terminée', 'terminee', 'validé', 'valide', 'annulé', 'annule'))
+
+
+def _sortie_pdf_snapshot(selected, affected, rows):
+    output = []
+    for esi_id in dict.fromkeys(list(selected) + sorted(affected)):
+        row = rows.get(esi_id)
+        public = _article_row_to_public(row) if row else {}
+        item = {key: _as_text(public.get(key)) for key in ('categorie_metier', 'reference_affichee', 'description', 'longueur_cm', 'largeur_cm', 'hauteur_cm')}
+        item.update(esi_id=esi_id, selected=esi_id in selected)
+        if not row:
+            item['description'] = 'Élément absent de la Base Articles'
+        output.append(item)
+    return output
+
+
+@app.route('/api/tickets/<ticket_id>/sortie-pdf')
+def api_sortie_pdf(ticket_id):
+    import io
+    from sortie_pdf import build_sortie_pdf
+    ticket = load_ticket(ticket_id)
+    if not ticket or ticket.get('module') != 'Sortie de stock':
+        return jsonify({'error': 'Bon de sortie introuvable'}), 404
+    sortie = _sortie_stock_data(ticket)
+    if _as_text(ticket.get('status')).strip().lower() in ('annulé', 'annule'):
+        return jsonify({'error': 'Bon de sortie annulé'}), 409
+    validated = _sortie_is_locked(ticket)
+    try:
+        rows = sortie.get('pdf_snapshot') if validated else None
+        if not isinstance(rows, list):
+            if validated:
+                selected = sortie.get('esi_ids') or []
+                affected = sortie.get('esi_ids_valides') or selected
+                rows = _sortie_pdf_snapshot(selected, affected, _mise_en_caisse_rows_by_ids(affected))
+            else:
+                selected, affected, db_rows = _sortie_expand_esi_ids(ticket)
+                rows = _sortie_pdf_snapshot(selected, affected, db_rows)
+        pdf = build_sortie_pdf(ticket, sortie, rows, APP_DIR / 'static' / 'logo.png', validated)
+        response = send_file(io.BytesIO(pdf), mimetype='application/pdf', as_attachment=False, download_name=safe_filename('BS-' + ticket_id) + '.pdf')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        app.logger.exception('PDF sortie %s', ticket_id)
+        return jsonify({'error': 'Impossible de générer le bon de sortie.'}), 500
+
+
+@app.route('/api/tickets/<ticket_id>/modifier-sortie', methods=['PATCH'])
+def api_modifier_sortie(ticket_id):
+    ticket = load_ticket(ticket_id)
+    if not ticket or ticket.get('module') != 'Sortie de stock':
+        return jsonify({'ok': False, 'error': 'Bon de sortie introuvable'}), 404
+    if _sortie_is_locked(ticket):
+        return jsonify({'ok': False, 'error': 'Ce bon ne peut plus être modifié.'}), 409
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'error': 'Données invalides'}), 400
+    sortie = _sortie_stock_data(ticket)
+    fields = ('client', 'projet', 'charge_projet', 'date_sortie_prevue', 'heure_sortie', 'type_sortie', 'destination', 'transporteur', 'contact_destinataire', 'reference_transport', 'notes')
+    for key in fields:
+        if key in payload:
+            sortie[key] = _as_text(payload[key]).strip()
+    sortie['dossier'] = _as_text(sortie.get('dossier') or ticket.get('dossier')).strip()
+    try:
+        datetime.strptime(sortie.get('date_sortie_prevue', ''), '%Y-%m-%d')
+        if sortie.get('heure_sortie'):
+            datetime.strptime(sortie['heure_sortie'], '%H:%M')
+        if sortie.get('type_sortie') not in ('Définitive', 'Temporaire'):
+            raise ValueError('Type de sortie invalide.')
+        if 'esi_ids' in payload:
+            if not isinstance(payload['esi_ids'], list) or not all(isinstance(x, str) for x in payload['esi_ids']):
+                raise ValueError('Sélection invalide.')
+            sortie['esi_ids'] = list(dict.fromkeys(x.strip() for x in payload['esi_ids'] if x.strip()))
+        ticket['sortieStock'] = sortie
+        selected, affected, rows = _sortie_expand_esi_ids(ticket)
+        for esi_id in selected:
+            status = _as_text(rows[esi_id].get('statut_logistique')).lower()
+            if 'sorti' in status or 'annul' in status:
+                raise ValueError(f'{esi_id} n’est plus disponible en stock.')
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 400
+    mapping = {'dossier':'dossier','preteur':'client','expo':'projet','objet':'projet','chargeProjet':'charge_projet','dateRdv':'date_sortie_prevue','heureRdv':'heure_sortie','lieuRdv':'destination','contactRdv':'contact_destinataire','commentaire':'notes'}
+    for target, source in mapping.items():
+        ticket[target] = sortie.get(source, '')
+    ticket['updatedAt'] = datetime.now().isoformat()
+    save_ticket(ticket)
+    return jsonify({'ok': True})
 
 
 @app.route('/api/tickets/<ticket_id>/valider-sortie', methods=['POST'])
@@ -15990,6 +16086,8 @@ def api_valider_sortie(ticket_id):
             'validated_at': sortie.get('sortie_validee_le') or sortie.get('date_sortie_reelle'),
         })
 
+    if _sortie_is_locked(ticket):
+        return jsonify({'ok': False, 'error': 'Ce bon ne peut plus être validé.'}), 409
     data = request.get_json(silent=True) or {}
     validee_par = _as_text(data.get('validee_par')).strip()
     if not validee_par:
@@ -16004,6 +16102,7 @@ def api_valider_sortie(ticket_id):
         sortie['date_sortie_reelle'] = now[:10]
         sortie['validee_par'] = validee_par
         sortie['esi_ids_valides'] = result['affected_ids']
+        sortie['pdf_snapshot'] = result['pdf_snapshot']
         ticket['sortieStock'] = sortie
         ticket['status'] = 'Terminée'
         ticket['completedAt'] = now
