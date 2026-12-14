@@ -8,6 +8,8 @@ from openpyxl import load_workbook
 from article_excel_update import pymo_headers, headers, norm, refkey, changes
 from article_prepacking_import import text, number, DIMS
 
+IMPORT_VERSION = "PYMO-SERIES-R2"
+
 
 def run(content, commit, db, public, create, search, metrics, dossier, actor, selected=None):
     if not dossier: raise ValueError('Renseigner le dossier actuel PYMO')
@@ -27,7 +29,14 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             if not any((legacy,serial,desc,v('reference pymo'))): continue
             if v('date sortie') or any(red(c) for c in r if c.value is not None): excluded+=1; continue
             dims=tuple(number(v(k)) for k in DIMS); weight=number(v('poids_kg'))
-            error='' if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',serial) and norm(serial) not in ('sans','neant','unknown') and all(not v(k) or number(v(k)) is not None for k in DIMS+('poids_kg',)) else 'Numero de serie absent/invalide ou mesure invalide'
+            if not serial:
+                if selected is None: errors.append(dict(ligne=n,error='Numero de serie absent : ligne ignoree'))
+                continue
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',serial) or norm(serial) in ('sans','neant','unknown'):
+                if selected is None: errors.append(dict(ligne=n,error='Numero de serie non exploitable : '+serial))
+                continue
+            invalid=[k for k in DIMS+('poids_kg',) if v(k) and number(v(k)) is None]
+            error='Mesure invalide : '+', '.join(invalid) if invalid else ''
             groups[refkey(serial)].append(dict(n=n,serial=serial,legacy=legacy,desc=desc,dims=dims,weight=weight,project=v('nouvelle reference pymo') or v('reference pymo'),error=error))
     finally: wb.close()
     rows=[]; off=0
@@ -36,7 +45,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
         if not isinstance(page,list): raise ValueError('Lecture base impossible')
         if not page: break
         rows+=page; off+=len(page)
-    stats=dict(articles_a_creer=0,articles_existants=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,prepackings_a_creer=0,prepackings_existants=0,prepackings_crees=0,prepackings_a_mettre_a_jour=0,prepackings_mis_a_jour=0,volume_m3=0,errors=errors,details=[],groupes_valides=[],colonnes_reconnues=list(h)+list(dh),colonnes_ignorees=[],exclus=excluded)
+    stats=dict(import_version=IMPORT_VERSION, lignes_avec_serie=sum(len(v) for v in groups.values()), articles_a_creer=0,articles_existants=0,articles_a_mettre_a_jour=0,articles_inchanges=0,articles_crees=0,articles_mis_a_jour=0,prepackings_a_creer=0,prepackings_existants=0,prepackings_crees=0,prepackings_a_mettre_a_jour=0,prepackings_mis_a_jour=0,volume_m3=0,errors=errors,details=[],groupes_valides=[],colonnes_reconnues=list(h)+list(dh),colonnes_ignorees=[],exclus=excluded)
     def patch(a,p):
         p=dict(p,updated_at=datetime.now().isoformat()); p['search_text']=search(dict(a,**p))
         if not db('PATCH','articles','esi_id=eq.'+quote(a['esi_id'],safe=''),p,prefer='return=representation'): raise ValueError('Ecriture non confirmee')
@@ -44,7 +53,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
         first=items[0]; n=first['n']; serial=first['serial']; pref=dossier+'-'+serial
         if selected is not None and n!=selected: continue
         try:
-            if any(i['error'] for i in items): raise ValueError(first['error'] or 'Ligne invalide dans le groupe')
+            if any(i['error'] for i in items): raise ValueError(next(i['error'] for i in items if i['error']))
             vals={}
             for k,values in [(k,[i['dims'][j] for i in items]) for j,k in enumerate(DIMS)]+[('poids_kg',[i['weight'] for i in items])]:
                 known={v for v in values if v is not None}
@@ -84,7 +93,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             stats['articles_existants']+=len(members)
             dims=[number(pd.get(k,pre.get(k))) for k in DIMS]
             if all(dims): stats['volume_m3']+=dims[0]*dims[1]*dims[2]/1e6
-            stats['groupes_valides'].append(n)
+            if pd or any(d for a,d,e,i in members): stats['groupes_valides'].append(n)
             for a,d,e,i in members:
                 stats['articles_a_mettre_a_jour' if d else 'articles_inchanges']+=1
                 if e: stats['details'].append(dict(ligne=i['n'],esi_id=a['esi_id'],changes=e))
