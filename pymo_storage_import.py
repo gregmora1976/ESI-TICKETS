@@ -4,11 +4,13 @@ from io import BytesIO
 from datetime import datetime
 from urllib.parse import quote
 import re
+import base64
+from openpyxl import Workbook
 from openpyxl import load_workbook
 from article_excel_update import pymo_headers, headers, norm, refkey, changes
 from article_prepacking_import import text, number, DIMS
 
-IMPORT_VERSION = "PYMO-SERIES-R3"
+IMPORT_VERSION = "PYMO-SERIES-R4"
 
 
 def run(content, commit, db, public, create, search, metrics, dossier, actor, selected=None):
@@ -41,24 +43,26 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
     finally: wb.close()
     rows=[]; off=0
     while True:
-        page=db('GET','articles','select=*&client=ilike.*PYMO*&order=article_no.asc&limit=200&offset='+str(off))
+        page=db('GET','articles','select=*&order=article_no.asc&limit=200&offset='+str(off))
         if not isinstance(page,list): raise ValueError('Lecture base impossible')
         if not page: break
         rows+=page; off+=len(page)
-    rows=[a for a in rows if norm(a.get('client'))=='pymo']
-    pres=[a for a in rows if public(a)['categorie_metier']=='PRE-PACKING']
+    all_rows=rows
+    rows=[a for a in all_rows if norm(a.get('client'))=='pymo']
+    all_pres=[a for a in all_rows if public(a)['categorie_metier']=='PRE-PACKING']
+    pres=[a for a in all_pres if norm(a.get('client'))=='pymo']
     arts=[a for a in rows if public(a)['categorie_metier']=='ARTICLE']
     def linked_to(a,pre):
         pub=public(a); raw=pre.get('raw_json') or {}
         ids=set(raw.get('article_esi_ids') or [])
         ids.update(x.get('esi_id') for x in raw.get('articles_lies') or [] if isinstance(x,dict))
-        link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis'))
+        link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis') or pub.get('numero_colis'))
         return link==text(pre.get('esi_id')) or text(a.get('esi_id')) in ids or (bool(ref) and ref==refkey(pre.get('reference')) and text(a.get('dossier'))==text(pre.get('dossier')))
     def candidates(serial):
         key=refkey(serial)
         direct=[p for p in pres if refkey(p.get('reference')) in {key,refkey(text(p.get('dossier'))+'-'+serial)}]
         matched_articles=[a for a in arts if key==refkey(a.get('reference'))]
-        via=[p for p in pres if any(linked_to(a,p) for a in matched_articles)]
+        via=[p for p in all_pres if any(linked_to(a,p) for a in matched_articles)]
         combined={p['esi_id']:p for p in direct+via}
         return list(combined.values()),matched_articles
     resolutions={key:candidates(items[0]['serial']) for key,items in groups.items()}
@@ -82,6 +86,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             found,matched_articles=resolutions[key]
             if len(found)!=1: raise ValueError(('Pre-packing introuvable (aucune creation automatique) : ' if not found else 'Pre-packing ambigu : ')+serial)
             pre=found[0]; pref=text(pre.get('reference')); pid=text(pre.get('esi_id'))
+            if norm(pre.get('client'))!='pymo': raise ValueError('Pre-packing lie hors client PYMO : controle manuel requis')
             if len(target_keys[pid])>1: raise ValueError('Plusieurs series visent le meme Pre-packing : '+pref+' ; aucune modification')
             if norm(pre.get('statut_logistique'))=='sorti': raise ValueError('Pre-packing sorti : '+serial)
             raw=pre.get('raw_json') or {}; ids=set(raw.get('article_esi_ids') or [])
@@ -89,7 +94,7 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             linked=[]
             for a in rows:
                 if public(a)['categorie_metier']!='ARTICLE' or norm(a.get('client'))!='pymo': continue
-                pub=public(a); aid=text(a.get('esi_id')); link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis'))
+                pub=public(a); aid=text(a.get('esi_id')); link=text(pub.get('colis_esi')); ref=refkey(a.get('dernier_colis') or pub.get('numero_colis'))
                 if linked_to(a,pre):
                     if (link and link!=pid) or (ref and ref!=refkey(pref)):
                         raise ValueError('Liaison contradictoire : '+aid)
@@ -122,4 +127,26 @@ def run(content, commit, db, public, create, search, metrics, dossier, actor, se
             for a,d,e,i in members:
                 if d: patch(a,d); stats['articles_mis_a_jour']+=1
         except Exception as e: errors.extend(dict(ligne=i['n'],error=str(e)) for i in items)
-    stats['volume_m3']=round(stats['volume_m3'],6); return stats
+    stats['volume_m3']=round(stats['volume_m3'],6)
+    if not commit:
+        report=Workbook(); ws=report.active; ws.title='Correspondances'
+        ws.append(['Ligne','Numero de serie','Articles ESI','Pre-packings ESI','References Pre-packing','Clients Pre-packing','Dossiers Pre-packing','Dimensions Excel L/l/H','Dimensions actuelles L/l/H','Action / anomalie'])
+        byline=defaultdict(list)
+        for e in errors: byline[e['ligne']].append(e['error'])
+        for key,items in groups.items():
+            found,aa=resolutions[key]
+            for i in items:
+                n=i['n']; msg='; '.join(byline[n]) or ('Modification proposee' if items[0]['n'] in stats['groupes_valides'] else 'Aucune modification')
+                ws.append([n,i['serial'],', '.join(text(a.get('esi_id')) for a in aa),', '.join(text(a.get('esi_id')) for a in found),', '.join(text(a.get('reference')) for a in found),', '.join(text(a.get('client')) for a in found),', '.join(text(a.get('dossier')) for a in found),' / '.join(text(v) for v in i['dims']),'; '.join(' / '.join(text(a.get(k)) for k in DIMS) for a in found),msg])
+        other=report.create_sheet('Anomalies'); other.append(['Ligne','Motif'])
+        for e in errors: other.append([e['ligne'],e['error']])
+        for sheet in report:
+            sheet.freeze_panes='A2'; sheet.auto_filter.ref=sheet.dimensions
+            for col in sheet.columns:
+                from openpyxl.styles import Font
+                col[0].font=Font(bold=True)
+                sheet.column_dimensions[col[0].column_letter].width=min(85,max(16,max(len(str(c.value or '')) for c in col)+2))
+                for c in col:
+                    if c.data_type=='f': c.data_type='s'
+        out=BytesIO(); report.save(out); stats['diagnostic_xlsx']=base64.b64encode(out.getvalue()).decode('ascii')
+    return stats
