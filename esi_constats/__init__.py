@@ -131,18 +131,34 @@ def portal_report(rid):
     if not rows: abort(404)
     return rows[0]
 
-@bp.get('/constats/espace-client')
-def portal():
+def portal_rows():
     rows=[]
     while True:
         batch=db('GET','esi_constats',f'order=created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
         rows.extend(batch)
         if len(batch)<200: break
-    return render_template('constats_portal.html',reports=rows)
+    counts={}
+    offset=0
+    while True:
+        batch=db('GET','esi_constat_photos',f'select=constat_id,id&order=id.asc&limit=500&offset={offset}') or []
+        for p in batch: counts[p['constat_id']]=counts.get(p['constat_id'],0)+1
+        offset+=len(batch)
+        if len(batch)<500: break
+    for r in rows: r['photo_count']=counts.get(r['id'],0)
+    return rows
+
+def render_portal(rid=None):
+    rows=portal_rows()
+    r=portal_report(rid) if rid else None
+    return render_template('constats_portal.html',reports=rows,r=r,photos=photos(rid) if r else [],categories=CATEGORIES)
+
+@bp.get('/constats/espace-client')
+def portal():
+    return render_portal()
 
 @bp.get('/constats/espace-client/<uuid:rid>')
 def portal_detail(rid):
-    return render_template('constats_portal_detail.html',r=portal_report(rid),photos=photos(rid),categories=CATEGORIES)
+    return render_portal(rid)
 
 @bp.get('/constats/espace-client/<uuid:rid>/photo/<uuid:pid>/<kind>')
 def portal_image(rid,pid,kind):
@@ -157,14 +173,7 @@ def portal_image(rid,pid,kind):
 def portal_export(rid):
     from pathlib import Path
     from .pdf import build_pdf
-    r=portal_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
-    if cat:
-        if cat not in CATEGORIES: abort(400)
-        ps=[p for p in ps if p['categorie']==cat]
-    if 'ids' in request.args:
-        try: ids={str(uuid.UUID(x)) for x in request.args['ids'].split(',')}
-        except ValueError: abort(400)
-        ps=[p for p in ps if str(p['id']) in ids]
+    r=portal_report(rid); ps=photos(rid); cat=''
     if not ps: abort(400)
     out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
