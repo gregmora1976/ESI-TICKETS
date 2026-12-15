@@ -151,6 +151,13 @@
 .esi-chat-counter{display:inline-block;background:#dc2626;color:white;border-radius:99px;font-size:11px;padding:2px 7px;margin-left:4px}
 
 .esi-gestion-block{border-left:1px solid #dbeafe;padding-left:20px;flex:1;min-width:280px}.top-actions>div:first-child{flex:1}.esi-gestion-block .catalogue-shortcuts{margin-left:0;width:100%}#esiToolsDialog::backdrop{background:#173c5c66}@media(max-width:800px){.esi-gestion-block{border-left:0;border-top:1px solid #dbeafe;padding:12px 0 0;flex-basis:100%}}
+
+    .caisse-circuit-tabs{display:flex;gap:10px;flex-wrap:wrap}
+    .caisse-circuit-tabs label{position:relative;cursor:pointer;flex:1 1 140px}
+    .caisse-circuit-tabs input{position:absolute;width:1px;height:1px;opacity:0;margin:0}
+    .caisse-circuit-tabs span{display:flex;align-items:center;justify-content:center;min-height:44px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:#eaf6ff;color:var(--text);font-size:14px;font-weight:700;text-align:center}
+    .caisse-circuit-tabs input:checked + span{background:var(--blue);border-color:var(--blue);color:#fff}
+    .caisse-circuit-tabs input:focus-visible + span{outline:2px solid var(--blue-dark);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -211,7 +218,7 @@
           <div>
             <form id="form-caisse" class="card">
               <div class="section-title">Formulaire fiche de Packing</div>
-              <div class="field" style="margin-bottom:16px"><label>Type de demande</label><div style="display:flex;gap:20px;flex-wrap:wrap"><label><input type="radio" name="circuitCaisse" value="MUSEE" checked> CAISSE MUSÉE</label><label><input type="radio" name="circuitCaisse" value="DECO"> CAISSE DÉCO</label></div><div id="decoNumberHint" class="small" hidden>Le numéro de caisse sera attribué par la Caisserie.</div></div>
+              <div class="field" style="margin-bottom:16px"><label>Type de demande</label><div class="caisse-circuit-tabs" role="radiogroup" aria-label="Type de demande de caisse"><label><input type="radio" name="circuitCaisse" value="MUSEE" checked><span>CAISSE MUSÉE</span></label><label><input type="radio" name="circuitCaisse" value="DECO"><span>CAISSE DÉCO</span></label></div><div id="decoNumberHint" class="small" hidden>Le numéro de caisse sera attribué par la Caisserie.</div></div>
               <div class="grid">
                 <div class="field"><label>N° dossier</label><input class="input" id="caisse-dossier" /></div>
                 <div class="field" id="caisse-numero-field"><label>N° Packing</label><input class="input" id="caisse-numero" /></div>
