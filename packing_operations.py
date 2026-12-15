@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit, unquote
 import re, uuid, hmac
-from flask import request, session, g, jsonify, render_template, abort, url_for, send_file
+from flask import request, session, g, jsonify, render_template, abort, url_for, send_file, make_response
 
 ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide','full':'Réception caisse pleine','vault':'Mise au coffre ESI'}
 LOCATIONS = set(ACTIONS)
@@ -111,7 +111,9 @@ def register_packing_operations(app, ns):
 
     @app.get('/operateur')
     def packing_operator_page():
-        user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, account_id=str(user()['id']), can_return=user()['profil'] != 'OPERATEUR')
+        user(); response = make_response(render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, account_id=str(user()['id']), can_return=user()['profil'] != 'OPERATEUR'))
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return response
     @app.post('/api/operateur/identify')
     def packing_operator_identify():
         user();csrf();d=request.get_json(silent=True) or {}
@@ -135,7 +137,7 @@ def register_packing_operations(app, ns):
                 w=public(row)
                 if w['categorie_metier']=='ARTICLE' and w.get('dossier')==a.get('dossier'):works.append({k:w.get(k,'') for k in ('esi_id','reference','oeuvre_reference','oeuvre_titre','artiste')})
         events=history(a['esi_id'])
-        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'reference':a.get('reference_affichee') or a.get('reference'), 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=events[:10],next_action=next_packing_action(events))
+        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'reference':a.get('reference_affichee') or a.get('reference'), 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=events[:10],next_action=next_packing_action(events), workflow_version="R3")
     @app.post('/api/operateur/action')
     def packing_operator_action():
         identify_required();csrf();d=request.get_json(silent=True) or {};a=getpack(d.get('esi_id'));action=d.get('action');location=str(d.get('location') or '').strip()
@@ -163,7 +165,10 @@ def register_packing_operations(app, ns):
                     app.logger.exception('Synchronisation réception Packing échouée: %s',a['esi_id'])
                     return jsonify(error='Réception non confirmée. Vérifiez le planning avant de réessayer.'),503
             u=user();db('POST','utilisateurs_esi_audit','',[dict(utilisateur_id=u['id'],email=u['email'],evenement=EVENT,details=event)],prefer='return=minimal')
-        return jsonify(ok=True,event=event,warning=warning)
+        confirmed = history(a['esi_id'])
+        if not any(e.get('id') == event['id'] for e in confirmed):
+            return jsonify(error='Opération non confirmée dans l’historique. Vérifiez avant de recommencer.'),503
+        return jsonify(ok=True,event=event,warning=warning,next_action=next_packing_action(confirmed),workflow_version="R3")
     @app.get('/api/packing-projet/historique')
     def packing_project_history():
         u=getattr(g,'esi_user',None)
