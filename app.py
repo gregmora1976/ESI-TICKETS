@@ -16840,6 +16840,10 @@ app.extensions['esi_caisserie_load_ticket'] = load_ticket
 app.extensions['esi_caisserie_sync_ticket'] = sync_caisserie_ticket
 app.register_blueprint(caisserie_bp)
 
+from esi_constats import bp as constats_bp
+app.extensions["constats_db"] = supabase_rest_request
+app.register_blueprint(constats_bp)
+
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
 @app.after_request
 def esi_navigation_theme(response):
