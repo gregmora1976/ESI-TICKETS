@@ -14,6 +14,23 @@ def packing_state(action, previous=None):
     return previous if previous in ('Vide','Pleine') else 'Non renseigné'
 
 
+def next_packing_action(history):
+    if not history:
+        return ''
+    last = history[0]
+    action = last.get('action')
+    if action == 'deliver':
+        state = last.get('state')
+        if state not in ('Vide', 'Pleine'):
+            for event in history[1:]:
+                state = packing_state(event.get('action'), event.get('state'))
+                if state in ('Vide', 'Pleine'):
+                    break
+        return {'Vide': 'pack', 'Pleine': 'unpack'}.get(state, '')
+    return {'supplier':'load', 'load':'deliver', 'pack':'load',
+            'unpack':'load', 'empty':'load', 'full':'vault', 'vault':'load'}.get(action, '')
+
+
 def register_packing_operations(app, ns):
     db=ns['supabase_rest_request']; public=ns['_article_row_to_public']
     def user():
@@ -53,7 +70,19 @@ def register_packing_operations(app, ns):
         return next(iter(found.values()),None)
     def history(esi):
         rows=db('GET','utilisateurs_esi_audit','select=date_evenement,details&evenement=eq.'+EVENT+'&details->>packing_id=eq.'+quote(esi,safe='')+'&order=date_evenement.desc&limit=100') or []
-        return [r['details'] for r in rows if isinstance(r.get('details'),dict)]
+        events = [dict(r['details'], at=r['details'].get('at') or r.get('date_evenement')) for r in rows if isinstance(r.get('details'),dict)]
+        def stamp(event):
+            try:
+                dt = datetime.fromisoformat(str(event.get('at')).replace('Z', '+00:00'))
+                return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+            except (ValueError, TypeError, OverflowError):
+                return float('-inf')
+        events.sort(key=stamp, reverse=True)
+        state = None
+        for event in reversed(events):
+            state = packing_state(event.get('action'), event.get('state') if event.get('state') in ('Vide','Pleine') else state)
+            event['state'] = state
+        return events
     def sync_supplier_receipt(a, event):
         # Only the exact linked ticket may be updated; never infer a ticket from a reference.
         tid=str(a.get('ticket_id') or '').strip()
@@ -105,7 +134,8 @@ def register_packing_operations(app, ns):
             for row in db('GET','articles','select=*&esi_id=in.('+ns['_in_filter'](chunk)+')') or []:
                 w=public(row)
                 if w['categorie_metier']=='ARTICLE' and w.get('dossier')==a.get('dossier'):works.append({k:w.get(k,'') for k in ('esi_id','reference','oeuvre_reference','oeuvre_titre','artiste')})
-        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'reference':a.get('reference_affichee') or a.get('reference'), 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=history(a['esi_id'])[:10])
+        events=history(a['esi_id'])
+        return jsonify(packing={**{k:a.get(k,'') for k in ('esi_id','reference','dossier','projet','longueur_cm','largeur_cm','hauteur_cm')}, 'reference':a.get('reference_affichee') or a.get('reference'), 'identity_url':url_for('article_public_page',esi_id=a['esi_id'],k=ns['_article_qr_token'](a['esi_id']),vue='identite')},works=works,history=events[:10],next_action=next_packing_action(events))
     @app.post('/api/operateur/action')
     def packing_operator_action():
         identify_required();csrf();d=request.get_json(silent=True) or {};a=getpack(d.get('esi_id'));action=d.get('action');location=str(d.get('location') or '').strip()
