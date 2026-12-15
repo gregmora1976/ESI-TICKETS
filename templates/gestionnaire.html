@@ -786,9 +786,9 @@ async function renderDetail(){
       [ticket.circuitCaisse==='DECO'?'Dimensions intérieures caisse (cm)':'Dimensions œuvre', canEdit ? input('edit-dimensions', ticket.dimensions || '') : escapeHtml(ticket.dimensions||'-')],
       ['Date mise à dispo', canEdit ? input('edit-dateEmballage', ticket.dateEmballage || '', 'date') : escapeHtml(formatDateSimpleFR(ticket.dateEmballage))],
       ...(ticket.circuitCaisse==='DECO' ? [
-        ['Fabrication atelier',canEdit?'Enregistrer les modifications avant transfert':`<select class="input" id="transferModele" aria-label="Modèle de fabrication"><option value="">Chargement des modèles…</option></select><button class="btn primary" type="button" id="transferCaisserie" disabled>Transférer en fabrication</button><div class="small" id="transferInfo"></div>`],
+        ['Fabrication atelier',ticket.caisserieId?`<a class="btn secondary" href="/caisserie?caisse=${encodeURIComponent(ticket.caisserieId)}">Ouvrir dans Atelier</a><div class="small">${escapeHtml(ticket.caisserieStatut||'Transférée')}</div>`:canEdit?'Enregistrer les modifications avant transfert':`<select class="input" id="transferModele" aria-label="Modèle de fabrication"><option value="">Chargement des modèles…</option></select><button class="btn primary" type="button" id="transferCaisserie" disabled>Transférer en fabrication</button><div class="small" id="transferInfo"></div>`],
         ['Date fabrication',canEdit?input('edit-dateFabrication',ticket.dateFabrication||'','date'):escapeHtml(formatDateSimpleFR(ticket.dateFabrication))],
-        ['État fabrication',canEdit?`<select class="input" id="edit-etatFabrication">${['À planifier','Planifiée','En fabrication','Disponible'].map(v=>`<option ${v===(ticket.etatFabrication||'À planifier')?'selected':''}>${v}</option>`).join('')}</select>`:escapeHtml(ticket.etatFabrication||'À planifier')]
+        ['État fabrication',canEdit&&!ticket.caisserieId?`<select class="input" id="edit-etatFabrication">${['À planifier','Planifiée','En fabrication','Disponible'].map(v=>`<option ${v===(ticket.etatFabrication||'À planifier')?'selected':''}>${v}</option>`).join('')}</select>`:escapeHtml(ticket.etatFabrication||'À planifier')]
       ]:[]),
       ['Prix devis', canEdit ? input('edit-prixDevis', ticket.prixDevis || '') : escapeHtml((ticket.prixDevis && !String(ticket.prixDevis).includes('€')) ? ticket.prixDevis+' €' : ticket.prixDevis||'-')],
       ['Commentaire', commentValue],
@@ -946,6 +946,7 @@ function updateCounts(){
 async function updateSelectedTicketStatus(status){
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
   if(!ticket){showNotice('Sélectionne un ticket.');return;}
+  if(ticket.caisserieId){showNotice('Le statut de cette demande est géré dans Atelier.');return;}
   const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/status`, {
     method:'PATCH',
     headers:{'Content-Type':'application/json'},
@@ -1039,7 +1040,7 @@ async function saveEditedTicket(){
     commentaire: getValue('edit-commentaire')
   };
 
-  if(ticket.circuitCaisse==='DECO'){payload.dateFabrication=getValue('edit-dateFabrication');payload.etatFabrication=getValue('edit-etatFabrication');}
+  if(ticket.circuitCaisse==='DECO'){payload.dateFabrication=getValue('edit-dateFabrication');if(!ticket.caisserieId)payload.etatFabrication=getValue('edit-etatFabrication');}
   const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}`, {
     method:'PUT',
     headers:{'Content-Type':'application/json'},
