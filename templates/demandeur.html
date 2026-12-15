@@ -230,10 +230,11 @@
                 <div class="field" style="grid-column:1 / -1;"><label>Type de Packing</label><input class="input" id="caisse-type" /></div>
               </div>
               <div style="height:14px"></div>
+              <div id="decoDimsHint" class="small" hidden style="margin-bottom:8px;font-weight:600;color:#0369a1">Dimensions intérieures utiles de la caisse à fabriquer (cm)</div>
               <div class="grid three">
-                <div class="field"><label>Longueur</label><input class="input" id="caisse-longueur" /></div>
-                <div class="field"><label>Largeur</label><input class="input" id="caisse-largeur" /></div>
-                <div class="field"><label>Hauteur</label><input class="input" id="caisse-hauteur" /></div>
+                <div class="field"><label for="caisse-longueur" id="caisse-longueur-label">Longueur</label><input class="input" id="caisse-longueur" /></div>
+                <div class="field"><label for="caisse-largeur" id="caisse-largeur-label">Largeur</label><input class="input" id="caisse-largeur" /></div>
+                <div class="field"><label for="caisse-hauteur" id="caisse-hauteur-label">Hauteur</label><input class="input" id="caisse-hauteur" /></div>
               </div>
               <div style="height:14px"></div>
 <div style="height:14px"></div>
@@ -843,7 +844,7 @@ document.getElementById("packing-article-picker").onclick = async () => {
   if(next){packingArticleSelection=next;packingArticleDossier=dossier;document.getElementById("packing-article-summary").textContent=[...next.items.map(a=>[a.oeuvre_reference||a.reference,a.esi_id].join(" / ")),...next.new.map(r=>r+" (à créer)")].join(" ; ");}
 };
 function caisseCircuit(){return document.querySelector('input[name="circuitCaisse"]:checked')?.value || 'MUSEE';}
-function updateCaisseCircuit(){const deco=caisseCircuit()==='DECO';document.getElementById('caisse-numero-field').style.display=deco?'none':'';document.getElementById('caisse-numero').disabled=deco;document.getElementById('decoNumberHint').hidden=!deco;}
+function updateCaisseCircuit(){const deco=caisseCircuit()==='DECO';document.getElementById('caisse-numero-field').style.display=deco?'none':'';document.getElementById('caisse-numero').disabled=deco;document.getElementById('decoNumberHint').hidden=!deco;document.getElementById('decoDimsHint').hidden=!deco;for(const [id,label,interieur] of [['longueur','Longueur','Longueur intérieure'],['largeur','Largeur','Largeur intérieure'],['hauteur','Hauteur','Hauteur intérieure']]){document.getElementById('caisse-'+id+'-label').textContent=deco?interieur:label;}}
 document.querySelectorAll('input[name="circuitCaisse"]').forEach(el=>el.addEventListener('change',()=>{updateCaisseCircuit();renderDoneTickets();}));
 async function sendCaisse(){
   const dossier = document.getElementById('caisse-dossier').value.trim();
@@ -1756,7 +1757,7 @@ function openDoneTicketDetails(ticket){
           ${ticket.circuitCaisse==='DECO'?infoBox('Date fabrication',ticket.dateFabrication||'-'):''}
           ${infoBox('Prix devis', ticket.prixDevis)}
           ${infoBox('Type de Packing', ticket.typeCaisse)}
-          ${infoBox('Dimensions demandées', ticket.dimensions)}
+          ${infoBox(ticket.circuitCaisse==='DECO'?'Dimensions intérieures caisse (cm)':'Dimensions demandées', ticket.dimensions)}
         </div>
         <div style="height:10px"></div>
         <div class="info-box">
@@ -1975,7 +1976,7 @@ async function renderDoneTickets(){
         ? ticket.managerSheets
         : (ticket.managerSheet && ticket.managerSheet.name ? [ticket.managerSheet] : []);
 
-      const dimensions = `${fiche.longueur || '-'} x ${fiche.largeur || '-'} x ${fiche.hauteur || '-'}`;
+      const dimensions = ticket.circuitCaisse==='DECO' ? (ticket.dimensions || '-') : `${fiche.longueur || '-'} x ${fiche.largeur || '-'} x ${fiche.hauteur || '-'}`;
       const nomCaissier = fiche.choixCaissier || '-';
       const avis = ticket.avisArrivee || ticket.avis_arrivee || {};
       const enl = ticket.enlevement || {};
@@ -2011,7 +2012,7 @@ async function renderDoneTickets(){
               ? `<div class="done-line">Client : <strong>${escapeHtml(avis.client || '-')}</strong></div><div class="done-line">Réception prévue : <strong>${escapeHtml(avis.date_reception_prevue || ticket.dateEmballage || '-')}</strong></div>`
               : (ticket.module === "Demande d'enlèvement" || ticket.module === 'Demande d’enlèvement' || ticket.module === "Demande d'enlevement")
                 ? `<div class="done-line">Client : <strong>${escapeHtml(enl.client || '-')}</strong></div><div class="done-line">Projet : <strong>${escapeHtml(enl.exhibition || ticket.expo || ticket.objet || '-')}</strong></div>`
-                : `<div class="done-line">Dims : <strong>${escapeHtml(dimensions)}</strong></div><div class="done-line">Prix cession : <strong>${escapeHtml(prixCession)}</strong></div>${normalizeTicketStatus(ticket.status).includes('termine') ? `<div class="done-line">Caissier : <strong>${escapeHtml(nomCaissier)}</strong></div>` : ''}`}
+                : `<div class="done-line">${ticket.circuitCaisse==='DECO'?'Dims int. (cm)':'Dims'} : <strong>${escapeHtml(dimensions)}</strong></div><div class="done-line">Prix cession : <strong>${escapeHtml(prixCession)}</strong></div>${normalizeTicketStatus(ticket.status).includes('termine') ? `<div class="done-line">Caissier : <strong>${escapeHtml(nomCaissier)}</strong></div>` : ''}`}
       `;
 
       const chatTag=document.createElement('span');chatTag.className='done-line';chatTag.innerHTML=`💬 Échanges ${esiChatBadge(ticket.id)}`;item.appendChild(chatTag);

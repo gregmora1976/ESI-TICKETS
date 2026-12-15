@@ -317,6 +317,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
       </div>
       <button class="btn secondary" id="closeFicheBtn" type="button">Fermer</button>
     </div>
+    <div id="decoFicheDims" class="small" hidden style="margin-bottom:12px"></div>
     <div class="info-grid">
       <div class="field"><label>Longueur</label><input class="input" id="fiche-longueur" /></div><div class="field"><label>Largeur</label><input class="input" id="fiche-largeur" /></div><div class="field"><label>Hauteur</label><input class="input" id="fiche-hauteur" /></div>
       <div class="field"><label>Prix d'achat</label><input class="input" id="fiche-prix-achat" placeholder="125 €" /></div>
@@ -481,6 +482,10 @@ async function openFicheModal(){
     const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}/fiche`);
     const data = await res.json();
     if(!res.ok) throw new Error(data.error || 'Impossible de charger la fiche');
+    const deco=ticket.circuitCaisse==='DECO';
+    const dimNote=document.getElementById('decoFicheDims');
+    dimNote.hidden=!deco;dimNote.textContent=deco?'Dimensions intérieures demandées (cm) : '+(ticket.dimensions||'-')+' — renseigner ci-dessous les dimensions extérieures réelles, sans recopier automatiquement les dimensions intérieures.':'';
+    for(const [key,label] of [['longueur','Longueur'],['largeur','Largeur'],['hauteur','Hauteur']]) ficheFields[key].previousElementSibling.textContent=deco?label+' extérieure (cm)':label;
     ficheFields.longueur.value = data.longueur || '';
     ficheFields.largeur.value = data.largeur || '';
     ficheFields.hauteur.value = data.hauteur || '';
@@ -774,7 +779,7 @@ async function renderDetail(){
       ['Chargé projet', canEdit ? input('edit-chargeProjet', ticket.chargeProjet || '') : escapeHtml(ticket.chargeProjet||'-')],
       ['Titre expo', canEdit ? input('edit-expo', ticket.expo || ticket.objet || '') : escapeHtml(ticket.expo||ticket.objet||'-')],
       ['Type de Packing', canEdit ? input('edit-typeCaisse', ticket.typeCaisse || '') : escapeHtml(ticket.typeCaisse||'-')],
-      ['Dimensions œuvre', canEdit ? input('edit-dimensions', ticket.dimensions || '') : escapeHtml(ticket.dimensions||'-')],
+      [ticket.circuitCaisse==='DECO'?'Dimensions intérieures caisse (cm)':'Dimensions œuvre', canEdit ? input('edit-dimensions', ticket.dimensions || '') : escapeHtml(ticket.dimensions||'-')],
       ['Date mise à dispo', canEdit ? input('edit-dateEmballage', ticket.dateEmballage || '', 'date') : escapeHtml(formatDateSimpleFR(ticket.dateEmballage))],
       ...(ticket.circuitCaisse==='DECO' ? [
         ['Date fabrication',canEdit?input('edit-dateFabrication',ticket.dateFabrication||'','date'):escapeHtml(formatDateSimpleFR(ticket.dateFabrication))],
@@ -1436,7 +1441,7 @@ function renderCaisseriePlanning(){
   visible.sort((a,b)=>(a.dateFabrication||'9999').localeCompare(b.dateFabrication||'9999')||String(a.dateEmballage||'').localeCompare(String(b.dateEmballage||'')));
   panel.replaceChildren();
   if(!visible.length){panel.textContent='Aucune fabrication à afficher.';return;}
-  for(const t of visible){const line=document.createElement('button');line.type='button';line.className='btn secondary';line.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;white-space:normal';line.textContent=[t.dateFabrication?formatDateSimpleFR(t.dateFabrication):'À planifier',t.ref?packingReference(t.dossier,t.ref):t.id+' — N° à attribuer',t.expo||t.preteur||'',t.etatFabrication||'À planifier','Mise à dispo : '+formatDateSimpleFR(t.dateEmballage)].join('  ·  ');line.onclick=()=>{state.selectedTicketId=t.id;state.editMode=false;renderTable();renderDetail();document.getElementById('detailTitle').scrollIntoView({behavior:'smooth'});};panel.append(line);}
+  for(const t of visible){const line=document.createElement('button');line.type='button';line.className='btn secondary';line.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;white-space:normal';line.textContent=[t.dateFabrication?formatDateSimpleFR(t.dateFabrication):'À planifier',t.ref?packingReference(t.dossier,t.ref):t.id+' — N° à attribuer',t.expo||t.preteur||'','Dim. int. (cm) : '+(t.dimensions||'-'),t.etatFabrication||'À planifier','Mise à dispo : '+formatDateSimpleFR(t.dateEmballage)].join('  ·  ');line.onclick=()=>{state.selectedTicketId=t.id;state.editMode=false;renderTable();renderDetail();document.getElementById('detailTitle').scrollIntoView({behavior:'smooth'});};panel.append(line);}
 }
 if(document.getElementById('caisseriePlanningBtn')){
   fetch('/api/esi/me').then(r=>r.json()).then(u=>{const back=document.getElementById('caisserieBack'),quit=document.getElementById('caisserieLogout');back.hidden=u.profil==='CAISSERIE';back.style.display=back.hidden?'none':'';quit.hidden=!u.enabled;quit.style.display=quit.hidden?'none':'';quit.onclick=()=>{const f=document.createElement('form');f.method='POST';f.action='/logout';const i=document.createElement('input');i.type='hidden';i.name='csrf';i.value=u.csrf;f.append(i);document.body.append(f);f.submit();};}).catch(()=>{});
