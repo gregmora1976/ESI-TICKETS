@@ -119,7 +119,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
       <img class="logo-big" src="/static/logo.png" alt="Logo ESI">
       <div>
         <div class="eyebrow">ESI Tickets</div>
-        <h1>{{ "CAISSERIE" if caisserie else "GESTION TICKETS" }}</h1>
+        <h1>{{ "DEMANDES DE FABRICATION" if caisserie else "GESTION TICKETS" }}</h1>
         <p class="sub">Suivi, traitement et validation des tickets</p>
       </div>
     </div>
@@ -131,7 +131,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
           <div class="folder-state" id="folderState" style="margin-top:10px">Chargement...</div>
         </div>
         <div class="actions">
-          {% if caisserie %}<button class="btn primary" id="caisseriePlanningBtn" type="button">Planning fabrication</button><a class="btn secondary" id="caisserieBack" href="/demandeur" hidden>Portail demandeur</a><button class="btn secondary" id="caisserieLogout" type="button" hidden>Déconnexion</button>{% endif %}
+          {% if caisserie %}<a class="btn primary" href="/caisserie">Retour atelier</a><button class="btn primary" id="caisseriePlanningBtn" type="button">Planning demandes</button><a class="btn secondary" id="caisserieBack" href="/demandeur" hidden>Portail demandeur</a><button class="btn secondary" id="caisserieLogout" type="button" hidden>Déconnexion</button>{% endif %}
           <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="toggleReferentielsBtn" type="button">Référentiels</button>
           <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="openDemandeur" type="button">Ouvrir le portail demandeur</button>
           <button {% if caisserie %}style="display:none"{% endif %} class="btn primary" id="exportExcel" type="button">Exporter Excel</button>
@@ -782,6 +782,7 @@ async function renderDetail(){
       [ticket.circuitCaisse==='DECO'?'Dimensions intérieures caisse (cm)':'Dimensions œuvre', canEdit ? input('edit-dimensions', ticket.dimensions || '') : escapeHtml(ticket.dimensions||'-')],
       ['Date mise à dispo', canEdit ? input('edit-dateEmballage', ticket.dateEmballage || '', 'date') : escapeHtml(formatDateSimpleFR(ticket.dateEmballage))],
       ...(ticket.circuitCaisse==='DECO' ? [
+        ['Fabrication atelier',canEdit?'Enregistrer les modifications avant transfert':`<select class="input" id="transferModele" aria-label="Modèle de fabrication"><option value="">Chargement des modèles…</option></select><button class="btn primary" type="button" id="transferCaisserie" disabled>Transférer en fabrication</button><div class="small" id="transferInfo"></div>`],
         ['Date fabrication',canEdit?input('edit-dateFabrication',ticket.dateFabrication||'','date'):escapeHtml(formatDateSimpleFR(ticket.dateFabrication))],
         ['État fabrication',canEdit?`<select class="input" id="edit-etatFabrication">${['À planifier','Planifiée','En fabrication','Disponible'].map(v=>`<option ${v===(ticket.etatFabrication||'À planifier')?'selected':''}>${v}</option>`).join('')}</select>`:escapeHtml(ticket.etatFabrication||'À planifier')]
       ]:[]),
@@ -906,6 +907,8 @@ async function renderDetail(){
 
   if(state.editMode){
     setTimeout(applyEditAutocompletes, 50);
+  }else if(ticket.circuitCaisse==='DECO' && document.getElementById('transferModele')){
+    loadTransferModeles(ticket);
   }
 }
 function updateCounts(){
@@ -1558,5 +1561,40 @@ setInterval(() => {
 
 
 
+<script>
+async function loadTransferModeles(ticket){
+  const select=document.getElementById('transferModele');
+  const btn=document.getElementById('transferCaisserie');
+  const info=document.getElementById('transferInfo');
+  if(!select||!btn||!info)return;
+  try{
+    const res=await fetch('/api/caisserie/modeles-actifs');
+    const data=await res.json();
+    if(!res.ok)throw Error(data.error||'Modèles indisponibles');
+    if(state.selectedTicketId!==ticket.id || !select.isConnected)return;
+    select.replaceChildren(new Option('Choisir un modèle de fabrication',''));
+    data.forEach(n=>select.add(new Option(n,n)));
+    if(data.includes(ticket.typeCaisse))select.value=ticket.typeCaisse;
+    const assigned=Boolean(ticket.ref&&ticket.ref!=='-'&&ticket.dossier&&ticket.dossier!=='-');
+    const closed=['Terminé','Annulé','Annulée'].includes(ticket.status);
+    const refresh=()=>{btn.disabled=!assigned||closed||!select.value;};
+    select.addEventListener('change',refresh);refresh();
+    info.textContent=closed?'Demande clôturée.':assigned?'Le transfert reprend les dimensions intérieures et le numéro Packing.':'Attribuer et enregistrer le N° Packing avant de transférer.';
+  }catch(err){if(select.isConnected){select.replaceChildren(new Option('Modèles indisponibles',''));info.textContent=err.message;}}
+}
+document.addEventListener('click',async e=>{
+  if(e.target.id!=='transferCaisserie')return;
+  const id=state.selectedTicketId;
+  const model=document.getElementById('transferModele')?.value;
+  if(!id||!model||e.target.disabled)return;
+  e.target.disabled=true;
+  try{
+    const r=await fetch('/api/caisserie/transfer/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type_caisse:model})});
+    const d=await r.json();if(!r.ok)throw Error(d.error||'Transfert impossible');
+    alert(d.existing?'Déjà transféré — aucune caisse dupliquée.':'Demande transférée en fabrication.');
+    location.href='/caisserie?caisse='+encodeURIComponent(d.id);
+  }catch(err){alert(err.message);if(e.target.isConnected)e.target.disabled=false;}
+});
+</script>
 </body>
 </html>
