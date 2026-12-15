@@ -2863,7 +2863,17 @@ def api_articles():
     rows = [_article_row_to_list_public(row) for row in (supabase_rest_request("GET", "articles", query) or [])]
     if business_filter:
         rows = [row for row in rows if row.get("categorie_metier") == business_filter]
-    return jsonify(_article_attach_packing_labels(rows[:limit]))
+    rows = _article_attach_packing_labels(rows[:limit])
+    from esi_constats import article_history
+    try:
+        histories = article_history([a['esi_id'] for a in rows if a.get('categorie_metier') in ('ARTICLE','PRE-PACKING')])
+        for a in rows:
+            done = [c for c in histories.get(a['esi_id'],[]) if c['statut']=='Terminé']
+            a['constats_count'] = len(done)
+            a['constats_last'] = max((c['date'] for c in done),default=None)
+    except Exception:
+        app.logger.exception('Historique constats indisponible')
+    return jsonify(rows)
 
 
 @app.route('/api/articles/manual', methods=['POST'])
@@ -5372,6 +5382,12 @@ def api_article_detail(esi_id):
     unique_movements.sort(key=_movement_sort_key, reverse=True)
     detail['mouvements'] = unique_movements
 
+    from esi_constats import article_history
+    try:
+        detail['constats'] = article_history([esi_id]).get(esi_id,[])
+    except Exception:
+        app.logger.exception('Historique constats indisponible')
+        detail['constats'] = None
     return jsonify(detail)
 
 
@@ -16842,6 +16858,8 @@ app.register_blueprint(caisserie_bp)
 
 from esi_constats import bp as constats_bp
 app.extensions["constats_db"] = supabase_rest_request
+app.extensions["constats_article_public"] = _article_row_to_public
+app.extensions["constats_members"] = _mise_en_caisse_prepacking_member_ids
 app.register_blueprint(constats_bp)
 
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
