@@ -4,7 +4,7 @@ from urllib.parse import quote, urlsplit, unquote
 import re, uuid, hmac
 from flask import request, session, g, jsonify, render_template, abort, url_for, send_file
 
-ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide','full':'Réception caisse pleine'}
+ACTIONS = {'supplier':'Réception caisse fournisseur','load':'Chargement pour opération','pack':'Emballage réalisé','deliver':'Livraison sur site','unpack':'Déballage réalisé','empty':'Réception caisse vide','full':'Réception caisse pleine','vault':'Mise au coffre ESI'}
 LOCATIONS = set(ACTIONS)
 EVENT = 'packing_operation_v1'
 
