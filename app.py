@@ -9112,7 +9112,7 @@ setTimeout(()=>{try{loadLinks(true)}catch(e){}},100);
 })();"""
 
 
-@app.route('/caisserie')
+@app.route('/caisserie/demandes')
 @app.route('/gestionnaire')
 def gestionnaire():
     from flask import request, redirect, url_for
@@ -9120,7 +9120,7 @@ def gestionnaire():
         return redirect(url_for('login'))
 
     # Injection inline volontaire : pas de fichier JS externe, donc pas de probleme de cache/404.
-    page = render_template('gestionnaire.html', caisserie=request.path == '/caisserie')
+    page = render_template('gestionnaire.html', caisserie=request.path == '/caisserie/demandes')
     inline = '<script>' + GESTIONNAIRE_ARTICLES_LIES_JS + '</script>'
     if '</body>' in page:
         page = page.replace('</body>', inline + '\n</body>', 1)
@@ -16730,6 +16730,9 @@ ESI_SECURITY = register_security(
 from esi_devis.routes import devis_bp
 app.extensions['esi_fabrication_ticket'] = create_fabrication_ticket
 app.register_blueprint(devis_bp)
+from esi_caisserie.routes import bp as caisserie_bp
+app.extensions['esi_caisserie_load_ticket'] = load_ticket
+app.register_blueprint(caisserie_bp)
 
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
 @app.after_request
@@ -16740,7 +16743,7 @@ def esi_navigation_theme(response):
             or response.headers.get('Content-Encoding')):
         return response
     body = response.get_data()
-    if request.path == '/operateur':
+    if request.path == '/operateur' or (request.path.startswith('/caisserie') and request.path != '/caisserie/demandes'):
         return response
     if b'esi-navigation.js' in body or b'<html' not in body.lower():
         return response

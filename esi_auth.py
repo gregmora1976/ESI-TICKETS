@@ -104,14 +104,14 @@ def register_security(app, db_request, load_ticket):
             if not origin and (not referer or urlsplit(referer).netloc != request.host):
                 return jsonify({'error':'Requête non autorisée'}),403
         role = user['profil']
-        if path == '/caisserie' and role not in ('ADMIN', 'CAISSERIE'):
+        if (path == '/caisserie' or path.startswith(('/caisserie/', '/api/caisserie/'))) and role not in ('ADMIN', 'CAISSERIE'):
             return forbidden()
         if role == 'CAISSERIE':
             if path in ('/', '/demandeur'):
                 return redirect('/caisserie')
             read = request.method in ('GET', 'HEAD', 'OPTIONS')
             allowed_pages = ('/caisserie', '/changer-mot-de-passe', '/api/esi/me', '/api/status', '/api/ticket-messages/activity')
-            if not (path in allowed_pages or path == '/api/tickets' and read or path.startswith('/api/tickets/') or read and path.startswith(('/api/articles/', '/api/referentiels/'))):
+            if not (path in allowed_pages or path.startswith(('/caisserie/', '/api/caisserie/')) or path == '/api/tickets' and read or path.startswith('/api/tickets/') or read and path.startswith(('/api/articles/', '/api/referentiels/'))):
                 return forbidden()
             if path.startswith('/api/tickets/'):
                 parts = path[len('/api/tickets/'):].split('/')
