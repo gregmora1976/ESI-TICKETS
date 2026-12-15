@@ -38,7 +38,7 @@
 <body data-page="{{ active|default('') if caisserie_db_ready else '' }}">
 <header class="topbar">
   <div class="brand-row"><a href="/caisserie" class="brand"><img src="/static/logo.png" class="logo-img" alt="ESI"><div><span class="eyebrow">ESI TICKETS</span><strong>GESTION CAISSERIE</strong></div></a>
-  <div class="account-actions">{% if g.esi_user.profil == "ADMIN" %}<a class="button-link" href="/demandeur">Retour ESI-TICKETS</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.get('esi_csrf', '') }}"><button type="submit">Déconnexion</button></form></div></div>
+  <div class="account-actions"><a class="button-link" href="/constats/espace-client">CONSTATS — TEST</a>{% if g.esi_user.profil == "ADMIN" %}<a class="button-link" href="/demandeur">Retour ESI-TICKETS</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.get('esi_csrf', '') }}"><button type="submit">Déconnexion</button></form></div></div>
   {% include 'caisserie_module/navigation.html' %}
 </header>
 <main class="container">
