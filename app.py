@@ -2765,6 +2765,36 @@ if(document.readyState==='loading'){
 }
 })();"""
 
+@app.route('/administrateur/pymo-remplacement', methods=['GET', 'POST'])
+def pymo_reset_preview_page():
+    if (getattr(g, 'esi_user', None) or {}).get('profil') != 'ADMIN':
+        abort(403)
+    import secrets
+    token = session.setdefault('esi_csrf', secrets.token_urlsafe(32))
+    result = None
+    error = None
+    if request.method == 'POST':
+        if not hmac.compare_digest(request.form.get('csrf', ''), token):
+            abort(403)
+        fs = request.files.get('file')
+        try:
+            if not fs or not fs.filename.lower().endswith('.xlsx'):
+                raise ValueError('Fichier XLSX obligatoire')
+            content = fs.read(25 * 1024 * 1024 + 1)
+            if len(content) > 25 * 1024 * 1024:
+                raise ValueError('Fichier trop volumineux (25 Mo maximum)')
+            from pymo_reset_preview import plan
+            result = plan(content)
+        except ValueError as exc:
+            error = str(exc)
+        except Exception:
+            app.logger.exception('PYMO preview failed')
+            error = 'Impossible de lire le fichier Excel.'
+    response = make_response(render_template('pymo_reset_preview.html', csrf=token, result=result, error=error))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/articles')
 def articles_page():
     page = render_template('articles.html')
