@@ -109,7 +109,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
         <thead><tr>
           <th class="select-col"><input class="select-all" id="selectAll" type="checkbox" title="Tout sélectionner"></th>
           <th>N° ESI</th><th>Type</th><th>Référence</th><th>Description</th><th>Dossier</th><th>Client</th>
-          <th>Projet</th><th>Dimensions</th><th>Poids</th><th>Stockage</th><th>N° Pre-Packing</th><th>Type Pre-Packing</th><th>Réf. Packing</th><th>Relations</th>
+          <th>Projet</th><th>Dimensions</th><th>Poids</th><th>Stockage</th><th>N° Pre-Packing</th><th>Type Pre-Packing</th><th>Réf. Packing</th><th>Relations</th><th>Constats</th>
         </tr></thead>
         <tbody id="body"></tbody>
       </table>
@@ -259,7 +259,7 @@ async function load(){
       <td><strong>${esc(a.reference_affichee||a.reference||'-')}</strong></td>
       <td>${esc(a.description||'-')}</td><td>${esc(dossierAuto(a))}</td><td>${esc(a.client||'-')}</td>
       <td>${esc(a.projet||'-')}</td><td>${esc(dims||'-')}</td><td>${esc(a.poids_kg||'-')}</td>
-      <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference_affichee||a.reference||'-'):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))))}</strong></td><td class="relation-cell">${relationsCell(a)}</td>`;
+      <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference_affichee||a.reference||'-'):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))))}</strong></td><td class="relation-cell">${relationsCell(a)}</td><td>${type==='PACKING'?'—':a.constats_count===undefined?'Indisponible':a.constats_count?`<strong style="color:#21834b">✓ ${a.constats_count}</strong><br><small>${esc(new Date(a.constats_last).toLocaleDateString('fr-FR'))}</small>`:'Aucun'}</td>`;
     body.appendChild(tr);
   });
     const label=typeFilter.value==='PRE-PACKING'?'Pre-Packing(s)':(typeFilter.value==='PACKING'?'Packing(s)':(typeFilter.value==='ARTICLE'?'Article(s)':'élément(s)'));
@@ -589,6 +589,7 @@ function renderArticleDetail(d,editing=false){
     </div><div class="colis-editor"><div><label for="articleColisSelect">Association du Pre-Packing</label><select id="articleColisSelect" class="import-input"><option value="">Aucun Pre-Packing</option></select>${editing?'<div class="colis-edit-note">Le Pre-Packing sélectionné sera enregistré avec la fiche.</div>':''}</div>${editing?'':'<button class="btn primary" type="button" id="saveArticleColisBtn">Enregistrer le Pre-Packing</button>'}</div></div>`;
   }
 
+  if(!isPacking){html+=`<div class="identity-section"><div class="identity-section-title">Historique des constats</div>${d.constats==null?'Historique indisponible':d.constats.length?d.constats.map(c=>`<div class="movement-card"><strong>${esc(c.titre)}</strong> · ${esc(c.statut)} · ${esc(fmtDate(c.date))}${c.indirect?' · Constat du Pre-Packing':''}${c.url?` <a href="${esc(c.url)}">Consulter</a>`:''}</div>`).join(''):'Aucun constat'}<a class="btn hero-action" href="/constats?${new URLSearchParams({dossier:a.dossier||'',client:a.client||'',target_esi:a.esi_id||esi,titre:a.description||a.reference||''}).toString().replace(/&/g,'&amp;')}">Nouveau constat</a></div>`;}
   html+=relationSectionHtml(d,a,type);
 
   if(d.fiche_caisse){const x=d.fiche_caisse;html+=`<div class="identity-section"><div class="identity-section-title">Fiche de Packing liée <span class="identity-section-sub">Synchronisation automatique</span></div><div class="linked-grid">${linkedCard('Ticket Packing',x.ticket_id)}${linkedCard('Référence Packing',packingReferenceDisplay(x.reference,a.dossier))}${linkedCard('Statut ticket',x.status)}${linkedCard('Type de Packing',x.type_caisse)}${linkedCard('Dimensions extérieures',x.dimensions_ext)}${linkedCard('Poids',x.poids)}${linkedCard('Date mise à disposition',x.date_mise_dispo)}${linkedCard('Chargé de projet',x.charge_projet)}${linkedCard('Prêteur',x.preteur)}${linkedCard('Projet / exposition',x.projet)}${linkedCard('Localisation',x.localisation)}${linkedCard('Réceptionnée',x.receptionnee?'Oui':'Non')}${linkedCard('Réceptionnée le',fmtDate(x.receptionnee_le))}${linkedCard('BL fournisseur',x.bl_numero)}${linkedCard('Date BL',x.bl_date)}</div></div>`}
