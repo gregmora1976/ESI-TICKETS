@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ESI Tickets – Caisserie</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='esi_caisserie/' + 'style.css') }}?v=2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='esi_caisserie/' + 'style.css') }}?v=3">
 
 <style>
   /* Champs en bleu - palette ESI */
@@ -45,6 +45,6 @@
   {% if not caisserie_db_ready %}<div class="panel"><h2>Configuration de la base CAISSERIE requise</h2><p>Renseigner les deux variables d'environnement CAISSERIE dans Render. L'onglet Demandes reste accessible.</p></div>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<script src="{{ url_for('static', filename='esi_caisserie/' + 'app.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='esi_caisserie/' + 'app.js') }}?v=3"></script>
 </body>
 </html>
