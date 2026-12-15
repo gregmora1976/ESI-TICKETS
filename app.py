@@ -212,11 +212,14 @@ def get_caisse_fournisseur_status(caisse_ref):
 
 def safe_filename(name):
     """Nettoie le nom du fichier pour Supabase tout en gardant le vrai nom affiché côté appli."""
-    name = str(name or "fichier")
-    return "".join(
-        c if c.isalnum() or c in "._-" else "_"
-        for c in name
-    )
+    import unicodedata
+    import re
+    name = str(name or "fichier").replace("\\", "/").rsplit("/", 1)[-1]
+    name = name.translate(str.maketrans({"œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss"}))
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip(".")
+    return name or "fichier"
+
 
 
 def supabase_upload_bytes(storage_path, content, content_type="application/octet-stream"):
@@ -1564,6 +1567,7 @@ def _ensure_packing_article_record(ticket):
         'packing_reference': reference,
         'packing_local_number': _packing_local_number(dossier, numero),
         'packing_type': packing_type,
+        **({'dimensions_interieures_demandees': _as_text(ticket.get('dimensions')).strip(), 'circuit_caisse': 'DECO'} if _is_deco_ticket(ticket) else {}),
         'articles_lies': linked,
         'packing_article_esi_ids': linked_ids,
         'prepackings_lies': prepacking_linked,
@@ -11383,7 +11387,7 @@ def api_create_ticket():
             enlevement_pdf_bytes = content
 
         clean_name = safe_filename(fs.filename)
-        storage_path = f"{ticket_id}/{datetime.now().strftime('%Y%m%d%H%M%S')}_{clean_name}"
+        storage_path = f"{ticket_id}/{datetime.now().strftime('%Y%m%d%H%M%S%f')}_{uuid.uuid4().hex[:8]}_{clean_name}"
 
         try:
             supabase_upload_bytes(
@@ -14355,7 +14359,7 @@ def api_manager_sheet(ticket_id):
     for fs in valid_files:
         content = fs.read()
         clean_name = safe_filename(fs.filename)
-        storage_path = f"{ticket_id}/gestionnaire/{datetime.now().strftime('%Y%m%d%H%M%S')}_{clean_name}"
+        storage_path = f"{ticket_id}/gestionnaire/{datetime.now().strftime('%Y%m%d%H%M%S%f')}_{uuid.uuid4().hex[:8]}_{clean_name}"
 
         try:
             supabase_upload_bytes(
@@ -14465,7 +14469,8 @@ def _redirect_to_signed_file(ticket_id, filename, kind):
             abort(404)
         return send_file(io.BytesIO(data), as_attachment=True, download_name=filename)
 
-    return redirect(signed_url)
+    separator = "&" if "?" in signed_url else "?"
+    return redirect(signed_url + separator + urllib.parse.urlencode({"download": filename}))
 
 
 @app.route('/api/tickets/<ticket_id>/download/<filename>')
@@ -15103,7 +15108,7 @@ def _reporting_caisse_rows(date_debut='', date_fin='', charge_projet='', client=
             'charge_projet': charge,
             'status': _as_text(ticket.get('status')).strip(),
             'type_caisse': type_name,
-            'dimensions': _as_text(fiche.get('dimensionsExt') or ticket.get('dimensions')).strip(),
+            'dimensions': _as_text(fiche.get('dimensionsExt') or ('' if _is_deco_ticket(ticket) else ticket.get('dimensions'))).strip(),
             'date_creation': created_date.isoformat() if created_date else '',
             'prix_achat': round(achat, 2) if achat is not None else None,
             'prix_cession': round(cession, 2) if cession is not None else None,
@@ -15731,7 +15736,7 @@ def api_export_ticket_pdf(ticket_id):
     add_wrapped(lines, "Projet / Expo", ticket.get('expo') or ticket.get('objet'))
     add_wrapped(lines, "Preteur", ticket.get('preteur'))
     add_wrapped(lines, "Type de Packing", ticket.get('typeCaisse'))
-    add_wrapped(lines, "Dimensions", ticket.get('dimensions'))
+    add_wrapped(lines, "Dimensions interieures caisse (cm)" if _is_deco_ticket(ticket) else "Dimensions", ticket.get('dimensions'))
     add_wrapped(lines, "Prix devis", ticket.get('prixDevis'))
     add_wrapped(lines, "Lieu RDV", ticket.get('lieuRdv'))
     add_wrapped(lines, "Date RDV", ticket.get('dateRdv'))
