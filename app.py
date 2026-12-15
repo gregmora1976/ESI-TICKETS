@@ -2765,6 +2765,26 @@ if(document.readyState==='loading'){
 }
 })();"""
 
+@app.route('/administrateur/pymo-remplacement/sauvegarde', methods=['POST'])
+def pymo_reset_backup():
+    if (getattr(g, 'esi_user', None) or {}).get('profil') != 'ADMIN':
+        abort(403)
+    token = session.get('esi_csrf')
+    if not token or not hmac.compare_digest(request.form.get('csrf', ''), token):
+        abort(403)
+    try:
+        from pymo_reset_audit import snapshot
+        data = snapshot(supabase_rest_request, _article_row_to_public, _article_has_history)
+        response = make_response(json.dumps(data, ensure_ascii=False, indent=2))
+        response.headers['Content-Type'] = 'application/json; charset=utf-8'
+        response.headers['Content-Disposition'] = 'attachment; filename=PYMO_sauvegarde_audit.json'
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception:
+        app.logger.exception('PYMO backup failed')
+        return 'Sauvegarde impossible : aucune modification effectuee.', 503
+
+
 @app.route('/administrateur/pymo-remplacement', methods=['GET', 'POST'])
 def pymo_reset_preview_page():
     if (getattr(g, 'esi_user', None) or {}).get('profil') != 'ADMIN':
