@@ -82,10 +82,13 @@ def register_packing_operations(app, ns):
 
     @app.get('/operateur')
     def packing_operator_page():
-        user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, can_return=user()['profil'] != 'OPERATEUR')
+        user(); return render_template('packing_operator.html',csrf=session.get('esi_csrf'),operator=session.get('packing_operator',''),actions=ACTIONS, account_id=str(user()['id']), can_return=user()['profil'] != 'OPERATEUR')
     @app.post('/api/operateur/identify')
     def packing_operator_identify():
-        user();csrf();d=request.get_json(silent=True) or {}; first=str(d.get('prenom') or '').strip();last=str(d.get('nom') or '').strip()
+        user();csrf();d=request.get_json(silent=True) or {}
+        if d.get('clear') is True:
+            session.pop('packing_operator',None);return jsonify(ok=True)
+        first=str(d.get('prenom') or '').strip();last=str(d.get('nom') or '').strip()
         if not first or not last or len(first)>100 or len(last)>100:return jsonify(error='Nom et prénom obligatoires (100 caractères maximum).'),400
         session['packing_operator']=first+' '+last;return jsonify(ok=True,operator=session['packing_operator'])
     @app.post('/api/operateur/lookup')

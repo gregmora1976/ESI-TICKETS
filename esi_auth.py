@@ -347,7 +347,16 @@ def register_security(app, db_request, load_ticket):
             <input type="hidden" name="next" value="{{next_path}}">
             <label>Renseignez votre adresse e-mail</label>
             <input name="email" type="email" value="{{email}}" autocomplete="username" maxlength="254" required autofocus>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:normal"><input id="remember-email" type="checkbox" checked style="width:auto;margin:0"> Mémoriser mon adresse sur cet appareil</label>
             <button type="submit">CONTINUER</button>
+            <script>
+            (()=>{const box=document.getElementById('remember-email'),form=box.form,email=form.elements.email,key='esi.login.email.v1';
+              try{const saved=localStorage.getItem(key);box.checked=localStorage.getItem(key+'.disabled')!=='1';if(box.checked&&!email.value&&saved)email.value=saved;}catch(e){}
+              function forget(){try{localStorage.removeItem(key);localStorage.setItem(key+'.disabled','1')}catch(e){}}
+              box.addEventListener('change',()=>{if(!box.checked)forget()});
+              form.addEventListener('submit',()=>{if(!box.checked){forget();return}try{localStorage.setItem(key,email.value.trim().toLowerCase());localStorage.removeItem(key+'.disabled')}catch(e){}});
+            })();
+            </script>
           </form>
           <p><a href="/demander-acces">Demander un compte ou une réinitialisation</a></p>
         {% elif stage == 'unknown' %}
