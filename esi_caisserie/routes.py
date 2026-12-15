@@ -476,7 +476,34 @@ def api_update_caisse(caisse_id):
             except (ValueError,TypeError):
                 return jsonify(error='Temps de fabrication invalide'), 400
     updated = update_caisse(caisse_id, payload)
+    try:
+        sync_linked(updated)
+    except Exception:
+        current_app.logger.exception('Synchronisation apres modification atelier impossible')
+        return jsonify(error='Donnees atelier enregistrees, synchronisation ticket impossible. Actualiser Atelier.'), 503
     return jsonify({"ok": True, "caisse": updated})
+
+
+def sync_linked(caisse):
+    if not caisse or not str(caisse.get('id') or '').startswith('TICKET-'):
+        return False
+    debit = compute_debit(caisse) if caisse.get('statut') == 'Caisse prête' else None
+    return current_app.extensions['esi_caisserie_sync_ticket'](caisse, debit)
+
+
+@bp.route('/api/caisserie/reconcile', methods=['POST'])
+def reconcile():
+    changed = 0
+    errors = []
+    for caisse in list_caisses():
+        if not str(caisse.get('id') or '').startswith('TICKET-'):
+            continue
+        try:
+            changed += int(sync_linked(caisse))
+        except Exception:
+            current_app.logger.exception('Synchronisation ticket caisserie impossible')
+            errors.append(caisse.get('id'))
+    return jsonify(ok=not errors, updated=changed, errors=errors), (409 if errors else 200)
 
 
 @bp.route("/api/caisserie/caisses/<caisse_id>/status", methods=["PATCH"])
@@ -486,7 +513,16 @@ def api_status(caisse_id):
     statut = (request.get_json(silent=True) or {}).get("statut", "A créer")
     if statut not in STATUTS:
         return jsonify({"error": "Statut invalide"}), 400
+    caisse = find_caisse(caisse_id)
+    if statut == 'Caisse prête' and str(caisse_id).startswith('TICKET-'):
+        if not compute_debit(caisse).get('ok') or min(num(caisse.get(k)) for k in ('longueur','largeur','hauteur')) <= 0:
+            return jsonify(error='Dimensions ou debit invalides.'), 400
     updated = update_caisse(caisse_id, {"statut": statut})
+    try:
+        sync_linked(updated)
+    except Exception:
+        current_app.logger.exception('Statut atelier enregistre, synchronisation ticket impossible')
+        return jsonify(error='Statut atelier enregistre, mais synchronisation ticket impossible. Reessayer ou actualiser Atelier.'), 503
     return jsonify({"ok": True, "caisse": updated})
 
 
@@ -710,6 +746,7 @@ def transfer(ticket_id):
     cid = 'TICKET-' + ticket_id
     existing = find_caisse(cid)
     if existing:
+        sync_linked(existing)
         return jsonify(ok=True, id=cid, existing=True)
     if ticket.get('status') in ('Terminé','Annulé','Annulée'):
         return jsonify(error='Cette demande est deja terminee ou annulee.'), 409
@@ -745,4 +782,5 @@ def transfer(ticket_id):
     row.update(prix_achat=estimate['prix_achat'], prix_cession=estimate['prix_cession'])
     # The source ticket remains authoritative for the local packing number.
     supabase_rest_request('POST','caisses','on_conflict=id',[row],prefer='resolution=ignore-duplicates,return=minimal')
+    sync_linked(find_caisse(cid) or row)
     return jsonify(ok=True,id=cid)
