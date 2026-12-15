@@ -28,6 +28,7 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
         c.setFillColor(NAVY); c.setFont('Helvetica',8); c.drawString(36,29,'ESI FINE ART  |  PDF optimisé — originaux en ligne'); c.drawRightString(w-36,29,f'Page {doc.page}')
     doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=36,rightMargin=36,topMargin=110,bottomMargin=58,title='Constat photographique - '+str(r.get('titre','')),author='ESI Fine Art')
     info=[('N° dossier ESI',r.get('dossier')),('Client',r.get('client')),('Lieu du constat',r.get('lieu')),('Opérateur',r.get('operateur')),('Date du constat',str(r.get('created_at',''))[:10]),('Statut',r.get('statut')),('Référence du constat',r.get('id'))]
+    if r.get('target_esi'): info.insert(2,('Rattachement',str(r.get('target_kind'))+' : '+str(r.get('target_label'))))
     t=Table([[p(k,label),p(v)] for k,v in info],colWidths=[132,width-144]); t.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),PALE),('GRID',(0,0),(-1,-1),.5,LINE),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),9),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     story=[p('IDENTIFICATION DU CONSTAT',heading),p(r.get('titre'),title),t,Spacer(1,18),p('RELEVÉ PHOTOGRAPHIQUE',heading),p(f'{len(photos)} photographie(s) dans cet export'+(f' — filtre : {category}' if category else ' — toutes catégories'))]
     counts=Counter(x['categorie'] for x in photos)

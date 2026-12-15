@@ -61,6 +61,53 @@ def jpeg(im, size, quality):
     im=ImageOps.exif_transpose(im).convert('RGB'); im.thumbnail((size,size),Image.Resampling.LANCZOS)
     out=BytesIO(); im.save(out,'JPEG',quality=quality,optimize=True); return out.getvalue()
 
+def dossier_items(dossier, client):
+    if not dossier or not client: return []
+    rows=[]
+    while True:
+        batch=db('GET','articles',f'select=esi_id,article_no,source_module,type_objet,reference,description,dossier,client,raw_json,dernier_colis&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
+        rows.extend(batch)
+        if len(batch)<200: break
+    result=[]
+    for raw in rows:
+        if str(raw.get('client') or '').strip().casefold()!=client.strip().casefold(): continue
+        a=current_app.extensions['constats_article_public'](raw)
+        if a['categorie_metier'] not in ('ARTICLE','PRE-PACKING'): continue
+        result.append(dict(esi_id=a['esi_id'],kind=a['categorie_metier'],reference=a.get('reference') or '',description=a.get('description') or '',members=current_app.extensions['constats_members'](raw) if a['categorie_metier']=='PRE-PACKING' else []))
+    return result
+
+@bp.get('/constats/objets')
+def objects():
+    return jsonify([ {k:v for k,v in a.items() if k!='members'} for a in dossier_items(request.args.get('dossier','').strip(),request.args.get('client','').strip()) ])
+
+def target_fields(fields):
+    target=request.form.get('target_esi','').strip()
+    if not target:
+        if request.form.get('target_mode')!='libre': abort(400, 'Choisissez un Article ou Pre-packing, ou Constat libre.')
+        return {'target_esi':None,'target_kind':None,'target_label':None,'member_esi_ids':[]}
+    items=dossier_items(fields['dossier'],fields['client'])
+    a=next((x for x in items if x['esi_id']==target),None)
+    if not a: abort(400,'Objet incompatible avec le dossier ou le client.')
+    valid={x['esi_id'] for x in items if x['kind']=='ARTICLE'}
+    return dict(target_esi=target,target_kind=a['kind'],target_label=' · '.join(filter(None,[target,a['reference'],a['description']])),member_esi_ids=[m for m in a['members'] if m in valid])
+
+def article_history(ids):
+    # Batch lookup, including membership captured at the time of linking.
+    result={x:[] for x in ids}
+    for start in range(0,len(ids),40):
+        chunk=ids[start:start+40]
+        quoted=','.join('"'+x.replace('\\','\\\\').replace('"','\\"')+'"' for x in chunk)
+        cond='or=(target_esi.in.('+quoted+'),member_esi_ids.ov.{'+quoted+'})'
+        offset=0
+        while True:
+            batch=db('GET','esi_constats','select=id,titre,statut,created_at,finished_at,target_esi,target_kind,member_esi_ids,owner_id&'+q(cond).replace('%3D','=',1)+f'&order=created_at.desc,id.asc&limit=200&offset={offset}') or []
+            for r in batch:
+                for key in set([r.get('target_esi')]+(r.get('member_esi_ids') or [])) & set(chunk):
+                    result[key].append(dict(id=r['id'],titre=r['titre'],statut=r['statut'],date=r.get('finished_at') or r['created_at'],indirect=key!=r.get('target_esi'),url=url_for('constats.detail',rid=r['id']) if manager() or r['owner_id']==uid() else (url_for('constats.portal_detail',rid=r['id']) if os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1' else None)))
+            offset+=len(batch)
+            if len(batch)<200: break
+    return result
+
 @bp.route('/constats',methods=['GET','POST'])
 def home():
     if request.method=='POST':
@@ -68,11 +115,12 @@ def home():
         if not fields['dossier'] or not fields['titre']: abort(400)
         operator=request.form.get('operator','').strip()[:150] if g.esi_user['profil']=='OPERATEUR' else ' '.join(filter(None,[g.esi_user.get('prenom'),g.esi_user.get('nom')]))
         if not operator: abort(400)
+        fields.update(target_fields(fields))
         rid=str(uuid.uuid4()); db('POST','esi_constats','',[dict(fields,id=rid,owner_id=uid(),operateur=operator)])
         return redirect(url_for('constats.detail',rid=rid))
     query='order=created_at.desc&limit=200'+('' if manager() else '&owner_id=eq.'+q(uid()))
     rows=db('GET','esi_constats',query) or []
-    return render_template('constats.html',reports=rows,csrf=csrf(),operator=g.esi_user['profil']=='OPERATEUR')
+    return render_template('constats.html',reports=rows,csrf=csrf(),operator=g.esi_user['profil']=='OPERATEUR',prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')})
 
 @bp.get('/constats/<uuid:rid>')
 def detail(rid):
