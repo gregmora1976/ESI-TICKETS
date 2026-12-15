@@ -114,23 +114,9 @@ def finish(rid):
 
 @bp.get('/constats/<uuid:rid>/pdf')
 def export(rid):
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image as RImage, PageBreak
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.pagesizes import A4
-    from xml.sax.saxutils import escape
+    from pathlib import Path
+    from .pdf import build_pdf
     r=get_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
     if cat: ps=[p for p in ps if p['categorie']==cat]
-    out=BytesIO(); styles=getSampleStyleSheet(); story=[]
-    def para(text,style='Normal'): return Paragraph(escape(str(text)),styles[style])
-    story.extend([para('ESI FINE ART — CONSTAT PHOTOGRAPHIQUE','Title'),para(r['titre'],'Heading1')])
-    for key in ('dossier','client','lieu','operateur','created_at','statut','observations'): story.extend([para(key.capitalize()+' : '+str(r.get(key) or '')),Spacer(1,8)])
-    story.append(para(f'{len(ps)} photographies — version PDF réduite. Originaux disponibles dans ESI CONSTATS.'))
-    story.append(para(request.url_root.rstrip('/')+url_for('constats.detail',rid=rid)))
-    for i,p in enumerate(ps):
-        if i%2==0: story.append(PageBreak())
-        data=storage('GET',f"{rid}/{p['id']}-pdf.jpg"); im=Image.open(BytesIO(data)); w,h=im.size; scale=min(440/w,300/h)
-        story.extend([para(f"Photo {i+1} — {p['categorie']}"),RImage(BytesIO(data),width=w*scale,height=h*scale),Spacer(1,10)])
-    def footer(canvas,doc):
-        canvas.setFont('Helvetica',9); canvas.drawString(40,25,'ESI CONSTATS | PDF optimise'); canvas.drawRightString(555,25,str(doc.page))
-    SimpleDocTemplate(out,pagesize=A4,topMargin=35,bottomMargin=40).build(story,onFirstPage=footer,onLaterPages=footer); out.seek(0)
+    out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',request.url_root.rstrip('/')+url_for('constats.detail',rid=rid),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
