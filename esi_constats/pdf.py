@@ -1,6 +1,7 @@
 """Rapport photographique ESI : copies optimisées, jamais les originaux."""
 from io import BytesIO
 from collections import Counter
+from datetime import datetime
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -10,6 +11,23 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 from PIL import Image as PILImage
 
 NAVY=colors.HexColor('#09253c'); CYAN=colors.HexColor('#0d8cc2'); PALE=colors.HexColor('#f2f7fa'); LINE=colors.HexColor('#d3dee5')
+
+def _format_fr_date(value):
+    raw=str(value or '').strip()
+    if not raw: return '—'
+    raw=raw.replace('Z','+00:00')
+    for candidate in (raw, raw[:19], raw[:10]):
+        try:
+            dt=datetime.fromisoformat(candidate)
+            return dt.strftime('%d/%m/%Y')
+        except Exception:
+            pass
+    return raw[:10]
+
+def _constat_reference(r):
+    dossier=str(r.get('dossier') or '').strip() or 'SANS-DOSSIER'
+    rid=str(r.get('id') or '').replace('-','').upper()
+    return f"CT-{dossier}-{rid[:8]}"
 
 def build_pdf(r, photos, load_photo, logo_path, url, category=''):
     out=BytesIO(); w,h=A4; width=w-72
@@ -27,8 +45,9 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
         c.setStrokeColor(LINE); c.setLineWidth(.6); c.line(36,43,w-36,43)
         c.setFillColor(NAVY); c.setFont('Helvetica',8); c.drawString(36,29,'ESI FINE ART  |  PDF optimisé — originaux en ligne'); c.drawRightString(w-36,29,f'Page {doc.page}')
     doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=36,rightMargin=36,topMargin=110,bottomMargin=58,title='Constat photographique - '+str(r.get('titre','')),author='ESI Fine Art')
-    info=[('N° dossier ESI',r.get('dossier')),('Client',r.get('client')),('Lieu du constat',r.get('lieu')),('Opérateur',r.get('operateur')),('Date du constat',str(r.get('created_at',''))[:10]),('Statut',r.get('statut')),('Référence du constat',r.get('id'))]
-    if r.get('target_esi'): info.insert(2,('Rattachement',str(r.get('target_kind'))+' : '+str(r.get('target_label'))))
+    info=[('N° dossier ESI',r.get('dossier')),('Client',r.get('client')),('Lieu du constat',r.get('lieu')),('Opérateur',r.get('operateur')),('Date du constat',_format_fr_date(r.get('finished_at') or r.get('created_at'))),('Référence du constat',_constat_reference(r))]
+    if r.get('target_esi'):
+        info.insert(2,(str(r.get('target_kind') or 'ÉLÉMENT').upper(),r.get('target_label')))
     t=Table([[p(k,label),p(v)] for k,v in info],colWidths=[132,width-144]); t.setStyle(TableStyle([('BACKGROUND',(0,0),(0,-1),PALE),('GRID',(0,0),(-1,-1),.5,LINE),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),9),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
     story=[p('IDENTIFICATION DU CONSTAT',heading),p(r.get('titre'),title),t,Spacer(1,18),p('RELEVÉ PHOTOGRAPHIQUE',heading),p(f'{len(photos)} photographie(s) dans cet export'+(f' — filtre : {category}' if category else ' — toutes catégories'))]
     counts=Counter(x['categorie'] for x in photos)

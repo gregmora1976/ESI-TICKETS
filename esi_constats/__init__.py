@@ -21,6 +21,11 @@ def csrf():
     if not session.get('constats_csrf'): session['constats_csrf'] = secrets.token_urlsafe(32)
     return session['constats_csrf']
 
+def constat_ref(report):
+    dossier=str(report.get('dossier') or '').strip() or 'SANS-DOSSIER'
+    rid=str(report.get('id') or '').replace('-','').upper()
+    return f'CT-{dossier}-{rid[:8]}'
+
 @bp.before_request
 def guard():
     if request.endpoint in {'constats.portal','constats.portal_detail','constats.portal_image','constats.portal_export'}:
@@ -65,7 +70,7 @@ def dossier_items(dossier, client):
     if not dossier or not client: return []
     rows=[]
     while True:
-        batch=db('GET','articles',f'select=esi_id,article_no,source_module,type_objet,reference,description,dossier,client,projet,ref_caisse,longueur_cm,largeur_cm,hauteur_cm,poids_kg,lieu_stockage,statut_logistique,raw_json,dernier_colis&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
+        batch=db('GET','articles',f'select=esi_id,article_no,source_module,type_objet,reference,description,dossier,client,raw_json,dernier_colis&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
         rows.extend(batch)
         if len(batch)<200: break
     result=[]
@@ -73,38 +78,12 @@ def dossier_items(dossier, client):
         if str(raw.get('client') or '').strip().casefold()!=client.strip().casefold(): continue
         a=current_app.extensions['constats_article_public'](raw)
         if a['categorie_metier'] not in ('ARTICLE','PRE-PACKING'): continue
-        item = {k:a.get(k) for k in ('esi_id','reference','description','dossier','client','projet','ref_caisse','longueur_cm','largeur_cm','hauteur_cm','poids_kg','lieu_stockage','statut_logistique','dernier_colis','type_colis','oeuvre_reference','artiste','oeuvre_titre','oeuvre_technique','partie_label','parent_esi','charge_projet')}
-        item.update(kind=a['categorie_metier'], members=current_app.extensions['constats_members'](raw) if a['categorie_metier']=='PRE-PACKING' else [], has_photo=bool((raw.get('raw_json') or {}).get('photo_storage_path')))
-        result.append(item)
+        result.append(dict(esi_id=a['esi_id'],kind=a['categorie_metier'],reference=a.get('reference') or '',description=a.get('description') or '',members=current_app.extensions['constats_members'](raw) if a['categorie_metier']=='PRE-PACKING' else []))
     return result
 
 @bp.get('/constats/objets')
 def objects():
-    items = dossier_items(request.args.get('dossier','').strip(),request.args.get('client','').strip())
-    by_id = {a['esi_id']:a for a in items if a['kind']=='ARTICLE'}
-    try:
-        history = article_history([a['esi_id'] for a in items])
-    except Exception:
-        current_app.logger.exception('Historique constats indisponible dans le selecteur')
-        history = None
-    for a in items:
-        a['member_details'] = [{k:by_id[m].get(k) for k in ('esi_id','reference','description','projet','oeuvre_reference')} for m in a['members'] if m in by_id]
-        if history is not None:
-            done = [c for c in history.get(a['esi_id'],[]) if c['statut']=='Terminé']
-            a['constats_count'] = len(done)
-            a['constats_last'] = max((c['date'] for c in done),default=None)
-        if a['has_photo']:
-            a['photo_url'] = url_for('constats.object_photo',esi_id=a['esi_id'],dossier=a['dossier'],client=a['client'])
-    return jsonify(items)
-
-@bp.get('/constats/objets/<esi_id>/photo')
-def object_photo(esi_id):
-    dossier=request.args.get('dossier','').strip(); client=request.args.get('client','').strip()
-    if not dossier or not client: abort(404)
-    rows=db('GET','articles',f'select=esi_id,dossier,client,raw_json&esi_id=eq.{q(esi_id)}&dossier=eq.{q(dossier)}&limit=1') or []
-    if not rows or str(rows[0].get('client') or '').strip().casefold()!=client.casefold(): abort(404)
-    if not (rows[0].get('raw_json') or {}).get('photo_storage_path'): abort(404)
-    return current_app.view_functions['api_article_photo'](esi_id)
+    return jsonify([ {k:v for k,v in a.items() if k!='members'} for a in dossier_items(request.args.get('dossier','').strip(),request.args.get('client','').strip()) ])
 
 def target_fields(fields):
     target=request.form.get('target_esi','').strip()
@@ -115,7 +94,7 @@ def target_fields(fields):
     a=next((x for x in items if x['esi_id']==target),None)
     if not a: abort(400,'Objet incompatible avec le dossier ou le client.')
     valid={x['esi_id'] for x in items if x['kind']=='ARTICLE'}
-    return dict(target_esi=target,target_kind=a['kind'],target_label=' · '.join(filter(None,[target,a.get('reference'),a.get('description')])),member_esi_ids=[m for m in a['members'] if m in valid])
+    return dict(target_esi=target,target_kind=a['kind'],target_label=' · '.join(filter(None,[target,a['reference'],a['description']])),member_esi_ids=[m for m in a['members'] if m in valid])
 
 def article_history(ids):
     # Batch lookup, including membership captured at the time of linking.
@@ -196,7 +175,7 @@ def export(rid):
     r=get_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
     if cat: ps=[p for p in ps if p['categorie']==cat]
     out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',request.url_root.rstrip('/')+url_for('constats.detail',rid=rid),cat)
-    return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
+    return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'{constat_ref(r)}.pdf')
 
 
 # Read-only internal test portal. Never use these routes for external accounts.
@@ -250,4 +229,4 @@ def portal_export(rid):
     r=portal_report(rid); ps=photos(rid); cat=''
     if not ps: abort(400)
     out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
-    return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
+    return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'{constat_ref(r)}.pdf')
