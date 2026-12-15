@@ -13855,6 +13855,9 @@ def api_update_status(ticket_id):
     if not ticket:
         return jsonify({'error': 'Ticket introuvable'}), 404
 
+    if _is_deco_ticket(ticket) and ticket.get('caisserieId'):
+        return jsonify(error='Statut gere par Atelier CAISSERIE.'), 409
+
     ancien_statut = _as_text(ticket.get('status')).strip()
 
     data = request.get_json(silent=True) or {}
@@ -16780,8 +16783,61 @@ ESI_SECURITY = register_security(
 from esi_devis.routes import devis_bp
 app.extensions['esi_fabrication_ticket'] = create_fabrication_ticket
 app.register_blueprint(devis_bp)
+def sync_caisserie_ticket(caisse, debit=None):
+    """Synchronise uniquement une caisse DECO issue d'un ticket, sans toucher aux fichiers."""
+    cid = str(caisse.get('id') or '')
+    if not cid.startswith('TICKET-'):
+        return False
+    tid = cid[len('TICKET-'):]
+    ticket = load_ticket(tid)
+    if not ticket or not _is_deco_ticket(ticket):
+        return False
+    if str(caisse.get('numero_dossier') or '') != str(ticket.get('dossier') or '') or str(caisse.get('numero_colis') or '') != str(ticket.get('ref') or ''):
+        raise RuntimeError('Reference Packing incoherente avec le ticket.')
+    mapping = {'A créer': ('En cours', 'Planifiée' if caisse.get('date_prevue') else 'À planifier'),
+               'En cours': ('En cours', 'En fabrication'), 'Caisse prête': ('Terminé', 'Disponible'),
+               'Annulée': ('Annulé', 'Annulée')}
+    atelier = caisse.get('statut')
+    if atelier not in mapping:
+        raise RuntimeError('Statut atelier inconnu.')
+    status, fabrication = mapping[atelier]
+    before = dict(ticket)
+    old_fiche = dict(ticket.get('fiche') or {})
+    fiche = dict(old_fiche)
+    ticket.update(status=status, etatFabrication=fabrication, caisserieId=cid,
+                  caisserieStatut=atelier, dateFabrication=caisse.get('date_prevue') or '')
+    if atelier == 'Caisse prête':
+        if not debit or not debit.get('ok'):
+            raise RuntimeError('Debit indisponible : synchronisation de la caisse prete impossible.')
+        ext = debit.get('dims_ext') or {}
+        values = [ext.get(k) for k in ('longueur','largeur','hauteur')]
+        if not all(isinstance(v,(int,float)) and v > 0 for v in values):
+            raise RuntimeError('Dimensions exterieures invalides.')
+        fiche.update(zip(('longueur','largeur','hauteur'), (str(v) for v in values)))
+        fiche['dimensionsExt'] = ' x '.join(str(v) for v in values)
+        fiche['typeCaisseFiche'] = str(caisse.get('type_caisse') or '')
+        for dest, src in (('prixAchat','prix_achat'),('prixCession','prix_cession')):
+            if caisse.get(src) not in ('', None):
+                fiche[dest] = str(caisse[src])
+        ticket['fiche'] = fiche
+        if not ticket.get('termineAt') or before.get('status') != 'Terminé':
+            ticket['termineAt'] = caisse.get('updated_at') or datetime.now().isoformat()
+    if ticket == before:
+        return False
+    ticket['updatedAt'] = datetime.now().isoformat()
+    # Fiche puis ticket : si une ecriture echoue, la reconciliation pourra la rejouer.
+    if fiche != old_fiche:
+        supabase_rest_request('POST','fiches','on_conflict=ticket_id',[_fiche_to_db_row(tid,fiche)],prefer='resolution=merge-duplicates,return=minimal')
+    _ensure_packing_article_record(ticket)
+    # Ne pas utiliser save_ticket : cette fonction remplace aussi les pieces jointes.
+    safe_tid = urllib.parse.quote(tid,safe='')
+    supabase_rest_request('PATCH','tickets',f'id=eq.{safe_tid}',
+        {'status':status,'updated_at':ticket['updatedAt'],'raw_json':ticket},prefer='return=minimal')
+    return True
+
 from esi_caisserie.routes import bp as caisserie_bp
 app.extensions['esi_caisserie_load_ticket'] = load_ticket
+app.extensions['esi_caisserie_sync_ticket'] = sync_caisserie_ticket
 app.register_blueprint(caisserie_bp)
 
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
