@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESI Caisserie</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='esi_caisserie/' + 'style.css') }}">
+  <title>ESI Tickets – Caisserie</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='esi_caisserie/' + 'style.css') }}?v=2">
 
 <style>
   /* Champs en bleu - palette ESI */
@@ -37,20 +37,14 @@
 </head>
 <body data-page="{{ active|default('') if caisserie_db_ready else '' }}">
 <header class="topbar">
-  <a href="/caisserie" class="brand"><img src="{{ url_for('static', filename='esi_caisserie/' + 'logo_esi.png') }}" class="logo-img" alt="ESI"><div><strong>ESI Caisserie</strong><span>Fabrication • Devis • Planning</span></div></a>
-  <nav>
-    <a href="/caisserie/demandes">Demandes</a>
-    <a class="{{ 'active' if active=='devis' else '' }}" href="/caisserie/devis">Devis</a>
-    <a class="{{ 'active' if active=='caisserie' else '' }}" href="/caisserie">Caisserie</a>
-    <a class="{{ 'active' if active=='planning' else '' }}" href="/caisserie/planning">Planning</a>
-    <a class="{{ 'active' if active=='modeles' else '' }}" href="/caisserie/modeles-caisses">Modèles</a>
-    <a class="{{ 'active' if active=='superviseur' else '' }}" href="/caisserie/superviseur">Superviseur</a>
-  {% if g.esi_user.profil == "ADMIN" %}<a href="/demandeur">ESI-TICKETS</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.get('esi_csrf', '') }}"><button type="submit">Déconnexion</button></form></nav>
+  <div class="brand-row"><a href="/caisserie" class="brand"><img src="/static/logo.png" class="logo-img" alt="ESI"><div><span class="eyebrow">ESI TICKETS</span><strong>GESTION CAISSERIE</strong></div></a>
+  <div class="account-actions">{% if g.esi_user.profil == "ADMIN" %}<a class="button-link" href="/demandeur">Retour ESI-TICKETS</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.get('esi_csrf', '') }}"><button type="submit">Déconnexion</button></form></div></div>
+  {% include 'caisserie_module/navigation.html' %}
 </header>
 <main class="container">
   {% if not caisserie_db_ready %}<div class="panel"><h2>Configuration de la base CAISSERIE requise</h2><p>Renseigner les deux variables d'environnement CAISSERIE dans Render. L'onglet Demandes reste accessible.</p></div>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<script src="{{ url_for('static', filename='esi_caisserie/' + 'app.js') }}"></script>
+<script src="{{ url_for('static', filename='esi_caisserie/' + 'app.js') }}?v=2"></script>
 </body>
 </html>

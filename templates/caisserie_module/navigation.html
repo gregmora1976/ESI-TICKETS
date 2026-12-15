@@ -1,0 +1,5 @@
+<nav class="caisserie-nav" aria-label="Navigation caisserie">
+{% for key, label, href in [('demandes','DEMANDES','/caisserie/demandes'),('devis','DEVIS','/caisserie/devis'),('caisserie','ATELIER','/caisserie'),('planning','PLANNING','/caisserie/planning'),('superviseur','SUPERVISEUR','/caisserie/superviseur'),('modeles','MODÈLES','/caisserie/modeles-caisses')] %}
+<a href="{{ href }}" class="{{ 'active' if active == key else '' }}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
