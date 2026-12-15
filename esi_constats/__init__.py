@@ -23,6 +23,9 @@ def csrf():
 
 @bp.before_request
 def guard():
+    if request.endpoint in {'constats.portal','constats.portal_detail','constats.portal_image','constats.portal_export'}:
+        if not getattr(g,'esi_user',None) or g.esi_user.get('profil') not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','CAISSERIE') or os.getenv('ESI_CONSTATS_PORTAL_TEST','1') != '1' or request.method not in ('GET','HEAD','OPTIONS'): abort(403)
+        return
     if not getattr(g,'esi_user',None) or g.esi_user['profil'] not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR'): abort(403)
     if request.method == 'POST' and not hmac.compare_digest(str(request.headers.get('X-Constats-CSRF') or request.form.get('csrf') or ''),csrf()): abort(403)
 
@@ -119,4 +122,49 @@ def export(rid):
     r=get_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
     if cat: ps=[p for p in ps if p['categorie']==cat]
     out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',request.url_root.rstrip('/')+url_for('constats.detail',rid=rid),cat)
+    return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
+
+
+# Read-only internal test portal. Never use these routes for external accounts.
+def portal_report(rid):
+    rows=db('GET','esi_constats','id=eq.'+q(rid)) or []
+    if not rows: abort(404)
+    return rows[0]
+
+@bp.get('/constats/espace-client')
+def portal():
+    rows=[]
+    while True:
+        batch=db('GET','esi_constats',f'order=created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
+        rows.extend(batch)
+        if len(batch)<200: break
+    return render_template('constats_portal.html',reports=rows)
+
+@bp.get('/constats/espace-client/<uuid:rid>')
+def portal_detail(rid):
+    return render_template('constats_portal_detail.html',r=portal_report(rid),photos=photos(rid),categories=CATEGORIES)
+
+@bp.get('/constats/espace-client/<uuid:rid>/photo/<uuid:pid>/<kind>')
+def portal_image(rid,pid,kind):
+    portal_report(rid)
+    if kind not in ('original','thumb'): abort(404)
+    rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
+    if not rows: abort(404)
+    p=rows[0]; path=p['original_path'] if kind=='original' else f'{rid}/{pid}-thumb.jpg'
+    return send_file(BytesIO(storage('GET',path)),mimetype=p['mime'] if kind=='original' else 'image/jpeg')
+
+@bp.get('/constats/espace-client/<uuid:rid>/pdf')
+def portal_export(rid):
+    from pathlib import Path
+    from .pdf import build_pdf
+    r=portal_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
+    if cat:
+        if cat not in CATEGORIES: abort(400)
+        ps=[p for p in ps if p['categorie']==cat]
+    if 'ids' in request.args:
+        try: ids={str(uuid.UUID(x)) for x in request.args['ids'].split(',')}
+        except ValueError: abort(400)
+        ps=[p for p in ps if str(p['id']) in ids]
+    if not ps: abort(400)
+    out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'constat-{rid}.pdf')
