@@ -1,0 +1,350 @@
+{% set active='modeles' %}{% extends "caisserie_module/base.html" %}{% block content %}
+<div class="page-title"><h1>Modèles de caisses</h1><p>Création et modification des calculs de débit matière.</p></div>
+
+<section class="panel">
+  <div class="filters">
+    <input id="modelName" placeholder="Nom du type de caisse, ex : PLEINE CP TYPE 17">
+    <button onclick="newModel()">Nouveau</button>
+    <button onclick="duplicateModel()">Dupliquer</button>
+    <button onclick="deleteModel()" class="danger">Supprimer</button>
+    <button onclick="saveModel()" class="primary">Enregistrer le modèle</button>
+  </div>
+
+  <div class="box modeles-box">
+    <h3>Types enregistrés</h3>
+    <div id="modelsList" class="list"></div>
+  </div>
+
+  <h3>Lignes de débit</h3>
+  <p class="small">Exemples : <b>Longueur intérieure</b>, <b>Largeur intérieure</b>, <b>Hauteur intérieure + Épaisseur plateau + Épaisseur chemin extérieur</b>.</p>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Famille</th>
+        <th>Pièce</th>
+        <th>Qté</th>
+        <th>Formule longueur</th>
+        <th>Formule largeur / haut</th>
+        <th>Épaisseur</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="linesBody"></tbody>
+  </table>
+
+  <button onclick="addLine()">+ Ajouter ligne</button>
+
+  <h3>Test rapide</h3>
+  <div class="filters">
+    <input id="testL" type="number" placeholder="Longueur L" value="120">
+    <input id="testW" type="number" placeholder="Largeur W" value="80">
+    <input id="testH" type="number" placeholder="Hauteur H" value="100">
+    <button onclick="testDebit()">Tester le débit</button>
+  </div>
+  <div id="testResult"></div>
+
+  <div class="box variables-bottom">
+    <h3>Variables</h3>
+    <p class="small">Variables utilisables : <b>L</b>, <b>W</b>, <b>H</b> + celles ci-dessous.</p>
+    <div id="variablesBox"></div>
+    <button onclick="addVariable()">+ Ajouter variable</button>
+  </div>
+</section>
+
+<script>
+let MODELS = [];
+let CURRENT_ID = null;
+let VARIABLES = {};
+let LINES = [];
+
+async function api(url,opt){const r=await fetch(url,opt);return await r.json();}
+
+function defaultModel(){
+  CURRENT_ID = null;
+  document.getElementById('modelName').value = '';
+  VARIABLES = {B4:10, C4:1.5, D4:4, E4:1.5, C5:1, E5:2.7, EXT_L:'L+E4+E4+E5+E5', EXT_W:'W+E4+E4+E5+E5', EXT_H:'H+E4+E4+E5+B4'};
+  LINES = [
+    {famille:'CP', piece:'PLATEAU', formule_quantite:'1', formule_longueur:'L', formule_largeur:'W', formule_epaisseur:'C4'},
+    {famille:'CP', piece:'COUVERCLE', formule_quantite:'1', formule_longueur:'L+E5+E5+C5+C5', formule_largeur:'W+E5+E5+C5+C5', formule_epaisseur:'C5'},
+    {famille:'CP', piece:'COTES', formule_quantite:'2', formule_longueur:'L+E5+E5+C5+C5', formule_largeur:'H+C4+D4', formule_epaisseur:'C5'},
+    {famille:'CP', piece:'BOUTS', formule_quantite:'2', formule_longueur:'W', formule_largeur:'H+C4+D4', formule_epaisseur:'C5'},
+    {famille:'BARRES', piece:'SEMELLES', formule_quantite:'4', formule_longueur:'W+E5+E5+C5+C5', formule_largeur:'5', formule_epaisseur:'B4'}
+  ];
+  renderEditor();
+}
+
+function newModel(){
+  CURRENT_ID = null;
+  document.getElementById('modelName').value = 'NOUVEAU TYPE';
+  VARIABLES = {};
+  LINES = [];
+  renderEditor();
+  document.getElementById('modelName').focus();
+}
+
+function duplicateModel(){
+  const currentName = document.getElementById('modelName').value.trim();
+
+  if(!currentName){
+    alert('Sélectionne d’abord un modèle à dupliquer.');
+    return;
+  }
+
+  CURRENT_ID = null;
+
+  document.getElementById('modelName').value = currentName + ' - COPIE';
+
+  VARIABLES = JSON.parse(JSON.stringify(VARIABLES || {}));
+  LINES = JSON.parse(JSON.stringify(LINES || []));
+
+  renderEditor();
+  document.getElementById('modelName').focus();
+
+  alert('Modèle dupliqué. Change le nom et les valeurs, puis clique sur Enregistrer le modèle.');
+}
+
+async function loadModels(){
+  MODELS = await api('/api/caisserie/types-caisses');
+  renderModels();
+  if(!CURRENT_ID) defaultModel();
+}
+
+function renderModels(){
+  const box = document.getElementById('modelsList');
+  box.innerHTML = MODELS.map(m => `
+    <div class="card" data-model-id="${esc(m.id)}">
+      <h4>${esc(m.nom)}</h4>
+      <p>${m.actif ? 'Actif' : 'Inactif'}</p>
+    </div>
+  `).join('') || '<div class="empty">Aucun modèle enregistré</div>';
+  box.querySelectorAll('[data-model-id]').forEach(el=>el.addEventListener('click',()=>loadModel(el.dataset.modelId)));
+}
+
+async function loadModel(id){
+  const m = await api('/api/caisserie/types-caisses/' + encodeURIComponent(id));
+  CURRENT_ID = m.id;
+  document.getElementById('modelName').value = m.nom || '';
+  VARIABLES = m.variables || {};
+  LINES = m.lignes || [];
+  renderEditor();
+}
+
+function renderEditor(){
+  renderVariables();
+  renderLines();
+}
+
+function variableLabel(k){
+  const labels = {
+    B4:'Hauteur semelle',
+    C4:'Épaisseur plateau',
+    D4:'Épaisseur chemin extérieur',
+    E4:'Épaisseur habillage',
+    C5:'Épaisseur couvercle',
+    E5:'Épaisseur barre',
+    EXT_L:'Longueur extérieure',
+    EXT_W:'Largeur extérieure',
+    EXT_H:'Hauteur extérieure'
+  };
+  return labels[k] || k;
+}
+
+function formulaToDisplay(value){
+  let txt = String(value || '');
+  const labels = {
+    B4:'Hauteur semelle',
+    C4:'Épaisseur plateau',
+    D4:'Épaisseur chemin extérieur',
+    E4:'Épaisseur habillage',
+    C5:'Épaisseur couvercle',
+    E5:'Épaisseur barre',
+    L:'Longueur intérieure',
+    W:'Largeur intérieure',
+    H:'Hauteur intérieure',
+    EXT_L:'Longueur extérieure',
+    EXT_W:'Largeur extérieure',
+    EXT_H:'Hauteur extérieure'
+  };
+  Object.entries(labels)
+    .sort((a,b) => b[0].length - a[0].length)
+    .forEach(([code,label]) => {
+      txt = txt.replace(new RegExp(`\\b${code}\\b`, 'g'), label);
+    });
+  return txt;
+}
+
+function formulaToInternal(value){
+  let txt = String(value || '');
+  const codes = {
+    'Hauteur semelle':'B4',
+    'Épaisseur plateau':'C4',
+    'Epaisseur plateau':'C4',
+    'Épaisseur chemin extérieur':'D4',
+    'Epaisseur chemin extérieur':'D4',
+    'Épaisseur habillage':'E4',
+    'Epaisseur habillage':'E4',
+    'Épaisseur couvercle':'C5',
+    'Epaisseur couvercle':'C5',
+    'Épaisseur barre':'E5',
+    'Epaisseur barre':'E5',
+    'Longueur intérieure':'L',
+    'Longueur interieure':'L',
+    'Largeur intérieure':'W',
+    'Largeur interieure':'W',
+    'Hauteur intérieure':'H',
+    'Hauteur interieure':'H',
+    'Longueur extérieure':'EXT_L',
+    'Longueur exterieure':'EXT_L',
+    'Largeur extérieure':'EXT_W',
+    'Largeur exterieure':'EXT_W',
+    'Hauteur extérieure':'EXT_H',
+    'Hauteur exterieure':'EXT_H'
+  };
+  Object.entries(codes)
+    .sort((a,b) => b[0].length - a[0].length)
+    .forEach(([label,code]) => {
+      txt = txt.replaceAll(label, code);
+    });
+  return txt;
+}
+
+function updateLineFormula(index, key, value){
+  LINES[index][key] = formulaToInternal(value);
+}
+
+function renderVariables(){
+  const box = document.getElementById('variablesBox');
+  box.innerHTML = Object.entries(VARIABLES).map(([k,v]) => `
+    <div class="filters">
+      <input value="${esc(variableLabel(k))}" readonly>
+      <input value="${esc(v)}" data-var-key="${esc(k)}">
+      <button data-delete-key="${esc(k)}">×</button>
+    </div>
+  `).join('');
+  box.querySelectorAll('[data-var-key]').forEach(el=>el.addEventListener('change',()=>{VARIABLES[el.dataset.varKey]=el.value;}));
+  box.querySelectorAll('[data-delete-key]').forEach(el=>el.addEventListener('click',()=>deleteVariable(el.dataset.deleteKey)));
+}
+
+function renameVariable(oldKey, newKey){
+  newKey = (newKey || '').trim();
+  if(!newKey || newKey === oldKey) return;
+  VARIABLES[newKey] = VARIABLES[oldKey];
+  delete VARIABLES[oldKey];
+  renderVariables();
+}
+
+function deleteVariable(k){
+  delete VARIABLES[k];
+  renderVariables();
+}
+
+function addVariable(){
+  let name = prompt('Nom de la variable ? Ex : B4');
+  if(!name) return;
+  name=name.trim();
+  if(!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)||['constructor','prototype'].includes(name)){alert('Nom de variable invalide');return;}
+  VARIABLES[name] = 0;
+  renderVariables();
+}
+
+function renderLines(){
+  const body = document.getElementById('linesBody');
+  body.innerHTML = LINES.map((l,i) => `
+    <tr>
+      <td><input value="${esc(l.famille||'')}" onchange="LINES[${i}].famille=this.value"></td>
+      <td><input value="${esc(l.piece||'')}" onchange="LINES[${i}].piece=this.value"></td>
+      <td><input value="${esc(formulaToDisplay(l.formule_quantite||l.quantite||'1'))}" onchange="updateLineFormula(${i}, 'formule_quantite', this.value)"></td>
+      <td><input value="${esc(formulaToDisplay(l.formule_longueur||''))}" onchange="updateLineFormula(${i}, 'formule_longueur', this.value)"></td>
+      <td><input value="${esc(formulaToDisplay(l.formule_largeur||''))}" onchange="updateLineFormula(${i}, 'formule_largeur', this.value)"></td>
+      <td><input value="${esc(formulaToDisplay(l.formule_epaisseur||''))}" onchange="updateLineFormula(${i}, 'formule_epaisseur', this.value)"></td>
+      <td><button onclick="removeLine(${i})">×</button></td>
+    </tr>
+  `).join('');
+}
+
+function addLine(){
+  LINES.push({famille:'CP', piece:'', formule_quantite:'1', formule_longueur:'L', formule_largeur:'W', formule_epaisseur:'C4'});
+  renderLines();
+}
+
+function removeLine(i){
+  LINES.splice(i,1);
+  renderLines();
+}
+
+async function deleteModel(){
+
+  if(!CURRENT_ID){
+    alert('Sélectionne un modèle à supprimer.');
+    return;
+  }
+
+  const nom = document.getElementById('modelName').value || CURRENT_ID;
+
+  if(!confirm(`Supprimer le modèle "${nom}" ?`)){
+    return;
+  }
+
+  const res = await fetch('/api/caisserie/types-caisses/' + encodeURIComponent(CURRENT_ID),{
+    method:'DELETE'
+  });
+
+  if(!res.ok){
+    alert('Erreur lors de la suppression');
+    return;
+  }
+
+  alert('Modèle supprimé');
+
+  CURRENT_ID = null;
+  document.getElementById('modelName').value = '';
+
+  VARIABLES = {};
+  LINES = [];
+
+  renderEditor();
+
+  await loadModels();
+}
+
+async function saveModel(){
+  const nom = document.getElementById('modelName').value.trim();
+  if(!nom){ alert('Nom obligatoire'); return; }
+
+  const payload = {nom, variables: VARIABLES, lignes: LINES, actif: true};
+  let res;
+  if(CURRENT_ID){
+    res = await api('/api/caisserie/types-caisses/' + encodeURIComponent(CURRENT_ID), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  } else {
+    res = await api('/api/caisserie/types-caisses', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    CURRENT_ID = res.id;
+  }
+  if(res.error){ alert(res.error); return; }
+  alert('Modèle enregistré');
+  await loadModels();
+}
+
+async function testDebit(){
+  if(!CURRENT_ID){
+    alert('Enregistre d’abord le modèle pour le tester.');
+    return;
+  }
+  const payload = {
+    longueur: document.getElementById('testL').value,
+    largeur: document.getElementById('testW').value,
+    hauteur: document.getElementById('testH').value
+  };
+  const res = await api('/api/caisserie/types-caisses/' + encodeURIComponent(CURRENT_ID) + '/test-debit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  document.getElementById('testResult').innerHTML = `
+    ${res.ok ? `<div class="box">Dimensions extérieures : ${res.dims_ext.longueur} × ${res.dims_ext.largeur} × ${res.dims_ext.hauteur} cm</div>` : `<div class="empty">${esc(res.message||res.error)}</div>`}
+    <table class="table">
+      <tr><th>Famille</th><th>Pièce</th><th>Qté</th><th>Longueur</th><th>Largeur</th><th>Ép.</th></tr>
+      ${(res.lignes||[]).map(l=>`<tr><td>${esc(l.famille)}</td><td>${esc(l.piece)}</td><td>${esc(l.quantite)}</td><td>${esc(l.longueur)}</td><td>${esc(l.largeur)}</td><td>${esc(l.epaisseur)}</td></tr>`).join('')}
+    </table>
+  `;
+}
+
+document.addEventListener('DOMContentLoaded', loadModels);
+</script>
+{% endblock %}
