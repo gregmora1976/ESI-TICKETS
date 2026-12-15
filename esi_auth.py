@@ -107,6 +107,8 @@ def register_security(app, db_request, load_ticket):
         if (path == '/caisserie' or path.startswith(('/caisserie/', '/api/caisserie/'))) and role not in ('ADMIN', 'CAISSERIE'):
             return forbidden()
         if role == 'CAISSERIE':
+            if request.method in ('GET','HEAD','OPTIONS') and (path == '/constats/espace-client' or path.startswith('/constats/espace-client/')):
+                return None
             if path in ('/', '/demandeur'):
                 return redirect('/caisserie')
             read = request.method in ('GET', 'HEAD', 'OPTIONS')
