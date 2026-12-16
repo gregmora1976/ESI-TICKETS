@@ -12656,6 +12656,49 @@ def _next_blr_reference():
     return f"BLR-{highest + 1:04d}"
 
 
+@app.route('/api/tickets/<ticket_id>/reception-reedition', methods=['POST'])
+def api_reedition_bon_reception(ticket_id):
+    """Crée une version PDF distincte sans valider de réception ni toucher aux Articles."""
+    from reception_reedition import find_reception, prepare_bon
+    from zoneinfo import ZoneInfo
+    from uuid import uuid4
+    user = getattr(g, 'esi_user', None) or {}
+    if _as_text(user.get('profil')).strip().upper() not in ('ADMIN', 'GESTIONNAIRE'):
+        return jsonify({'ok': False, 'error': 'Réédition réservée aux Gestionnaires et Administrateurs.'}), 403
+    payload = request.get_json(silent=True) or {}
+    reference = _as_text(payload.get('reference')).strip() if isinstance(payload, dict) else ''
+    if not re.fullmatch(r'(?:RAR|BLR)-\d+', reference, re.I):
+        return jsonify({'ok': False, 'error': 'Référence de bon de réception invalide.'}), 400
+    try:
+        with _BLR_LOCK:
+            ticket = load_ticket(ticket_id)
+            if not ticket:
+                return jsonify({'ok': False, 'error': 'Ticket introuvable.'}), 404
+            source_type, original = find_reception(ticket, reference)
+            revised, stats = prepare_bon(original, _mise_en_caisse_rows_by_ids, _article_row_to_public)
+            now = datetime.now(ZoneInfo('Europe/Paris'))
+            revised['date_reedition'] = now.strftime('%d/%m/%Y %H:%M')
+            pdf = _build_reception_form_pdf_bytes(ticket, revised, source_type=source_type)
+            filename = f"{reference}_bon_reception_REEDITION_{now:%Y%m%d-%H%M%S}_{uuid4().hex[:8]}.pdf"
+            path = f"{ticket_id}/receptions_reeditions/{filename}"
+            supabase_upload_bytes(path, pdf, 'application/pdf')
+            # Ajout seul dans la table existante. Ne pas appeler save_ticket :
+            # cela réécrirait le ticket et toutes ses pièces d'origine.
+            saved = supabase_rest_request('POST', 'ticket_files', '', [{
+                'ticket_id': ticket_id, 'kind': 'gestionnaire', 'filename': filename,
+                'size': len(pdf), 'storage_path': path,
+            }], prefer='return=representation')
+            if not saved:
+                raise RuntimeError('Enregistrement du PDF non confirmé.')
+        return jsonify({'ok': True, 'filename': filename, 'date_reedition': revised['date_reedition'],
+                        'file': {'name': filename, 'size': len(pdf), 'path': path}, **stats})
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 409
+    except Exception:
+        app.logger.exception('Réédition du bon %s du ticket %s', reference, ticket_id)
+        return jsonify({'ok': False, 'error': 'Impossible de générer ou enregistrer la réédition.'}), 500
+
+
 def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
     """Bon de réception A4 : une ligne par article physique / N° ESI, avec pagination automatique."""
     import io
@@ -12883,6 +12926,11 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
         if page_count > 1:
             subtitle += f' - Page {page_index}/{page_count}'
         txt(168, 767, subtitle, 10, False, (0.35,0.40,0.45))
+        if bon.get('date_reedition'):
+            revision = 'REEDITION : ' + clean(bon['date_reedition'])
+            if bon.get('lignes_historiques'):
+                revision += f" | {bon['lignes_historiques']} ligne(s) historique(s) non actualisee(s)"
+            fit_txt(168, 753, revision, 395, size=7.5, bold=True, max_lines=1, color=CYAN)
         line(30, 744, 565, 744, CYAN, 1.6)
 
         txt(30, 726, 'INFORMATIONS DOSSIER', 10, True, CYAN)
