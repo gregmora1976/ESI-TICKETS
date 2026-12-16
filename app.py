@@ -12116,6 +12116,31 @@ def _arrival_prepacking_plan(selected, numero_dossier, nombre_colis, repartition
     return existing_refs + new_refs, colis_by_esi, colis_types, dossier_by_ref, projet_by_ref, bool(existing_refs)
 
 
+@app.route('/api/tickets/<ticket_id>/avis-arrivee-pdf', methods=['GET'])
+def api_avis_arrivee_pdf(ticket_id):
+    """Exporte l'avis prévisionnel, sans valider la réception ni écrire en base."""
+    from avis_arrivee_pdf import build_avis_arrivee_pdf
+
+    ticket = load_ticket(ticket_id)
+    if not ticket or (
+        _as_text(ticket.get('module')).replace("’", "'").strip() != "Avis d'arrivée"
+        and not _as_text(ticket_id).startswith('ARR-')
+    ):
+        return jsonify({'error': "Avis d'arrivée introuvable"}), 404
+    if _as_text(ticket.get('status')).strip().lower() in ('annulé', 'annule'):
+        return jsonify({'error': "Avis d'arrivée annulé"}), 409
+
+    try:
+        pdf = build_avis_arrivee_pdf(ticket, APP_DIR / 'static' / 'logo.png')
+        response = send_file(BytesIO(pdf), mimetype='application/pdf', as_attachment=False,
+                             download_name=safe_filename('Avis-arrivee-' + ticket_id) + '.pdf')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception:
+        app.logger.exception("PDF avis d'arrivée %s", ticket_id)
+        return jsonify({'error': "Impossible de générer l'avis d'arrivée."}), 500
+
+
 @app.route('/api/tickets/<ticket_id>/reception-avis-arrivee', methods=['POST'])
 def api_reception_avis_arrivee(ticket_id):
     """Valide une réception partielle/totale d'un avis d'arrivée et génère les étiquettes."""
