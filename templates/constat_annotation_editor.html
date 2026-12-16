@@ -1,0 +1,60 @@
+<style>
+.detail-gallery .photo-entry {min-width:0;border:1px solid var(--line);border-radius:14px;background:#f8fafc;overflow:hidden}
+.detail-gallery .photo-entry[data-cat="Anomalies"] img {object-fit:contain;background:#e2e8f0}
+.detail-gallery .photo-entry a {display:block;border:0;border-radius:0}
+.detail-gallery .photo-entry .annotation-actions {display:grid;gap:6px;padding:0 6px 6px}
+.detail-gallery .annotation-actions button {padding:9px 5px;border-radius:9px;font-size:12px;background:#fff;color:#b91c1c;border:1px solid #fecaca}
+.detail-gallery .annotation-actions .original-link {font-size:12px;text-align:center;padding:5px;color:#475569;text-decoration:underline}
+#annotationEditor {width:min(1040px,96vw);max-width:96vw;max-height:95vh;max-height:95dvh;padding:0;border:1px solid var(--line);border-radius:18px;background:white;color:var(--text);overflow:auto;box-shadow:0 12px 50px #0005}
+#annotationEditor::backdrop {background:#0f172ac9}
+#annotationEditor .ae-head,#annotationEditor .ae-footer {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;flex-wrap:wrap}
+#annotationEditor .ae-head {border-bottom:1px solid var(--line)}
+#annotationEditor .ae-head h2 {margin:0;font-size:18px;color:#1e293b}
+#annotationEditor .ae-toolbar {padding:10px 16px;display:grid;gap:8px;background:#f8fafc;border-bottom:1px solid var(--line)}
+#annotationEditor .ae-row {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#annotationEditor button {padding:9px 11px;border-radius:9px;font-size:13px;min-height:36px}
+#annotationEditor .ae-tool {background:white;color:#334155;border:1px solid #cbd5e1}
+#annotationEditor .ae-tool.active {background:#0284c7;color:white;border-color:#0284c7}
+#annotationEditor label {margin:0;font-size:12px}
+#annotationEditor select,#annotationEditor input {width:auto;max-width:100%;padding:7px 9px;border-radius:8px;background:#fff}
+#annotationEditor .ae-color {width:34px;height:34px;min-height:34px;padding:0;border:2px solid #cbd5e1;position:relative}
+#annotationEditor .ae-color.active {outline:2px solid #0284c7;outline-offset:2px}
+#annotationEditor #aeText {flex:1;min-width:120px}
+#annotationEditor .ae-stage {background:#17212f;overflow:auto;max-height:55vh;max-height:55dvh;padding:10px;display:block;text-align:center;min-height:140px}
+#annotationEditor canvas {display:block;margin:auto;touch-action:none;cursor:crosshair;background:#64748b}
+#annotationEditor .ae-footer {border-top:1px solid var(--line)}
+#annotationEditor #aeStatus {font-size:12px;line-height:1.4;flex:1 1 210px;overflow-wrap:anywhere}
+#annotationEditor .ae-footer button {min-width:88px}
+@media(max-width:720px){.detail-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}#annotationEditor .ae-toolbar,#annotationEditor .ae-head,#annotationEditor .ae-footer{padding:9px}#annotationEditor .ae-stage{max-height:45dvh}#annotationEditor button{font-size:12px;padding:7px 8px}#annotationEditor #aeSelection{max-width:175px}}
+</style>
+<dialog id="annotationEditor" data-root="{{url_for('constats.detail',rid=r.id)}}" data-token="{{csrf}}" data-finished="{{'1' if r.statut != 'En cours' else '0'}}" aria-labelledby="aeTitle">
+  <div class="ae-head"><div><h2 id="aeTitle">Annoter l’anomalie</h2><p class="muted">L’original est conservé.</p></div><button id="aeClose" type="button" class="quiet" aria-label="Fermer">Fermer ×</button></div>
+  <div class="ae-toolbar">
+    <div class="ae-row" role="group" aria-label="Outils">
+      <button type="button" class="ae-tool" data-tool="select">Sélection</button>
+      <button type="button" class="ae-tool" data-tool="pan">Déplacer la vue</button>
+      <button type="button" class="ae-tool active" data-tool="arrow">↗ Flèche</button>
+      <button type="button" class="ae-tool" data-tool="ellipse">○ Cercle</button>
+      <button type="button" class="ae-tool" data-tool="rect">□ Rectangle</button>
+      <button type="button" class="ae-tool" data-tool="pen">✎ Dessin</button>
+      <button type="button" class="ae-tool" data-tool="text">T Texte</button>
+    </div>
+    <div class="ae-row" role="group" aria-label="Couleur et épaisseur">
+      <label>Couleur</label>
+      {% for col,nom in [('#e11d48','Rouge'),('#facc15','Jaune'),('#2563eb','Bleu'),('#ffffff','Blanc'),('#111827','Noir')] %}
+      <button class="ae-color {{'active' if loop.first else ''}}" type="button" data-color="{{col}}" style="background:{{col}}" aria-label="{{nom}}" title="{{nom}}"></button>
+      {% endfor %}
+      <label for="aeWidth" style="margin-left:8px">Épaisseur</label><select id="aeWidth"><option value="fine">Fine</option><option value="normal" selected>Normale</option><option value="large">Forte</option></select>
+    </div>
+    <div class="ae-row" id="aeTextRow" hidden><label for="aeText">Texte ou repère</label><input id="aeText" maxlength="80" placeholder="Ex. 1 – Rayure" autocomplete="off"></div>
+    <div class="ae-row">
+      <label for="aeSelection">Annotation</label><select id="aeSelection"><option value="">Aucune sélection</option></select>
+      <button class="quiet" type="button" id="aeUndo">↶ Annuler</button><button class="quiet" type="button" id="aeRedo">↷ Rétablir</button>
+      <button class="quiet" type="button" id="aeDelete">Supprimer</button><button class="quiet" type="button" id="aeClear">Tout effacer</button>
+    </div>
+    <div class="ae-row"><label>Zoom</label><button class="quiet" type="button" id="aeZoomOut">−</button><button class="quiet" type="button" id="aeFit">Ajuster</button><button class="quiet" type="button" id="aeZoomIn">+</button><span class="muted" id="aeZoomLabel">100 %</span><span class="muted" id="aeHint"></span></div>
+  </div>
+  <div id="aeStage" class="ae-stage"><canvas id="aeCanvas" width="1" height="1" aria-label="Photo à annoter" hidden></canvas></div>
+  <div class="ae-footer"><p id="aeStatus" role="status" aria-live="polite"></p><button class="quiet" id="aeCancel" type="button">Fermer sans enregistrer</button><button class="green" id="aeSave" type="button" disabled>Enregistrer</button></div>
+</dialog>
+<script src="{{url_for('static',filename='constat-annotations.js')}}" defer></script>
