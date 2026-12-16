@@ -161,6 +161,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:
     <div class="ticket-modal-foot" style="justify-content:space-between;gap:10px">
       <button class="btn danger" id="ticketCancelBtn" type="button">Annuler le ticket</button>
       <div class="edit-actions">
+        <button class="btn" id="ticketAvisPdfBtn" type="button" style="display:none">Exporter l’avis PDF</button>
         <button class="btn primary" id="ticketReceptionBtn" type="button" style="display:none">RECEPTION</button>
         <button class="btn delivery" id="ticketDeliveryBtn" type="button">Bon de réception</button>
         <button class="btn primary" id="ticketSortiePdfBtn" type="button" style="display:none">Éditer le bon de sortie PDF</button>
@@ -367,6 +368,7 @@ function editControl(key,value,multiline=false){
 function renderTicketModal(editing=false){
   if(!openedTicket) return;
   const t=openedTicket, its=items(t);
+  document.getElementById('ticketAvisPdfBtn').style.display='none';
   document.getElementById('ticketSortiePdfBtn').style.display='none';
   document.getElementById('ticketSaveBtn').disabled=false;
 
@@ -511,6 +513,7 @@ function renderTicketModal(editing=false){
 
     document.getElementById('ticketModalBody').innerHTML=html;
     document.getElementById('ticketEditBtn').style.display='none';
+    document.getElementById('ticketAvisPdfBtn').style.display=isCancelled(t)?'none':'inline-block';
     document.getElementById('ticketReceptionBtn').style.display=arrivalAllReceived?'none':'inline-block';
     document.getElementById('ticketDeliveryBtn').style.display='none';
     document.getElementById('ticketSortieBtn').style.display='none';
@@ -1522,6 +1525,7 @@ async function validateSortiePhysique(){
   finally{btn.disabled=false;btn.textContent='VALIDER LA SORTIE';}
 }
 
+document.getElementById('ticketAvisPdfBtn').addEventListener('click',()=>{if(openedTicket&&isAvisArrivee(openedTicket)&&!isCancelled(openedTicket))window.open(`/api/tickets/${encodeURIComponent(openedTicket.id)}/avis-arrivee-pdf`,'_blank','noopener');});
 document.getElementById('ticketReceptionBtn').addEventListener('click',openReceptionModal);
 document.getElementById('ticketSortieBtn').addEventListener('click',validateSortiePhysique);
 document.getElementById('ticketSortiePdfBtn').addEventListener('click',()=>{if(openedTicket&&isSortie(openedTicket))window.open(`/api/tickets/${encodeURIComponent(openedTicket.id)}/sortie-pdf`,'_blank','noopener');});
