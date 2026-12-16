@@ -1,4 +1,4 @@
-IMPORT PONCTUEL — PILOTE ESI-3503
+IMPORT PONCTUEL ALLÉGÉ — PILOTE ESI-3503 (SANS PDF ORIGINAL)
 PYMO | inventaire 10004735 | CRI 044 CHAISE EZE | 23/11/2026
 
 1. Décompresser ce ZIP sur un poste de confiance (données d’œuvre confidentielles).
@@ -19,21 +19,21 @@ PYMO | inventaire 10004735 | CRI 044 CHAISE EZE | 23/11/2026
 
 Le contrôle valide le client, le N° ESI, la référence d'inventaire exacte,
 le propriétaire, le bucket privé et l'absence de doublon. Aucune écriture en
-mode contrôle. En mode import, le PDF original et ses photos sont envoyés
-et relus avant insertion. Un constat En cours est créé puis ses 16 photos,
+mode contrôle. En mode import, seules les photos compressées sont envoyées
+et relues avant insertion. Un constat En cours est créé puis ses 16 photos,
 et il n'est marqué Terminé qu'après vérification. Pas de modification
 de la base Articles. L'import peut reprendre sans écraser un autre constat.
 En cas de panne à mi-parcours, certains médias ou un constat En cours peuvent
 rester : relancer le contrôle, puis confirmer une reprise seulement si cohérente.
 
-Le PDF source est archivé en privé sous <id du constat>/source.pdf.
-La V6.3 ne possède pas de lien d'accès à cette archive depuis la fiche :
-il faudra ajouter ce lien avant de généraliser la migration.
+Le PDF source n’est ni inclus ni envoyé dans Supabase.
+Seuls les champs extraits et 16 JPEG compressés sont importés ;
+les miniatures et JPEG PDF sont des dérivés pour l’affichage et les nouveaux constats.
 Date source au jour seul : midi heure française est une convention technique
 pour les colonnes horodatées, et non une heure relevée dans le constat.
 Les secondes des photos servent uniquement à préserver l'ordre des pages.
 CATEGORIES : Emballage pour les pages 2 à 7 ; État général pour 8 à 17.
-Aucune observation ajoutée. Signature conservée dans le PDF intégral.
+Aucune observation ajoutée. La signature historique n’est pas importée.
 La miniature d'identification de page 1 n'est pas ajoutée en doublon.
 Le propriétaire applicatif est votre compte, l'opérateur historique est Nikola.
 Le script cible uniquement le paquet pilote ESI-3503.

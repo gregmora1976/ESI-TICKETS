@@ -78,7 +78,7 @@ def load_manifest():
     m=json.loads((ROOT/'manifest.json').read_text(encoding='utf-8'))
     if m['source']['numero_inventaire']!=INVENTORY or m['report_candidate']['client']!=CLIENT or m['matching']['confirmed_target_esi']!=TARGET:
         raise ValueError("Ce paquet est exclusivement réservé au pilote ESI-3503.")
-    if sha(file_bytes(m['source']['path']))!=m['source']['sha256']: raise ValueError("PDF source altéré.")
+    if m['source'].get('pdf_archive') is not False or 'path' in m['source']: raise ValueError("Le PDF original ne doit pas être importé.")
     if len(m['photos'])!=16 or [p['source_page'] for p in m['photos']]!=list(range(2,18)):
         raise ValueError("Le lot ne contient pas les 16 pages attendues.")
     for p in m['photos']:
@@ -147,7 +147,6 @@ def apply(api,m,p):
     r,ps,old,prior,at=p
     rid=r['id']
     # Toute donnée binaire est envoyée et relue AVANT de créer une ligne visible.
-    api.upload(rid+'/source.pdf',file_bytes(m['source']['path']),'application/pdf')
     for photo in m['photos']:
         for k in ('original','thumb','pdf'):
             local=photo['files'][k]
@@ -166,8 +165,7 @@ def apply(api,m,p):
     final=api.db('GET','esi_constats',{'id':'eq.'+rid,'select':'id,statut,target_esi,finished_at'})
     if len(final)!=1 or final[0]['statut']!='Terminé' or final[0]['target_esi']!=TARGET:
         raise RuntimeError("Finalisation non confirmée. Relancer en mode contrôle.")
-    print("IMPORT VÉRIFIÉ : 1 constat terminé, 16 photos, PDF source privé.")
-    print("Le PDF source est archivé dans Storage ; V6.3 ne possède pas encore de bouton pour le consulter directement.")
+    print("IMPORT VÉRIFIÉ : 1 constat terminé, 16 photos allégées ; aucun PDF original importé.")
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

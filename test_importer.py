@@ -27,7 +27,7 @@ m=load_manifest(); api=Mock()
 plan0=plan(api,m,'test@example.org')
 assert not api.writes and not api.objects
 apply(api,m,plan0)
-assert len(api.report)==1 and api.report[0]['statut']=='Terminé' and len(api.photos)==16 and len(api.objects)==49
+assert len(api.report)==1 and api.report[0]['statut']=='Terminé' and len(api.photos)==16 and len(api.objects)==48 and all(not x.endswith("/source.pdf") for x in api.objects)
 assert all(x['constat_id']==api.report[0]['id'] for x in api.photos)
 n=api.writes
 apply(api,m,plan(api,m,'test@example.org'))
@@ -42,4 +42,4 @@ api4=Mock()
 p=plan(api4,m,'test@example.org');api4.report=[p[0].copy()];api4.photos=[p[1][0].copy()]
 apply(api4,m,plan(api4,m,'test@example.org'))
 assert len(api4.report)==1 and len(api4.photos)==16 and api4.report[0]['statut']=='Terminé'
-print('PASS: contrôle sans écriture ; import 49 objets ; réimport idempotent ; mauvaise référence refusée ; doublon refusé ; reprise après interruption.')
+print('PASS: contrôle sans écriture ; import 48 objets JPEG, aucun PDF source ; réimport idempotent ; mauvaise référence refusée ; doublon refusé ; reprise après interruption.')
