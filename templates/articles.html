@@ -147,7 +147,7 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
     </div>
     <div class="modal-body">
       <div class="import-box">
-        <label class="import-label" for="excelImportMode">Mode d’import</label><select class="import-input" id="excelImportMode"><option value="articles">Articles</option><option value="pymo">PYMO - Mise a jour des projets (R4)</option><option value="pymo_storage">PYMO - Actualiser par numero de serie (R5)</option><option value="prepacking">Articles + Pre-packing</option></select><p id="prepackingHelp" style="display:none">Trame : DOSSIER, CLIENT, REFERENCE_ESI, DESIGNATION, NUMERO_PREPACKING, LONGUEUR_CM, LARGEUR_CM, HAUTEUR_CM, POIDS_KG. Les dimensions sont celles du Pre-packing. Les identifiants ESI internes sont générés automatiquement ; la référence historique est conservée.</p><label id="excelDossierLabel" class="import-label" for="excelImportDossierInput">N° de dossier (par défaut si absent du fichier)</label>
+        <label class="import-label" for="excelImportMode">Mode d’import</label><select class="import-input" id="excelImportMode"><option value="articles">Articles</option><option value="packing_list">Packing list – Articles et visuels</option><option value="pymo">PYMO - Mise a jour des projets (R4)</option><option value="pymo_storage">PYMO - Actualiser par numero de serie (R5)</option><option value="prepacking">Articles + Pre-packing</option></select><p id="prepackingHelp" style="display:none">Trame : DOSSIER, CLIENT, REFERENCE_ESI, DESIGNATION, NUMERO_PREPACKING, LONGUEUR_CM, LARGEUR_CM, HAUTEUR_CM, POIDS_KG. Les dimensions sont celles du Pre-packing. Les identifiants ESI internes sont générés automatiquement ; la référence historique est conservée.</p><p id="packingListHelp" style="display:none;color:var(--muted);font-size:12px;line-height:1.45">Trame COLISAGE (A–S). Importe uniquement les Articles et les visuels intégrés. Les informations d’emballage restent informatives : aucun Packing, Pre-packing ou lien n’est créé. Les articles existants ne sont pas modifiés.</p><label id="excelDossierLabel" class="import-label" for="excelImportDossierInput">N° de dossier (par défaut si absent du fichier)</label>
         <input class="import-input" id="excelImportDossierInput" type="text" autocomplete="off" placeholder="Ex. 100524">
         <div id="pymoR5Options" style="display:none;margin:12px 0"><label><input type="checkbox" id="pymoUpdateExisting" checked> Actualiser les Pre-packings existants</label><br><label><input type="checkbox" id="pymoCreateMissing" checked> Creer les Pre-packings manquants (articles existants uniquement)</label><br><small>Aucun article inconnu ne sera cree.</small></div><input id="excelImportInput" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
         <div class="drop-zone" id="excelDropZone" tabindex="0">
@@ -289,7 +289,7 @@ const excelDropFile=document.getElementById('excelDropFile');
 const excelImportStatus=document.getElementById('excelImportStatus');
 const excelImportConfirmBtn=document.getElementById('excelImportConfirmBtn');
 const excelImportMode=document.getElementById('excelImportMode');
-excelImportMode.onchange=()=>{document.getElementById('pymoR5Options').style.display=excelImportMode.value==='pymo_storage'?'block':'none';const p=excelImportMode.value==='prepacking';excelImportDossierInput.style.display=p?'none':'';document.getElementById('excelDossierLabel').style.display=p?'none':'';document.getElementById('prepackingHelp').style.display=p?'block':'none';excelImportConfirmBtn.textContent=p?'Analyser puis importer':'Importer les articles';updateExcelImportReady()};
+excelImportMode.onchange=()=>{document.getElementById('pymoR5Options').style.display=excelImportMode.value==='pymo_storage'?'block':'none';const p=excelImportMode.value==='prepacking',pl=excelImportMode.value==='packing_list';excelImportDossierInput.style.display=p?'none':'';document.getElementById('excelDossierLabel').style.display=p?'none':'';document.getElementById('prepackingHelp').style.display=p?'block':'none';document.getElementById('packingListHelp').style.display=pl?'block':'none';excelImportConfirmBtn.textContent=(p||pl)?'Analyser puis importer':'Importer les articles';updateExcelImportReady()};
 let excelSelectedFile=null;
 let excelImportRunning=false;
 function updateExcelImportReady(){
@@ -313,6 +313,7 @@ excelImportInput.addEventListener('change',()=>{const file=excelImportInput.file
 excelDropZone.addEventListener('drop',e=>{const file=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(!file)return;if(!file.name.toLowerCase().endsWith('.xlsx')){alert('Sélectionne un fichier Excel .xlsx');return}setExcelSelectedFile(file)});
 excelImportConfirmBtn.onclick=async()=>{
   const dossier=String(excelImportDossierInput.value||'').trim(),file=excelSelectedFile;
+  if(excelImportMode.value==='packing_list'){await importPackingList(file,dossier);return;}
   if(['prepacking','pymo_storage'].includes(excelImportMode.value)){await importPrepacking(file);return;}
   if(!file)return;
   excelImportRunning=true;updateExcelImportReady();excelImportMode.disabled=true;
@@ -321,6 +322,42 @@ excelImportConfirmBtn.onclick=async()=>{
   try{excelImportStatus.textContent='Analyse sans écriture…';const preview=await send(false);excelImportStatus.textContent=report(preview);if(!(preview.articles_a_creer+preview.articles_a_mettre_a_jour))return;if(!confirm(report(preview)+'\n\nValider les lignes sans anomalie ?'))return;const d=await send(true);excelImportStatus.textContent=`Créés : ${d.articles_crees} ; mis à jour : ${d.articles_mis_a_jour}\n`+report(d);alert(excelImportStatus.textContent);await load()}catch(e){excelImportStatus.textContent=e.message;alert(e.message)}finally{excelImportRunning=false;excelImportMode.disabled=false;updateExcelImportReady()}
 
 };
+
+async function importPackingList(file,dossier){
+  if(!file)return;
+  excelImportRunning=true;updateExcelImportReady();excelImportMode.disabled=true;excelImportDossierInput.disabled=true;
+  const requestImport=async(commit,lines=[],fingerprint='')=>{
+    const fd=new FormData();fd.append('file',file);fd.append('dossier',dossier);fd.append('commit',commit?'1':'0');
+    fd.append('lignes',JSON.stringify(lines));fd.append('fingerprint',fingerprint);
+    const r=await fetch('/api/articles/import-packing-list',{method:'POST',body:fd});const d=await apiJson(r);
+    if(!r.ok||!d.ok)throw Error(d.error||'Erreur import packing list');
+    if(d.import_version!=='PACKING-LIST-ARTICLES-R1')throw Error('Version serveur incompatible : import bloqué.');
+    return d;
+  };
+  const summary=d=>[`Dossier : ${d.dossier} | ${d.client} | ${d.projet}`,`Lignes articles : ${d.lignes_total}`,`Visuels récupérables : ${d.visuels_recuperables} / ${d.lignes_total}`,`Articles à créer : ${d.articles_a_creer}`,`Déjà importés : ${d.articles_inchanges}`,`Lignes à vérifier : ${d.erreurs.length}`,`Aucun Packing ni Pre-packing créé ou associé.`].join('\n');
+  const detail=d=>d.details.map(x=>`Ligne ${x.ligne} | ${x.reference||'sans réf.'} | ${x.inventaire||'sans inventaire'} | ${x.titre} | ${x.visuel?'visuel OK':'sans visuel'} | ${x.statut==='a_creer'?'À créer':x.statut==='existant'?'Existant':x.statut==='cree'?'Créé':'À vérifier'}${x.note?' : '+x.note:''}`).join('\n');
+  try{
+    excelImportStatus.textContent='Analyse des articles et des images (sans écriture)…';
+    const preview=await requestImport(false);excelImportStatus.textContent=summary(preview)+'\n\n'+detail(preview);
+    if(!preview.lignes_valides.length)return;
+    if(!confirm(summary(preview)+'\n\nCréer les articles valides et leurs visuels ? Les articles existants resteront inchangés.'))return;
+    let created=0,photos=0,unchanged=preview.articles_inchanges,errors=[...preview.erreurs],done=0;
+    const lines=preview.lignes_valides;
+    for(let i=0;i<lines.length;i+=8){
+      excelImportStatus.textContent=`Import des articles : ${done}/${lines.length} traités — ${created} créés, ${photos} photos enregistrées…`;
+      try{
+        const result=await requestImport(true,lines.slice(i,i+8),preview.fingerprint);
+        created+=result.articles_crees;photos+=result.visuels_importes;unchanged+=result.articles_inchanges;errors.push(...result.erreurs);done+=Math.min(8,lines.length-i);
+      }catch(e){
+        excelImportStatus.textContent=`Import interrompu : ${created} articles et ${photos} photos confirmés.\nRelancer l'analyse du même fichier avant toute reprise pour éviter les doublons.\n${e.message}`;
+        await load();return;
+      }
+    }
+    excelImportStatus.textContent=`Articles créés : ${created}\nPhotos enregistrées : ${photos}\nArticles existants non modifiés : ${unchanged}\nLignes à vérifier : ${errors.length}\nAucun Packing ou Pre-packing créé ou associé.\n`+errors.map(e=>`Ligne ${e.ligne}: ${e.error}`).join('\n');
+    alert(excelImportStatus.textContent);await load();
+  }catch(e){excelImportStatus.textContent=e.message;alert(e.message)}
+  finally{excelImportRunning=false;excelImportMode.disabled=false;excelImportDossierInput.disabled=false;updateExcelImportReady()}
+}
 
 async function importPrepacking(file){
   if(!file)return;
@@ -557,6 +594,10 @@ function renderArticleDetail(d,editing=false){
       ${editing?articleEditField('Nom de l’artiste','artiste',a.artiste):identityField('Nom de l’artiste',a.artiste)}
       ${editing?articleEditField('Titre de l’œuvre','oeuvre_titre',a.oeuvre_titre):identityField('Titre de l’œuvre',a.oeuvre_titre)}
       ${editing?articleEditField('Technique de l’œuvre','oeuvre_technique',a.oeuvre_technique):identityField('Technique de l’œuvre',a.oeuvre_technique)}
+      ${editing?articleEditField('N° inventaire','oeuvre_inventaire',a.oeuvre_inventaire):identityField('N° inventaire',a.oeuvre_inventaire)}
+      ${editing?articleEditField('Date de création de l’œuvre','oeuvre_date',a.oeuvre_date):identityField('Date de création de l’œuvre',a.oeuvre_date)}
+      ${editing?articleEditField('Dimensions œuvre (texte source)','oeuvre_dimensions_source',a.oeuvre_dimensions_source,'span-2'):identityField('Dimensions œuvre (texte source)',a.oeuvre_dimensions_source,'span-2')}
+      ${editing?articleEditField('Dimensions avec cadre (H × L × P, cm)','oeuvre_dimensions_cadre',a.oeuvre_dimensions_cadre,'span-2'):identityField('Dimensions avec cadre (H × L × P, cm)',a.oeuvre_dimensions_cadre,'span-2')}
     </div><div class="metric-grid" style="margin-top:12px">
       ${editing?metricEditCard('Longueur de l’œuvre','oeuvre_longueur_cm',a.oeuvre_longueur_cm,'cm'):metricCard('Longueur de l’œuvre',a.oeuvre_longueur_cm,'cm')}
       ${editing?metricEditCard('Largeur de l’œuvre','oeuvre_largeur_cm',a.oeuvre_largeur_cm,'cm'):metricCard('Largeur de l’œuvre',a.oeuvre_largeur_cm,'cm')}
@@ -568,6 +609,17 @@ function renderArticleDetail(d,editing=false){
       ${editing?articleSelectEditField('Statut douanier','statut_douanier',a.statut_douanier,['','Libre','Sous douane']):identityField('Statut douanier',a.statut_douanier)}
       ${editing?articleEditField('N° IMA','ima_numero',a.ima_numero):identityField('N° IMA',a.ima_numero)}
       ${editing?articleDateEditField('Date de l’IMA','ima_date',a.ima_date):identityField('Date de l’IMA',a.ima_date)}
+    </div></div>`;
+  }
+
+  if(!isContainer){
+    const sourceField=(label,field,cls='')=>editing?articleEditField(label,field,a[field],cls):identityField(label,a[field],cls);
+    html+=`<div class="identity-section"><div class="identity-section-title">Prêteur et transport prévu</div><div class="identity-fields">
+      ${sourceField('Nom du prêteur','preteur_nom','span-2')}${sourceField('Pays','preteur_pays')}${sourceField('Ville','preteur_ville')}
+      ${sourceField('Enlèvement prévu (source)','source_enlevement')}${sourceField('Livraison prévue (source)','source_livraison')}
+    </div></div><div class="identity-section"><div class="identity-section-title">Emballage indiqué dans la packing list <span class="identity-section-sub">Information uniquement, sans association</span></div><div class="identity-fields">
+      ${sourceField('N° emballage source','source_emballage_reference')}${sourceField('Type emballage source','source_emballage_type')}
+      ${sourceField('Longueur emballage (cm)','source_emballage_longueur')}${sourceField('Largeur emballage (cm)','source_emballage_largeur')}${sourceField('Hauteur emballage (cm)','source_emballage_hauteur')}
     </div></div>`;
   }
 
@@ -671,7 +723,7 @@ document.getElementById('printSelectedBtn').onclick=async()=>{
   }catch(e){if(preview&&!preview.closed)preview.close();alert(e.message||'Impossible de générer les étiquettes.');}
   finally{btn.disabled=false;updateSelectionActions();}
 };
-const editableFields=[['type_objet','Type'],['reference','Référence'],['description','Description'],['dossier','Dossier'],['client','Client'],['charge_projet','Chargé de projet'],['projet','Projet / expo'],['ref_caisse','Réf. Packing'],['transporteur_ref','Réf. transporteur'],['longueur_cm','Longueur (cm)'],['largeur_cm','Largeur (cm)'],['hauteur_cm','Hauteur (cm)'],['poids_kg','Poids (kg)'],['lieu_stockage','Lieu de stockage'],['statut_logistique','Statut logistique'],['dernier_colis','N° Pre-Packing'],['oeuvre_reference','N° réf œuvre'],['artiste','Nom de l’artiste'],['oeuvre_titre','Titre de l’œuvre'],['oeuvre_technique','Technique de l’œuvre'],['oeuvre_longueur_cm','Longueur œuvre (cm)'],['oeuvre_largeur_cm','Largeur œuvre (cm)'],['oeuvre_hauteur_cm','Hauteur œuvre (cm)'],['oeuvre_poids_kg','Poids œuvre (kg)'],['statut_douanier','Statut douanier'],['ima_numero','N° IMA'],['ima_date','Date de l’IMA']];
+const editableFields=[['type_objet','Type'],['reference','Référence'],['description','Description'],['dossier','Dossier'],['client','Client'],['charge_projet','Chargé de projet'],['projet','Projet / expo'],['ref_caisse','Réf. Packing'],['transporteur_ref','Réf. transporteur'],['longueur_cm','Longueur (cm)'],['largeur_cm','Largeur (cm)'],['hauteur_cm','Hauteur (cm)'],['poids_kg','Poids (kg)'],['lieu_stockage','Lieu de stockage'],['statut_logistique','Statut logistique'],['dernier_colis','N° Pre-Packing'],['oeuvre_reference','N° réf œuvre'],['artiste','Nom de l’artiste'],['oeuvre_titre','Titre de l’œuvre'],['oeuvre_technique','Technique de l’œuvre'],['oeuvre_longueur_cm','Longueur œuvre (cm)'],['oeuvre_largeur_cm','Largeur œuvre (cm)'],['oeuvre_hauteur_cm','Hauteur œuvre (cm)'],['oeuvre_poids_kg','Poids œuvre (kg)'],['statut_douanier','Statut douanier'],['ima_numero','N° IMA'],['ima_date','Date de l’IMA'],['oeuvre_inventaire','N° inventaire'],['oeuvre_date','Date de création de l’œuvre'],['oeuvre_dimensions_source','Dimensions œuvre (texte source)'],['oeuvre_dimensions_cadre','Dimensions avec cadre'],['preteur_nom','Prêteur'],['preteur_pays','Pays prêteur'],['preteur_ville','Ville prêteur'],['source_enlevement','Enlèvement prévu (source)'],['source_livraison','Livraison prévue (source)'],['source_emballage_reference','N° emballage source'],['source_emballage_type','Type emballage source'],['source_emballage_longueur','Longueur emballage (cm)'],['source_emballage_largeur','Largeur emballage (cm)'],['source_emballage_hauteur','Hauteur emballage (cm)']];
 function closeEditModal(){const b=document.getElementById('editModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
 function openEditModal(){
   const ids=selectedEsiIds();if(!ids.length)return;const single=ids.length===1,article=single?currentRows.find(x=>String(x.esi_id)===ids[0]):null;
