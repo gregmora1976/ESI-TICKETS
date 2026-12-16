@@ -938,6 +938,11 @@ _ARTICLE_EXTRA_FIELDS = {
     "oeuvre_longueur_cm", "oeuvre_largeur_cm", "oeuvre_hauteur_cm",
     "oeuvre_volume_m3", "oeuvre_surface_m2", "oeuvre_poids_kg",
     "statut_douanier", "ima_numero", "ima_date",
+    # Données source de la packing list : aucune relation réelle créée.
+    "preteur_pays", "preteur_ville", "preteur_nom", "oeuvre_date", "oeuvre_inventaire",
+    "oeuvre_dimensions_source", "oeuvre_dimensions_cadre",
+    "source_emballage_reference", "source_emballage_type", "source_emballage_longueur",
+    "source_emballage_largeur", "source_emballage_hauteur", "source_enlevement", "source_livraison",
 }
 
 
@@ -4363,7 +4368,11 @@ def api_articles_bulk_update():
                     raw['article_fields'] = extra
                     patch['raw_json'] = raw
 
-                tracked = ('projet', 'lieu_stockage', 'longueur_cm', 'largeur_cm', 'hauteur_cm', 'poids_kg', 'oeuvre_longueur_cm', 'oeuvre_largeur_cm', 'oeuvre_hauteur_cm', 'oeuvre_poids_kg', 'ref_caisse', 'dernier_colis', 'statut_logistique')
+                tracked = ('projet', 'lieu_stockage', 'longueur_cm', 'largeur_cm', 'hauteur_cm', 'poids_kg', 'oeuvre_longueur_cm', 'oeuvre_largeur_cm', 'oeuvre_hauteur_cm', 'oeuvre_poids_kg', 'ref_caisse', 'dernier_colis', 'statut_logistique',
+                           'preteur_pays', 'preteur_ville', 'preteur_nom', 'oeuvre_date', 'oeuvre_inventaire',
+                           'oeuvre_dimensions_source', 'oeuvre_dimensions_cadre', 'source_emballage_reference',
+                           'source_emballage_type', 'source_emballage_longueur', 'source_emballage_largeur',
+                           'source_emballage_hauteur', 'source_enlevement', 'source_livraison')
                 events = list(raw.get('article_change_history') or [])
                 user = getattr(g, 'esi_user', None) or {}
                 actor = (' '.join([_as_text(user.get('prenom')), _as_text(user.get('nom'))]).strip() or user.get('email') or '')
@@ -6077,6 +6086,37 @@ def api_articles_import_prepacking():
         return jsonify({'error': str(exc)}), 400
     except Exception as exc:
         return jsonify({'error': str(exc)}), 500
+
+
+@app.route('/api/articles/import-packing-list', methods=['POST'])
+def api_articles_import_packing_list():
+    """Analyse / crée exclusivement des Articles, sans Packing ni Pre-packing."""
+    from article_packing_list_import import run, MAX_FILE
+    user = getattr(g, 'esi_user', None) or {}
+    if _as_text(user.get('profil')).strip().upper() not in ('ADMIN', 'GESTIONNAIRE'):
+        return jsonify({'error': 'Accès réservé aux Gestionnaires et Administrateurs'}), 403
+    fs = request.files.get('file')
+    if not fs or not fs.filename.lower().endswith('.xlsx'):
+        return jsonify({'error': 'Fichier .xlsx obligatoire'}), 400
+    commit = request.form.get('commit') == '1'
+    try:
+        selected = json.loads(request.form.get('lignes') or '[]')
+        if not isinstance(selected, list) or any(type(n) is not int or n < 4 for n in selected):
+            raise ValueError('Liste de lignes invalide')
+        content = fs.read(MAX_FILE + 1)
+        actor = (' '.join([_as_text(user.get('prenom')), _as_text(user.get('nom'))]).strip() or user.get('email') or '')
+        with _ARTICLE_LOCK:
+            result = run(content, commit, supabase_rest_request, _article_row_to_public,
+                         _create_article_record, _article_search_text, _article_calculated_metrics,
+                         _article_dossier_identity, supabase_upload_bytes, Path(fs.filename).name,
+                         _as_text(request.form.get('dossier')).strip(), actor, selected,
+                         _as_text(request.form.get('fingerprint')).strip())
+        return jsonify({'ok': True, **result})
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        app.logger.exception('Import packing list indisponible')
+        return jsonify({'error': 'Import packing list impossible : ' + str(exc)}), 500
 
 
 @app.route('/api/articles/import-excel', methods=['POST'])
