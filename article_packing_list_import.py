@@ -1,10 +1,11 @@
-"""Import de la trame COLISAGE : ARTICLES uniquement, sans lien logistique.
+"""Import de la trame COLISAGE : Articles et Packings, sans écrasement des Packings.
 
 Les valeurs complémentaires sont stockées dans raw_json.article_fields, comme les
 champs métier existants. L'analyse n'écrit ni en base ni dans Storage.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from io import BytesIO
 from pathlib import PurePosixPath
@@ -19,7 +20,7 @@ import xml.etree.ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image
 
-IMPORT_VERSION = 'PACKING-LIST-ARTICLES-R1'
+IMPORT_VERSION = 'PACKING-LIST-ARTICLES-PACKINGS-R2'
 MAX_FILE = 60 * 1024 * 1024
 MAX_UNPACKED = 250 * 1024 * 1024
 MAX_IMAGE = 15 * 1024 * 1024
@@ -250,7 +251,7 @@ def existing_rows(db, dossier, public):
         rows.extend(public(r) for r in batch)
         if len(batch) < 200: break
         offset += len(batch)
-    return [r for r in rows if r.get('categorie_metier') == 'ARTICLE']
+    return rows
 
 
 def source_of(row):
@@ -279,7 +280,76 @@ def potential_match(row, fields):
                 norm(fields.get('artiste')) == norm(row.get('artiste')))
 
 
-def run(content, commit, db, public, create, search, metrics, identity, upload, filename, dossier='', actor='', selected=None, fingerprint=''):
+def canonical_packing(dossier, reference):
+    """Use the first line (the local number), ignoring the foreign crate remark.
+    Same zero-padding as ESI-TICKETS: 1 -> 01, 014 -> 14.
+    """
+    ref = value(reference).split('\n', 1)[0].strip()
+    prefix = 'C-' + dossier + '-'
+    if ref.casefold().startswith(prefix.casefold()): ref = ref[len(prefix):]
+    elif ref.startswith(dossier + '-'): ref = ref[len(dossier)+1:]
+    if not re.fullmatch(r'\d+', ref): return ''
+    return prefix + str(int(ref)).zfill(2)
+
+
+def dimension(v):
+    v = value(v)
+    if v in ('', '-', '–', '—'): return ''
+    try:
+        d = Decimal(v.replace(',', '.'))
+        if not d.is_finite() or d <= 0: raise ValueError()
+        return format(d.normalize(), 'f')
+    except (InvalidOperation, ValueError): raise ValueError('Dimension de Packing invalide : '+v)
+
+
+def get_packing_tickets(db, dossier):
+    result=[]; offset=0
+    while True:
+        batch=db('GET','tickets','select=*&module=eq.'+quote('Fiche de caisse',safe='')+
+                 '&dossier=eq.'+quote(dossier,safe='')+'&order=id.asc&limit=100&offset='+str(offset)) or []
+        result.extend(batch)
+        if len(batch)<100: return result
+        offset+=len(batch)
+
+
+def packing_plans(rows, known, tickets, dossier):
+    groups=defaultdict(list); by_ref=defaultdict(list); by_ticket=defaultdict(list)
+    for r in rows:
+        r['packing']=canonical_packing(dossier,r['fields']['source_emballage_reference'])
+        if r['packing']: groups[r['packing']].append(r)
+    for p in known:
+        if p.get('categorie_metier')!='PACKING': continue
+        for ref in {canonical_packing(dossier,p.get(k)) for k in ('reference','reference_affichee','packing_reference')} - {''}:
+            if p not in by_ref[ref]: by_ref[ref].append(p)
+    for t in tickets:
+        ref=canonical_packing(dossier,t.get('ref'))
+        if ref: by_ticket[ref].append(t)
+    plans={}
+    for ref, members in groups.items():
+        existing=by_ref[ref]; candidates=by_ticket[ref]
+        if len(existing)>1: plans[ref]={'kind':'error','note':'Plusieurs Packings existants correspondent à '+ref}; continue
+        if len(existing)==1:
+            # Never even parse source dimensions for an existing Packing.
+            plans[ref]={'kind':'existing','reference':existing[0]['reference']}; continue
+        if len(candidates)>1: plans[ref]={'kind':'error','note':'Plusieurs fiches Packing correspondent à '+ref}; continue
+        if len(candidates)==1:
+            plans[ref]={'kind':'ticket','reference':ref,'ticket_id':candidates[0]['id']}; continue
+        if any(value(p.get('reference')).casefold()==ref.casefold() and p.get('categorie_metier')!='PACKING' for p in known):
+            plans[ref]={'kind':'error','note':'Référence déjà utilisée par un élément autre qu’un Packing : '+ref}; continue
+        try:
+            dims=[]
+            for k in ('longueur','largeur','hauteur'):
+                vals={dimension(r['fields']['source_emballage_'+k]) for r in members} - {''}
+                if len(vals)>1: raise ValueError('Dimensions contradictoires pour '+ref+' ('+k+')')
+                dims.append(next(iter(vals),''))
+            types={value(r['fields']['source_emballage_type']) for r in members} - {''}
+            if len(types)>1: raise ValueError('Types d’emballage contradictoires pour '+ref)
+            plans[ref]={'kind':'new','reference':ref,'dims':dims,'type':next(iter(types),'')}
+        except ValueError as exc: plans[ref]={'kind':'error','note':str(exc)}
+    return plans
+
+
+def run(content, commit, db, public, create, search, metrics, identity, upload, filename, dossier='', actor='', selected=None, fingerprint='', recover_ticket=None):
     meta, rows = parse(content)
     if dossier and meta['dossier'] and dossier != meta['dossier']:
         raise ValueError('Dossier saisi différent du dossier présent dans le fichier')
@@ -292,66 +362,126 @@ def run(content, commit, db, public, create, search, metrics, identity, upload, 
     meta['client'] = known.get('client') or meta['client']
     meta['projet'] = meta['projet'] or known.get('projet') or ''
     meta['charge_projet'] = known.get('charge_projet') or ''
-    file_hash = sha256(content).hexdigest()
-    token = sha256((file_hash+'|'+dossier).encode()).hexdigest()
-    if commit and (fingerprint != token or not selected or len(selected) > MAX_BATCH or len(set(selected)) != len(selected)):
+    file_hash=sha256(content).hexdigest()
+    token=sha256((file_hash+'|'+dossier).encode()).hexdigest()
+    if commit and (fingerprint!=token or not selected or len(selected)>MAX_BATCH or len(set(selected))!=len(selected)):
         raise ValueError('Analyse préalable et lot de lignes valide requis')
-    if commit and not set(selected) <= {r['ligne'] for r in rows}: raise ValueError('Lignes inconnues')
-    counts = Counter(r['key'] for r in rows)
-    existing = existing_rows(db, dossier, public)
-    stats = dict(import_version=IMPORT_VERSION, fingerprint=token, dossier=dossier, client=meta['client'], projet=meta['projet'],
-        lignes_total=len(rows), visuels_recuperables=sum(bool(r['photo']) for r in rows),
-        fichiers_images_distincts=len({r['photo']['sha'] for r in rows if r['photo']}), articles_a_creer=0,
-        articles_crees=0, articles_inchanges=0, visuels_importes=0, erreurs=[], details=[], lignes_valides=[])
+    if commit and not set(selected)<={r['ligne'] for r in rows}: raise ValueError('Lignes inconnues')
+    counts=Counter(r['key'] for r in rows)
+    all_existing=existing_rows(db,dossier,public)
+    existing=[a for a in all_existing if a.get('categorie_metier')=='ARTICLE']
+    plans=packing_plans(rows,all_existing,get_packing_tickets(db,dossier),dossier)
+    counted=set()
+    stats=dict(import_version=IMPORT_VERSION,fingerprint=token,dossier=dossier,client=meta['client'],projet=meta['projet'],
+        lignes_total=len(rows),visuels_recuperables=sum(bool(r['photo']) for r in rows),
+        fichiers_images_distincts=len({r['photo']['sha'] for r in rows if r['photo']}),articles_a_creer=0,
+        articles_crees=0,articles_inchanges=0,articles_a_associer=0,articles_associes=0,visuels_importes=0,
+        packings_total=len(plans),packings_a_creer=0,packings_existants=0,packings_a_synchroniser=0,
+        packings_crees=0,packings_synchronises=0,packings_dimensions_incompletes=[], erreurs=[],details=[],lignes_valides=[])
+
+    def prepare_packing(ref):
+        plan=plans[ref]
+        if ref not in counted:
+            counted.add(ref)
+            if plan['kind']=='new':
+                stats['packings_a_creer']+=1
+                if not all(plan['dims']): stats['packings_dimensions_incompletes'].append(ref)
+            elif plan['kind']=='ticket': stats['packings_a_synchroniser']+=1
+            elif plan['kind']=='existing': stats['packings_existants']+=1
+        if not commit: return plan['reference']
+        if plan['kind']=='existing': return plan['reference']
+        if plan['kind']=='ticket':
+            if not recover_ticket: raise ValueError('Fiche Packing existante à synchroniser avant import')
+            record=recover_ticket(plan['ticket_id'])
+            if not record or record.get('categorie_metier')!='PACKING': raise ValueError('Synchronisation du Packing impossible')
+            stats['packings_synchronises']+=1
+        else:
+            l,w,h=plan['dims']; volume,surface=metrics(l,w,h); now=datetime.now().isoformat()
+            payload=dict(ticket_id=None,source_module='Import packing list',source_index=None,unit_index=1,
+                type_objet='CONTENANT',reference=ref,description='Packing'+(' - '+plan['type'] if plan['type'] else ''),
+                dossier=dossier,client=meta['client'],projet=meta['projet'],ref_caisse='',dernier_colis='',
+                transporteur_ref='',longueur_cm=l,largeur_cm=w,hauteur_cm=h,volume_m3=volume,surface_m2=surface,
+                poids_kg='',lieu_stockage='',statut_logistique='Créé',created_at=now,updated_at=now,
+                raw_json={'source':'packing_list_import','article_fields':{'categorie_metier':'PACKING',
+                    'packing_reference':ref,'packing_type':plan['type'],'charge_projet':meta['charge_projet']}})
+            payload['search_text']=search(payload)
+            record=create(payload); stats['packings_crees']+=1
+        plan.update(kind='existing',reference=record['reference'])
+        return plan['reference']
+
     for r in rows:
         if commit and r['ligne'] not in selected: continue
-        f = r['fields']; p = r['photo']; key = r['key']; no = r['ligne']
-        title = f['oeuvre_titre']; status=''; note=''; esi=''
-        same = [a for a in existing if source_of(a).get('source_key') == key]
-        if not title: status, note = 'a_verifier', 'Titre absent'
-        elif r['photo_error']: status, note = 'a_verifier', r['photo_error']
-        elif counts[key] > 1: status, note = 'a_verifier', 'Identité répétée dans le fichier'
-        elif len(same) == 1: status, note, esi = 'existant', 'Article déjà importé, aucune modification', same[0].get('esi_id','')
-        elif len(same) > 1: status, note = 'a_verifier', 'Plusieurs articles ESI correspondent à cette identité'
+        f=r['fields']; p=r['photo']; key=r['key']; no=r['ligne']; ref=r['packing']; title=f['oeuvre_titre']
+        status=''; note=''; esi=''; old=None
+        same=[a for a in existing if source_of(a).get('source_key')==key]
+        plan=plans.get(ref)
+        if not title: status,note='a_verifier','Titre absent'
+        elif not ref: status,note='a_verifier','N° de Packing absent ou non reconnu (colonne A)'
+        elif plan['kind']=='error': status,note='a_verifier',plan['note']
+        elif counts[key]>1: status,note='a_verifier','Identité répétée dans le fichier'
+        elif len(same)>1: status,note='a_verifier','Plusieurs articles ESI correspondent à cette identité'
+        elif len(same)==1:
+            old=same[0]; esi=old.get('esi_id',''); current=value(old.get('ref_caisse'))
+            if current and current!=plan.get('reference') and canonical_packing(dossier,current)!=ref:
+                status,note='a_verifier','Article déjà associé à un autre Packing : '+current
+            elif current and plan['kind']=='existing': status,note='existant','Article et Packing déjà associés, aucune modification'
+            elif old.get('dernier_colis') and not current: status,note='a_verifier','Article déjà dans un Pre-packing : vérifier son association'
+            else: status='a_associer'
         else:
-            # Matching a legacy article is deliberately not an automatic update.
-            # Imported records with distinct inventory may share oeuvre_reference.
-            matches = [a for a in existing if potential_match(a, f)]
-            if matches: status, note = 'a_verifier', 'Correspondance possible : ' + ', '.join(str(a.get('esi_id','')) for a in matches[:10])
-            else: status = 'a_creer'
-        if status == 'a_creer':
-            stats['articles_a_creer'] += 1; stats['lignes_valides'].append(no)
-            if commit:
-                now = datetime.now().isoformat()
-                l,w,h = precise_dims(f['oeuvre_dimensions_source']); volume,surface = metrics(l,w,h)
-                extra = dict(f, categorie_metier='ARTICLE', charge_projet=meta['charge_projet'],
-                             oeuvre_longueur_cm=l, oeuvre_largeur_cm=w, oeuvre_hauteur_cm=h,
-                             oeuvre_volume_m3=volume, oeuvre_surface_m2=surface)
-                raw = {'source':'packing_list_import','article_fields':extra,'packing_list_import':{
-                    'source_key':key,'file_sha256':file_hash,'filename':filename,'sheet':meta['feuille'],
-                    'row':no,'actor':actor,'date':now,'expediteur':meta['expediteur'],'destinataire':meta['destinataire'],
-                    'original_fields':dict(f)}}
-                payload = dict(ticket_id=None,source_module='Import packing list',source_index=None,unit_index=1,
-                    type_objet='PRODUIT', reference=inventory(f['oeuvre_inventaire']) or f['oeuvre_reference'],
-                    description=title,dossier=dossier,client=meta['client'],projet=meta['projet'],ref_caisse='',
-                    transporteur_ref='',longueur_cm='',largeur_cm='',hauteur_cm='',volume_m3='',surface_m2='',
-                    poids_kg='',lieu_stockage='',statut_logistique='Créé',created_at=now,updated_at=now,raw_json=raw)
-                try:
-                    if p:
-                        # Unique to the article identity and bytes; retries are idempotent.
-                        storage = 'article_photos/packing_list/'+sha256((dossier+'|'+key).encode()).hexdigest()+'/'+p['sha']+'.'+p['ext']
-                        upload(storage,p['data'],p['mime'])
-                        raw.update(photo_storage_path=storage,photo_filename='visuel.'+p['ext'],photo_content_type=p['mime'],photo_updated_at=now)
-                    payload['search_text'] = search(payload)
-                    a = create(payload)
-                    esi = a.get('esi_id',''); status='cree'; stats['articles_crees']+=1
-                    if p: stats['visuels_importes']+=1
-                    existing.append(public(a))
-                except Exception as exc:
-                    # No automatic delete or overwrite: a reusable storage object can remain after a DB failure.
-                    status, note = 'a_verifier', 'Échec de création ou de sauvegarde du visuel : '+str(exc)
-        elif status == 'existant': stats['articles_inchanges'] += 1
-        if status == 'a_verifier': stats['erreurs'].append({'ligne':no,'error':note})
-        stats['details'].append(dict(ligne=no, reference=f['oeuvre_reference'], inventaire=f['oeuvre_inventaire'],
-            titre=title, preteur=f['preteur_nom'], visuel=bool(p), statut=status, note=note, esi_id=esi))
+            matches=[a for a in existing if potential_match(a,f)]
+            if matches: status,note='a_verifier','Correspondance possible : '+', '.join(str(a.get('esi_id','')) for a in matches[:10])
+            elif r['photo_error']: status,note='a_verifier',r['photo_error']
+            else: status='a_creer'
+        if status in ('a_creer','a_associer'):
+            stats['articles_a_creer' if status=='a_creer' else 'articles_a_associer']+=1
+            stats['lignes_valides'].append(no)
+            try:
+                packing_ref=prepare_packing(ref)
+                if commit:
+                    now=datetime.now().isoformat()
+                    if old:
+                        # Only the Article link changes. Never patch the Packing.
+                        raw=dict(old.get('raw_json') or {}); extra=dict(raw.get('article_fields') or {})
+                        extra['packing_reference']=packing_ref; raw['article_fields']=extra; raw['packing_actuel']=packing_ref
+                        history=list(raw.get('article_change_history') or [])
+                        history.append(dict(date=now,field='ref_caisse',old=value(old.get('ref_caisse')),new=packing_ref,actor=actor,source='Import packing list'))
+                        raw['article_change_history']=history
+                        patch=dict(ref_caisse=packing_ref,raw_json=raw,updated_at=now)
+                        patch['search_text']=search(dict(old,**patch))
+                        confirmed=db('PATCH','articles','esi_id=eq.'+quote(esi,safe=''),patch,prefer='return=representation')
+                        if not confirmed: raise ValueError('Association non confirmée')
+                        stats['articles_associes']+=1; status='associe'
+                    else:
+                        l,w,h=precise_dims(f['oeuvre_dimensions_source']); volume,surface=metrics(l,w,h)
+                        # Packing measurements never populate an Article, not even its source fields.
+                        article_fields={k:v for k,v in f.items() if k not in ('source_emballage_longueur','source_emballage_largeur','source_emballage_hauteur')}
+                        extra=dict(article_fields,categorie_metier='ARTICLE',charge_projet=meta['charge_projet'],
+                            packing_reference=packing_ref,oeuvre_longueur_cm=l,oeuvre_largeur_cm=w,oeuvre_hauteur_cm=h,
+                            oeuvre_volume_m3=volume,oeuvre_surface_m2=surface)
+                        raw={'source':'packing_list_import','article_fields':extra,'packing_actuel':packing_ref,'packing_list_import':{
+                            'source_key':key,'file_sha256':file_hash,'filename':filename,'sheet':meta['feuille'],
+                            'row':no,'actor':actor,'date':now,'expediteur':meta['expediteur'],'destinataire':meta['destinataire'],
+                            'original_fields':article_fields}}
+                        payload=dict(ticket_id=None,source_module='Import packing list',source_index=None,unit_index=1,
+                            type_objet='PRODUIT',reference=inventory(f['oeuvre_inventaire']) or f['oeuvre_reference'],
+                            description=title,dossier=dossier,client=meta['client'],projet=meta['projet'],ref_caisse=packing_ref,
+                            transporteur_ref='',longueur_cm='',largeur_cm='',hauteur_cm='',volume_m3='',surface_m2='',
+                            poids_kg='',lieu_stockage='',statut_logistique='Créé',created_at=now,updated_at=now,raw_json=raw)
+                        if p:
+                            storage='article_photos/packing_list/'+sha256((dossier+'|'+key).encode()).hexdigest()+'/'+p['sha']+'.'+p['ext']
+                            upload(storage,p['data'],p['mime'])
+                            raw.update(photo_storage_path=storage,photo_filename='visuel.'+p['ext'],photo_content_type=p['mime'],photo_updated_at=now)
+                        payload['search_text']=search(payload); a=create(payload); esi=a.get('esi_id','')
+                        status='cree'; stats['articles_crees']+=1
+                        if p: stats['visuels_importes']+=1
+                        existing.append(public(a))
+            except Exception as exc:
+                status,note='a_verifier','Échec de création ou d’association : '+str(exc)
+        elif status=='existant':
+            stats['articles_inchanges']+=1
+            prepare_packing(ref)
+        if status=='a_verifier': stats['erreurs'].append({'ligne':no,'error':note})
+        stats['details'].append(dict(ligne=no,reference=f['oeuvre_reference'],inventaire=f['oeuvre_inventaire'],
+            titre=title,preteur=f['preteur_nom'],visuel=bool(p),statut=status,note=note,esi_id=esi,
+            packing=plan.get('reference',ref) if plan else ref,packing_statut=plan['kind'] if plan else 'error'))
     return stats

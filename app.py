@@ -938,7 +938,7 @@ _ARTICLE_EXTRA_FIELDS = {
     "oeuvre_longueur_cm", "oeuvre_largeur_cm", "oeuvre_hauteur_cm",
     "oeuvre_volume_m3", "oeuvre_surface_m2", "oeuvre_poids_kg",
     "statut_douanier", "ima_numero", "ima_date",
-    # Données source de la packing list : aucune relation réelle créée.
+    # Données source de la packing list : dimensions distinctes des Articles et Packings.
     "preteur_pays", "preteur_ville", "preteur_nom", "oeuvre_date", "oeuvre_inventaire",
     "oeuvre_dimensions_source", "oeuvre_dimensions_cadre",
     "source_emballage_reference", "source_emballage_type", "source_emballage_longueur",
@@ -6090,7 +6090,7 @@ def api_articles_import_prepacking():
 
 @app.route('/api/articles/import-packing-list', methods=['POST'])
 def api_articles_import_packing_list():
-    """Analyse / crée exclusivement des Articles, sans Packing ni Pre-packing."""
+    """Analyse et importe les Articles avec leurs Packings, sans écrasement des Packings."""
     from article_packing_list_import import run, MAX_FILE
     user = getattr(g, 'esi_user', None) or {}
     if _as_text(user.get('profil')).strip().upper() not in ('ADMIN', 'GESTIONNAIRE'):
@@ -6105,12 +6105,22 @@ def api_articles_import_packing_list():
             raise ValueError('Liste de lignes invalide')
         content = fs.read(MAX_FILE + 1)
         actor = (' '.join([_as_text(user.get('prenom')), _as_text(user.get('nom'))]).strip() or user.get('email') or '')
+        def recover_ticket(ticket_id):
+            ticket = load_ticket(ticket_id)
+            if not ticket or _as_text(ticket.get('module')).strip() != 'Fiche de caisse':
+                raise ValueError('Fiche Packing existante introuvable')
+            # Une ligne apparue depuis l’analyse ne doit jamais être réécrite.
+            existing = _find_packing_article_record(ticket)
+            if existing:
+                return _article_row_to_public(existing)
+            row, _ = _ensure_packing_article_record(ticket)
+            return row
         with _ARTICLE_LOCK:
             result = run(content, commit, supabase_rest_request, _article_row_to_public,
                          _create_article_record, _article_search_text, _article_calculated_metrics,
                          _article_dossier_identity, supabase_upload_bytes, Path(fs.filename).name,
                          _as_text(request.form.get('dossier')).strip(), actor, selected,
-                         _as_text(request.form.get('fingerprint')).strip())
+                         _as_text(request.form.get('fingerprint')).strip(), recover_ticket=recover_ticket)
         return jsonify({'ok': True, **result})
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
