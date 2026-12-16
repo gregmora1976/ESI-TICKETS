@@ -781,6 +781,66 @@ def _article_search_text(article):
     return " | ".join(x.strip() for x in values if _as_text(x).strip())
 
 
+def _arrival_item_dossier(ticket, item):
+    avis = ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {}
+    return _as_text(item.get('dossier') or avis.get('dossier_ref') or ticket.get('dossier')).strip()
+
+
+def _arrival_item_project(ticket, item):
+    avis = ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {}
+    return _as_text(item.get('projet') if 'projet' in item else (
+        avis.get('projet') or ticket.get('expo') or ticket.get('objet') or ''
+    )).strip()
+
+
+def _normalise_arrival_items(avis):
+    """Fige l'identité de chaque ligne avant la création du ticket et des ESI."""
+    principal = _as_text(avis.get('dossier_ref')).strip()
+    client = _as_text(avis.get('client')).strip()
+    default_project = _as_text(avis.get('projet')).strip()
+    checked_dossiers = {principal}
+    checked_esi = set()
+    for pos, item in enumerate(avis['items'], start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f'Ligne {pos} : données invalides.')
+        dossier = _as_text(item.get('dossier')).strip() or principal
+        projet = _as_text(item.get('projet')).strip() or default_project
+        ids = item.get('esi_ids') or ([item['esi_id']] if item.get('esi_id') else [])
+        if ids:
+            if not isinstance(ids, list) or len(ids) != 1 or _article_quantity(item.get('quantite'), 1) != 1:
+                raise ValueError(f'Ligne {pos} : un Article existant correspond à un seul N° ESI et une quantité de 1.')
+            esi = _as_text(ids[0]).strip()
+            if not esi or esi in checked_esi:
+                raise ValueError(f'Ligne {pos} : N° ESI invalide ou déjà sélectionné.')
+            checked_esi.add(esi)
+            safe_esi = urllib.parse.quote(esi, safe='-')
+            rows = supabase_rest_request('GET', 'articles', f'select=*&esi_id=eq.{safe_esi}&limit=1') or []
+            if not rows or _article_row_to_public(rows[0]).get('categorie_metier') != 'ARTICLE':
+                raise ValueError(f'Ligne {pos} : Article {esi} introuvable.')
+            actual = rows[0]
+            actual_client = _as_text(actual.get('client')).strip()
+            if actual_client and actual_client.casefold() != client.casefold():
+                raise ValueError(f'Ligne {pos} : {esi} appartient au client {actual_client}.')
+            dossier = _as_text(actual.get('dossier')).strip() or dossier
+            projet = _as_text(actual.get('projet')).strip() or projet
+            item['esi_id'] = esi
+            item['esi_ids'] = [esi]
+        if not dossier or not projet:
+            raise ValueError(f'Ligne {pos} : renseigne le dossier et le projet.')
+        if dossier not in checked_dossiers:
+            identity = _article_dossier_identity(dossier)
+            known_client = _as_text(identity.get('client')).strip()
+            if known_client and known_client.casefold() != client.casefold():
+                raise ValueError(f'Ligne {pos} : le dossier {dossier} appartient au client {known_client}, et non à {client}.')
+            checked_dossiers.add(dossier)
+        item['dossier'] = dossier
+        item['projet'] = projet
+    projects = list(dict.fromkeys(item['projet'] for item in avis['items']))
+    avis['projet'] = projects[0] if len(projects) == 1 else 'Multiprojets'
+    avis['dossier_ref'] = principal
+    avis['client'] = client
+
+
 def _article_payload_from_item(ticket, item, source_module=None, source_index=None, unit_index=1):
     """Transforme une ligne de marchandise en article physique (quantité = 1)."""
     item = dict(item or {})
@@ -789,9 +849,9 @@ def _article_payload_from_item(ticket, item, source_module=None, source_index=No
     enl = ticket.get("enlevement") or {}
 
     if module == "Avis d'arrivée":
-        dossier = avis.get("dossier_ref") or ticket.get("dossier") or ""
+        dossier = _arrival_item_dossier(ticket, item)
         client = avis.get("client") or ticket.get("dossier") or ""
-        projet = avis.get("projet") or ticket.get("expo") or ticket.get("objet") or ""
+        projet = _arrival_item_project(ticket, item)
         reference = item.get("reference") or ""
         description = item.get("description") or ""
         poids = item.get("poids_kg") or ""
@@ -1007,6 +1067,7 @@ def _colis_member_summaries(selected_items, colis_by_esi):
                 'description': _as_text(item.get('designation') or item.get('description')).strip(),
                 'partie_label': _as_text(part_map.get(esi_id)).strip(),
                 'parent_esi': _as_text(parent_map.get(esi_id)).strip(),
+                **{k: _as_text(item[k]).strip() for k in ('dossier', 'projet') if k in item},
             })
     return summaries
 
@@ -1166,7 +1227,7 @@ def api_article_resolve_relation():
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 
-def _existing_prepacking_assignment(esi_ids, dossier=''):
+def _existing_prepacking_assignment(esi_ids, dossier='', strict_dossier=False):
     """
     Retourne les rattachements Article -> Pre-Packing deja existants pour les ESI
     fournis, sans exiger que TOUS les Articles aient deja un Pre-Packing.
@@ -1205,6 +1266,8 @@ def _existing_prepacking_assignment(esi_ids, dossier=''):
     for esi_id in clean_ids:
         row = rows_by_id.get(esi_id)
         if not row:
+            if strict_dossier:
+                raise ValueError(f'Article {esi_id} introuvable dans la Base Articles.')
             unassigned.append(esi_id)
             continue
         public = _article_row_to_public(row)
@@ -1212,6 +1275,8 @@ def _existing_prepacking_assignment(esi_ids, dossier=''):
             unassigned.append(esi_id)
             continue
         if dossier and _as_text(public.get('dossier')).strip() != dossier:
+            if strict_dossier:
+                raise ValueError(f'Article {esi_id} : le dossier dans la Base Articles ne correspond plus au dossier {dossier} de la réception.')
             unassigned.append(esi_id)
             continue
 
@@ -1293,7 +1358,8 @@ def _resolve_new_colis_repartition(selected_items, raw_assignments, colis_refs, 
 
 def _ensure_colis_article_records(ticket_id, numero_dossier, colis_refs, colis_types, colis_by_esi,
                                   selected_items, client='', projet='', charge_projet='',
-                                  lieu_stockage='', reception_ref=''):
+                                  lieu_stockage='', reception_ref='',
+                                  dossier_by_ref=None, projet_by_ref=None):
     """
     Cree/met a jour une ligne COLIS dans la table Articles pour chaque colis physique.
 
@@ -1316,11 +1382,15 @@ def _ensure_colis_article_records(ticket_id, numero_dossier, colis_refs, colis_t
         members = members_by_colis.get(colis_ref, [])
         member_ids = [_as_text(x.get('esi_id')).strip() for x in members if _as_text(x.get('esi_id')).strip()]
 
-        existing = _find_colis_record(colis_ref, numero_dossier)
+        colis_dossier = (dossier_by_ref or {}).get(colis_ref, numero_dossier)
+        colis_projet = (projet_by_ref or {}).get(colis_ref, projet)
+        existing = _find_colis_record(colis_ref, colis_dossier)
         if existing:
             # Un Pre-Packing deja connu est mis a jour, jamais recree.
             # Sa composition existante est conservee, meme en reception partielle.
             existing_public = _article_row_to_public(existing)
+            if projet_by_ref is not None:
+                colis_projet = existing_public.get('projet') or ''
             if not colis_type:
                 colis_type = _normalise_colis_type(existing_public.get('type_colis'))
             existing_raw_for_members = existing.get('raw_json') if isinstance(existing.get('raw_json'), dict) else {}
@@ -1372,9 +1442,9 @@ def _ensure_colis_article_records(ticket_id, numero_dossier, colis_refs, colis_t
                 'type_objet': 'CONTENANT',
                 'reference': colis_ref,
                 'description': description,
-                'dossier': numero_dossier,
+                'dossier': colis_dossier,
                 'client': _as_text(client).strip(),
-                'projet': _as_text(projet).strip(),
+                'projet': _as_text(colis_projet).strip(),
                 'transporteur_ref': _as_text(reception_ref).strip(),
                 'lieu_stockage': _as_text(lieu_stockage).strip(),
                 'statut_logistique': 'Réceptionné',
@@ -1407,9 +1477,9 @@ def _ensure_colis_article_records(ticket_id, numero_dossier, colis_refs, colis_t
                 'type_objet': 'CONTENANT',
                 'reference': colis_ref,
                 'description': description,
-                'dossier': numero_dossier,
+                'dossier': colis_dossier,
                 'client': _as_text(client).strip(),
-                'projet': _as_text(projet).strip(),
+                'projet': _as_text(colis_projet).strip(),
                 'ref_caisse': '',
                 'transporteur_ref': _as_text(reception_ref).strip(),
                 'longueur_cm': '',
@@ -1988,7 +2058,7 @@ def _build_article_labels_from_selected(selected_items, dossier, client, lieu, c
                 "titre": "ARTICLE",
                 "principal": esi_id,
                 "esi_id": esi_id,
-                "dossier": dossier,
+                "dossier": item.get("dossier") or dossier,
                 "client": client,
                 "charge_projet": _as_text(charge_projet).strip(),
                 "reference": _as_text(item.get("reference")).strip(),
@@ -3963,6 +4033,8 @@ def _article_reception_history_from_ticket(ticket, article):
             colis_values = [colis_values] if colis_values else []
         colis_map = linked_item.get("colis_par_esi") if isinstance(linked_item.get("colis_par_esi"), dict) else {}
         article_colis = _as_text(colis_map.get(esi_id)).strip()
+        if linked_item.get('dossier') and article_colis:
+            colis_values = [article_colis]
         type_map = linked_item.get("type_colis_par_esi") if isinstance(linked_item.get("type_colis_par_esi"), dict) else {}
         article_type_colis = _normalise_colis_type(type_map.get(esi_id))
         if not article_type_colis:
@@ -3977,7 +4049,7 @@ def _article_reception_history_from_ticket(ticket, article):
             "date_affichee": reception.get("date_reception") or "",
             "receptionne_par": reception.get("receptionne_par") or "",
             "lieu_stockage": reception.get("lieu_stockage") or linked_item.get("lieu_stockage") or "",
-            "numero_dossier": reception.get("numero_dossier") or article.get("dossier") or "",
+            "numero_dossier": linked_item.get("dossier") or reception.get("numero_dossier") or article.get("dossier") or "",
             "nombre_colis": reception.get("nombre_colis") or "",
             "colis": colis_values,
             "type_colis": article_type_colis,
@@ -5154,10 +5226,23 @@ def api_article_detail(esi_id):
         module = _as_text(ticket.get("module")).replace("’", "'").strip()
         if module == "Avis d'arrivée":
             avis = ticket.get("avisArrivee") or ticket.get("avis_arrivee") or {}
+            avis_items = [i for i in avis.get('items') or [] if isinstance(i, dict)]
+            source_esi = part_meta.get('parent_esi') or esi_id
+            linked_item = next((i for i in avis_items if source_esi in (i.get('esi_ids') or [i.get('esi_id')])), {})
+            has_line_identity = any(i.get('dossier') for i in avis_items)
+            if linked_item.get('dossier'):
+                notice_dossier = linked_item['dossier']
+                notice_project = linked_item.get('projet') or ''
+            elif has_line_identity and article_category == 'PRE-PACKING':
+                notice_dossier = article.get('dossier') or ''
+                notice_project = article.get('projet') or ''
+            else:
+                notice_dossier = avis.get('dossier_ref') or ''
+                notice_project = avis.get('projet') or ''
             detail["avis_arrivee"] = {
-                "dossier_ref": avis.get("dossier_ref") or "",
+                "dossier_ref": notice_dossier,
                 "client": avis.get("client") or "",
-                "projet": avis.get("projet") or "",
+                "projet": notice_project,
                 "date_reception_prevue": avis.get("date_reception_prevue") or "",
                 "coordinateur": avis.get("coordinateur") or "",
                 "commentaire": avis.get("commentaire") or ticket.get("commentaire") or "",
@@ -11266,7 +11351,6 @@ def api_create_ticket():
         required = {
             'dossier_ref': 'Réf. dossier',
             'client': 'Nom du client',
-            'projet': 'Projet ou expo',
             'date_reception_prevue': 'Date de réception prévue',
             'coordinateur': 'Nom du coordinateur',
         }
@@ -11275,6 +11359,13 @@ def api_create_ticket():
             return jsonify({'ok': False, 'error': 'Champ(s) obligatoire(s) manquant(s) : ' + ', '.join(missing)}), 400
         if not isinstance(avis_arrivee.get('items'), list) or not avis_arrivee.get('items'):
             return jsonify({'ok': False, 'error': "Ajoute au moins une ligne de marchandise."}), 400
+        try:
+            _normalise_arrival_items(avis_arrivee)
+        except ValueError as e:
+            return jsonify({'ok': False, 'error': str(e)}), 400
+        except Exception as e:
+            print(f"[RECEPTION] Contrôle des dossiers impossible : {e}")
+            return jsonify({'ok': False, 'error': "Impossible de vérifier les dossiers et articles de la réception."}), 503
 
     # Pour une demande d'enlevement, le demandeur ne fait qu'une chose : deposer un PDF.
     if is_enlevement:
@@ -11421,6 +11512,8 @@ def api_create_ticket():
         # Les données spécifiques restent dans raw_json : aucune nouvelle colonne Supabase n'est nécessaire.
         # Les champs historiques ci-dessus restent remplis pour que l'avis apparaisse dans les listes existantes.
         ticket['avisArrivee'] = avis_arrivee
+        ticket['dossier'] = avis_arrivee['dossier_ref']
+        ticket['expo'] = ticket['objet'] = avis_arrivee['projet']
 
     if is_mise_en_caisse and mise_en_caisse:
         ticket['miseEnCaisse'] = mise_en_caisse
@@ -11725,7 +11818,8 @@ def _mark_colis_records_cancelled(cancelled):
         if not colis_ref:
             continue
         try:
-            row = _find_colis_record(colis_ref, dossier)
+            colis_dossier = ((cancelled or {}).get('dossier_par_colis') or {}).get(colis_ref, dossier)
+            row = _find_colis_record(colis_ref, colis_dossier)
             if not row:
                 continue
             raw = row.get('raw_json') if isinstance(row.get('raw_json'), dict) else {}
@@ -11956,6 +12050,72 @@ def api_update_ticket(ticket_id):
     return jsonify({'ok': True})
 
 
+def _arrival_prepacking_plan(selected, numero_dossier, nombre_colis, repartition, raw_types):
+    ids_by_dossier = {}
+    dossier_by_esi = {}
+    project_by_esi = {}
+    for item in selected:
+        dossier = _as_text(item.get('dossier') or numero_dossier).strip()
+        for esi in item.get('esi_ids') or []:
+            ids_by_dossier.setdefault(dossier, []).append(esi)
+            dossier_by_esi[esi] = dossier
+            project_by_esi[esi] = _as_text(item.get('projet')).strip()
+
+    existing_by_esi, colis_types, dossier_by_ref = {}, {}, {}
+    for dossier, ids in ids_by_dossier.items():
+        existing = _existing_prepacking_assignment(ids, dossier, strict_dossier=True)
+        for ref in existing.get('colis_refs') or []:
+            if ref in dossier_by_ref and dossier_by_ref[ref] != dossier:
+                raise ValueError(f'Pre-Packing {ref} ambigu : présent dans plusieurs dossiers.')
+            dossier_by_ref[ref] = dossier
+        existing_by_esi.update(existing.get('colis_by_esi') or {})
+        colis_types.update(existing.get('colis_types') or {})
+
+    existing_refs = list(dossier_by_ref)
+    unassigned = set(dossier_by_esi) - set(existing_by_esi)
+    if unassigned and nombre_colis < 1:
+        raise ValueError("Au moins un nouveau Pre-Packing est nécessaire pour les Articles sans Pre-Packing existant.")
+    if not unassigned:
+        nombre_colis = 0
+    if nombre_colis > len(unassigned):
+        raise ValueError("Le nombre de nouveaux Pre-Packings ne peut pas dépasser le nombre d'Articles ou parties encore libres.")
+
+    # Les indices de l'interface désignent des groupes physiques, pas encore des références.
+    # Déduire leur dossier depuis leurs membres AVANT de réserver les numéros.
+    slots = [str(i) for i in range(nombre_colis)]
+    by_esi_slot = _resolve_new_colis_repartition(selected, repartition, slots, existing_by_esi)
+    slot_dossiers = {}
+    for esi, slot in by_esi_slot.items():
+        dossier = dossier_by_esi[esi]
+        if slot in slot_dossiers and slot_dossiers[slot] != dossier:
+            raise ValueError("Un Pre-Packing ne peut pas contenir des Articles de dossiers différents. Sépare les dossiers dans des Pre-Packings distincts.")
+        slot_dossiers[slot] = dossier
+
+    slots_by_dossier = {}
+    for slot in slots:
+        slots_by_dossier.setdefault(slot_dossiers[slot], []).append(slot)
+    slot_refs = {}
+    for dossier, group in slots_by_dossier.items():
+        allocated = _allocate_colis_numbers(dossier, len(group))
+        slot_refs.update(zip(group, allocated))
+        for ref in allocated:
+            dossier_by_ref[ref] = dossier
+    new_refs = [slot_refs[slot] for slot in slots]
+    new_types = _resolve_colis_types(raw_types, new_refs)
+    if any(not new_types.get(ref) for ref in new_refs):
+        raise ValueError('Le type de chaque nouveau Pre-Packing est obligatoire : Softpack, Carton ou Packing bois.')
+
+    colis_by_esi = dict(existing_by_esi)
+    colis_by_esi.update({esi: slot_refs[slot] for esi, slot in by_esi_slot.items()})
+    colis_types.update(new_types)
+    projects_by_ref = {}
+    for esi, ref in colis_by_esi.items():
+        projects_by_ref.setdefault(ref, set()).add(project_by_esi[esi])
+    projet_by_ref = {ref: next(iter(projects)) if len(projects) == 1 else ''
+                     for ref, projects in projects_by_ref.items()}
+    return existing_refs + new_refs, colis_by_esi, colis_types, dossier_by_ref, projet_by_ref, bool(existing_refs)
+
+
 @app.route('/api/tickets/<ticket_id>/reception-avis-arrivee', methods=['POST'])
 def api_reception_avis_arrivee(ticket_id):
     """Valide une réception partielle/totale d'un avis d'arrivée et génère les étiquettes."""
@@ -11987,12 +12147,13 @@ def api_reception_avis_arrivee(ticket_id):
         return jsonify({'ok': False, 'error': 'Nom et prénom du réceptionnaire manquants'}), 400
     if not lieu_stockage:
         return jsonify({'ok': False, 'error': 'Lieu de stockage manquant'}), 400
-    if not numero_dossier:
-        return jsonify({'ok': False, 'error': 'N° dossier obligatoire pour numéroter les Pre-Packings'}), 400
     if nombre_colis < 0:
         return jsonify({'ok': False, 'error': 'Le nombre de nouveaux Pre-Packings ne peut pas être négatif'}), 400
 
     avis = dict(ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {})
+    numero_dossier = _as_text(avis.get('dossier_ref') or ticket.get('dossier') or numero_dossier).strip()
+    if not numero_dossier:
+        return jsonify({'ok': False, 'error': 'N° dossier obligatoire pour numéroter les Pre-Packings'}), 400
     items = list(avis.get('items') or [])
     if not items:
         return jsonify({'ok': False, 'error': "Aucune marchandise dans cet avis d'arrivée"}), 400
@@ -12031,14 +12192,13 @@ def api_reception_avis_arrivee(ticket_id):
     # Sécurise les anciens avis créés avant l'ajout du référentiel articles.
     try:
         _ensure_articles_for_ticket(ticket, save=True)
-        avis = dict(ticket.get('avisArrivee') or {})
+        avis = dict(ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {})
         items = list(avis.get('items') or [])
     except Exception as e:
         return jsonify({'ok': False, 'error': f"Impossible d'attribuer les numéros ESI : {e}"}), 500
 
     now = datetime.now()
     selected = []
-    article_labels = []
     reception_esi_ids = []
 
     for entry in items_reception:
@@ -12076,7 +12236,12 @@ def api_reception_avis_arrivee(ticket_id):
                 'error': f"Quantité reçue trop élevée pour {item.get('reference') or idx} : reste {remaining}"
             }), 400
 
+        selected_project = _as_text(entry.get('projet') if 'projet' in entry else _arrival_item_project(ticket, item)).strip()
+        if 'dossier' in item and not selected_project:
+            return jsonify({'ok': False, 'error': f"Le projet de l'article {item.get('reference') or idx} est obligatoire."}), 400
         new_total = previous + qty_received
+        if previous == 0 and new_total >= planned and 'dossier' in item:
+            item['projet'] = selected_project
 
         history = list(item.get('receptions') or [])
         history.append({
@@ -12098,7 +12263,8 @@ def api_reception_avis_arrivee(ticket_id):
         reception_esi_ids.extend(received_esi_ids)
 
         selected_item = {
-            'projet': _as_text(entry.get('projet') if 'projet' in entry else item.get('projet', avis.get('projet') or ticket.get('expo') or ticket.get('objet') or '')).strip(),
+            'dossier': _arrival_item_dossier(ticket, item) or numero_dossier,
+            'projet': selected_project,
             'index': idx,
             'quantite': str(qty_received),
             'quantite_prevue': str(planned),
@@ -12106,23 +12272,10 @@ def api_reception_avis_arrivee(ticket_id):
             'quantite_recue_totale': str(new_total),
             'reference': _as_text(item.get('reference')).strip(),
             'designation': _as_text(item.get('description')).strip(),
+            'dimensions': ' x '.join(_as_text(item.get(k)).strip() for k in ('longueur_cm', 'largeur_cm', 'hauteur_cm') if _as_text(item.get(k)).strip()),
             'esi_ids': received_esi_ids,
         }
         selected.append(selected_item)
-
-        for unit_no, esi_id in enumerate(received_esi_ids, start=1):
-            article_labels.append({
-                'titre': 'ARTICLE',
-                'principal': esi_id,
-                'esi_id': esi_id,
-                'dossier': numero_dossier,
-                'client': avis.get('client') or ticket.get('dossier') or '',
-                'reference': _as_text(item.get('reference')).strip(),
-                'designation': _as_text(item.get('description')).strip(),
-                'quantite': f"{unit_no}/{qty_received}",
-                'lieu': lieu_stockage,
-                'qr_url': _article_qr_url(esi_id),
-            })
 
     if not selected:
         return jsonify({'ok': False, 'error': 'Aucune marchandise sélectionnée valide'}), 400
@@ -12151,40 +12304,14 @@ def api_reception_avis_arrivee(ticket_id):
         except Exception as e:
             return jsonify({'ok': False, 'error': f"Impossible de créer les parties de l'article : {e}"}), 500
 
-        existing_prepack = _existing_prepacking_assignment(reception_esi_ids, numero_dossier)
-        existing_refs = list(existing_prepack.get('colis_refs') or [])
-        existing_colis_by_esi = dict(existing_prepack.get('colis_by_esi') or {})
-        existing_colis_types = dict(existing_prepack.get('colis_types') or {})
-        unassigned_esi_ids = list(existing_prepack.get('unassigned_esi_ids') or [])
-
-        # ``nombre_colis`` correspond maintenant uniquement aux NOUVEAUX Pre-Packings
-        # a creer. Les Pre-Packings existants sont conserves et ajoutes au resultat.
-        if unassigned_esi_ids and nombre_colis < 1:
-            return jsonify({
-                'ok': False,
-                'error': 'Au moins un nouveau Pre-Packing est nécessaire pour les Articles sans Pre-Packing existant.'
-            }), 400
-        if not unassigned_esi_ids:
-            nombre_colis = 0
-
-        new_refs = _allocate_colis_numbers(numero_dossier, nombre_colis) if nombre_colis else []
-        new_types = _resolve_colis_types(data.get('colis_types'), new_refs)
-        if any(not new_types.get(ref) for ref in new_refs):
-            return jsonify({'ok': False, 'error': 'Le type de chaque nouveau Pre-Packing est obligatoire : Softpack, Carton ou Packing bois.'}), 400
-
         try:
-            new_colis_by_esi = _resolve_new_colis_repartition(
-                selected, colis_repartition, new_refs, existing_colis_by_esi
+            (colis_refs, colis_by_esi, colis_types, dossier_by_ref,
+             projet_by_ref, reuse_existing_prepackings) = _arrival_prepacking_plan(
+                selected, numero_dossier, nombre_colis, colis_repartition, data.get('colis_types')
             )
         except ValueError as e:
             return jsonify({'ok': False, 'error': str(e)}), 400
 
-        colis_refs = list(dict.fromkeys(existing_refs + new_refs))
-        colis_by_esi = dict(existing_colis_by_esi)
-        colis_by_esi.update(new_colis_by_esi)
-        colis_types = dict(existing_colis_types)
-        colis_types.update(new_types)
-        reuse_existing_prepackings = bool(existing_refs)
         nombre_colis = len(colis_refs)
 
         charge_projet = _as_text(avis.get('coordinateur') or ticket.get('chargeProjet') or '').strip()
@@ -12220,6 +12347,8 @@ def api_reception_avis_arrivee(ticket_id):
                 charge_projet=charge_projet,
                 lieu_stockage=lieu_stockage,
                 reception_ref=reception_ref,
+                dossier_by_ref=dossier_by_ref,
+                projet_by_ref=projet_by_ref,
             )
         except Exception as e:
             print(f"[COLIS ARTICLES] Creation impossible pour {reception_ref}: {e}")
@@ -12229,7 +12358,7 @@ def api_reception_avis_arrivee(ticket_id):
             'titre': 'PRE-PACKING',
             'principal': colis_ref,
             **_prepacking_label_content(colis_ref, selected, colis_by_esi, projet=avis.get('projet') or ticket.get('expo') or ticket.get('objet') or ''),
-            'dossier': numero_dossier,
+            'dossier': dossier_by_ref[colis_ref],
             'client': avis.get('client') or ticket.get('dossier') or '',
             'charge_projet': charge_projet,
             'colis': colis_ref,
@@ -12254,6 +12383,7 @@ def api_reception_avis_arrivee(ticket_id):
             'nombre_colis': nombre_colis,
             'colis': colis_refs,
             'colis_types': colis_types,
+            'dossier_par_colis': dossier_by_ref,
             'article_esi_ids': list(reception_esi_ids),
             'commentaire': commentaire,
             'items': selected,
@@ -12273,6 +12403,10 @@ def api_reception_avis_arrivee(ticket_id):
 
 
         avis['items'] = items
+        if all('projet' in item for item in items):
+            projects = list(dict.fromkeys(item['projet'] for item in items))
+            avis['projet'] = projects[0] if len(projects) == 1 else 'Multiprojets'
+            ticket['expo'] = ticket['objet'] = avis['projet']
         ticket['avisArrivee'] = avis
 
         reception = {
@@ -12287,6 +12421,7 @@ def api_reception_avis_arrivee(ticket_id):
             'nombre_colis': nombre_colis,
             'colis': colis_refs,
             'colis_types': colis_types,
+            'dossier_par_colis': dossier_by_ref,
             'prepackings_reutilises': reuse_existing_prepackings,
             'commentaire': commentaire,
             'items': selected,
@@ -12518,6 +12653,7 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                     'parent_esi': _as_text(parent_esi_par_esi.get(esi_id)).strip(),
                     'colis_ref': colis_ref,
                     'colis_type': colis_type,
+                    'dossier': row.get('dossier') or dossier,
                     'projet': row.get('projet', projet),
                     'dimensions': row.get('dimensions'),
                     'quantite': '1',
@@ -12541,7 +12677,8 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                 'designation': row.get('designation') or row.get('description'),
                 'colis_ref': legacy_ref,
                 'colis_type': _normalise_colis_type(bon_colis_types.get(legacy_ref)),
-                'projet': row.get('projet', projet),
+                'dossier': row.get('dossier') or dossier,
+                    'projet': row.get('projet', projet),
                     'dimensions': row.get('dimensions'),
                 'quantite': '1',
                 'lieu_stockage': row.get('lieu_stockage') or bon.get('lieu_stockage'),
@@ -12678,7 +12815,7 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
         txt(40, 704, 'DOSSIER', 9, True, WHITE)
 
         cols = [
-            (30,125,'Ref. dossier',dossier),
+            (30,125,'Dossier principal' if source_type == 'avis' else 'Ref. dossier',dossier),
             (155,140,'Nom du client',client),
             (295,145,'Chargé de projet',coordinateur),
             (440,125,'Date de reception',bon.get('date_reception')),
@@ -12704,6 +12841,9 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
         table_top = 517
         widths = [58, 68, 153, 78, 64, 42, 72]
         headers = ['N° ESI','Ref. item','Description de la marchandise','Projet / Expo','Dimensions','Qte recue','Stockage']
+        if source_type == 'avis':
+            widths = [54, 57, 57, 131, 80, 57, 35, 64]
+            headers.insert(1, 'N° dossier')
         x = 30
         for w, header in zip(widths, headers):
             rect(x, table_top-34, w, 34, fill=NAVY, stroke=WHITE, lw=0.4)
@@ -12743,6 +12883,8 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                 row.get('quantite') if row else '',
                 row.get('lieu_stockage') if row else '',
             ]
+            if source_type == 'avis':
+                vals.insert(1, row.get('dossier'))
             x = 30
             for w, value in zip(widths, vals):
                 rect(x, y_cursor, w, h, fill=article_fill, stroke=LINE)
@@ -12800,8 +12942,8 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
     objects = [
         b'<< /Type /Catalog /Pages 2 0 R >>',
         f'<< /Type /Pages /Kids [{kids}] /Count {page_count} >>'.encode('latin-1'),
-        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     ]
 
     for page_obj_id, content_obj_id, stream in zip(page_object_ids, content_object_ids, page_streams):
@@ -13370,7 +13512,7 @@ def _build_labels_pdf_bytes(labels, kind="article"):
                     for cell, x in zip(row, xs):
                         for j, part in enumerate(cell):
                             draw_text(part, x + 2, y - j * step, size)
-                    line_y = y - height + 5
+                    line_y = y - height + step - 1
                     stream_lines += ['0.15 w', f'{margin} {line_y:.2f} m {page_width-margin:.2f} {line_y:.2f} l S']
                     y -= height
 
@@ -13454,9 +13596,10 @@ def _existing_colis_numbers(numero_dossier):
             for rec in list(ticket.get("receptionsAvisArrivee") or []) + list(ticket.get("receptionsAvisArriveeAnnulees") or []):
                 for ref in rec.get("colis") or []: add(ref)
         safe_dossier=urllib.parse.quote(numero_dossier,safe='')
-        rows=supabase_rest_request("GET","articles",f"select=dernier_colis&dossier=eq.{safe_dossier}&limit=10000") or []
+        rows=supabase_rest_request("GET","articles",f"select=dernier_colis,type_objet,reference&dossier=eq.{safe_dossier}&limit=10000") or []
         for row in rows:
             for ref in _as_text(row.get("dernier_colis")).split(','): add(ref)
+            if _as_text(row.get("type_objet")).upper() == "CONTENANT": add(row.get("reference"))
     except Exception as e: print(f"[COLIS] Lecture historique impossible pour {numero_dossier}: {e}")
     return used
 
