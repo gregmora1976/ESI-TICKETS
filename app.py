@@ -11304,8 +11304,8 @@ def _packing_reference_conflict(ticket, dossier, numero):
 
 
 @app.route('/api/tickets', methods=['POST'])
-def api_create_ticket():
-    form = request.form
+def api_create_ticket(form_override=None):
+    form = request.form if form_override is None else form_override
     module = form.get('module','')
     # Normalise l'apostrophe typographique envoyee par certains navigateurs/pages HTML.
     # Ainsi "Demande d’enlèvement" et "Demande d'enlèvement" sont traites de la meme facon.
@@ -17129,6 +17129,9 @@ app.extensions["constats_article_select"] = _ARTICLE_LIST_SELECT
 app.extensions["constats_packing_labels"] = _article_attach_packing_labels
 app.extensions["constats_members"] = _mise_en_caisse_prepacking_member_ids
 app.register_blueprint(constats_bp)
+
+from agent_pymo import register_agent_pymo
+register_agent_pymo(app, globals())
 
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
 @app.after_request
