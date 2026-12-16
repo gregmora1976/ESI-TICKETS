@@ -52,7 +52,7 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
     story=[p('IDENTIFICATION DU CONSTAT',heading),p(r.get('titre'),title),t,Spacer(1,18),p('RELEVÉ PHOTOGRAPHIQUE',heading),p(f'{len(photos)} photographie(s) dans cet export'+(f' — filtre : {category}' if category else ' — toutes catégories'))]
     counts=Counter(x['categorie'] for x in photos)
     if counts: story.extend([Spacer(1,5),p('  |  '.join(f'{k} : {v}' for k,v in counts.items()),small)])
-    story.extend([Spacer(1,16),p('OBSERVATIONS',heading),p(r.get('observations') or 'Aucune observation renseignée.'),Spacer(1,16),p('CONSULTATION EN LIGNE',heading),p('Les photographies de ce PDF sont réduites pour faciliter sa diffusion. Les fichiers originaux sont disponibles dans ESI CONSTATS, sous réserve des droits d’accès.',small),Spacer(1,6),Paragraph('<link href="'+escape(url,{'"':'&quot;'})+'" color="#0284c7"><u>Accéder au constat numérique</u></link>',normal)])
+    story.extend([Spacer(1,16),p('OBSERVATIONS',heading),p(r.get('observations') or 'Aucune observation renseignée.'),Spacer(1,16),p('CONSULTATION EN LIGNE',heading),p('Les photographies de ce PDF sont réduites pour faciliter sa diffusion. Les photos d’anomalies annotées affichent les repères enregistrés. Les fichiers originaux sont disponibles dans ESI CONSTATS, sous réserve des droits d’accès.',small),Spacer(1,6),Paragraph('<link href="'+escape(url,{'"':'&quot;'})+'" color="#0284c7"><u>Accéder au constat numérique</u></link>',normal)])
     for i,photo in enumerate(photos):
         if i%2==0: story.extend([PageBreak(),p('PHOTOGRAPHIES ET RELEVÉS',heading)])
         data=load_photo(photo)
@@ -60,7 +60,7 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
         scale=min((width-28)/iw,245/ih)
         pic=Image(BytesIO(data),width=iw*scale,height=ih*scale)
         cap=ParagraphStyle('cap',parent=label,textColor=colors.HexColor('#b91c1c') if photo['categorie']=='Anomalies' else NAVY)
-        block=Table([[p(f'PHOTO {i+1:03d}  |  {photo["categorie"]}',cap)],[pic]],colWidths=[width-12]);block.setStyle(TableStyle([('BACKGROUND',(0,0),(0,0),PALE),('BOX',(0,0),(-1,-1),.5,LINE),('ALIGN',(0,1),(0,1),'CENTER'),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
+        block=Table([[p(f'PHOTO {i+1:03d}  |  {photo["categorie"]}'+(' — annotée' if photo.get('annotations') and photo['categorie']=='Anomalies' else ''),cap)],[pic]],colWidths=[width-12]);block.setStyle(TableStyle([('BACKGROUND',(0,0),(0,0),PALE),('BOX',(0,0),(-1,-1),.5,LINE),('ALIGN',(0,1),(0,1),'CENTER'),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),7)]))
         story.extend([block,Spacer(1,12)])
     doc.build(story,onFirstPage=header,onLaterPages=header)
     out.seek(0);return out

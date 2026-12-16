@@ -1,3 +1,4 @@
+from .annotations import validate_annotations, active_annotations, render_annotations
 from flask import Blueprint, current_app, g, session, request, abort, render_template, redirect, url_for, jsonify, send_file
 from io import BytesIO
 from PIL import Image, ImageOps
@@ -170,13 +171,74 @@ def upload(rid):
     db('POST','esi_constat_photos','',[{'id':pid,'constat_id':str(rid),'categorie':category,'original_path':original,'mime':Image.MIME[fmt],'octets':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}])
     return jsonify(ok=True,id=pid)
 
+def get_photo(rid,pid):
+    rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
+    if not rows: abort(404)
+    return rows[0]
+
+def photo_jpeg(rid,p,kind):
+    shapes=active_annotations(p)
+    if kind=='annotated':
+        if not shapes: abort(404)
+        return render_annotations(storage('GET',p['original_path']),shapes,2000,85)
+    if kind=='thumb':
+        raw=storage('GET',f"{rid}/{p['id']}-thumb.jpg")
+        return render_annotations(raw,shapes,400,80)
+    if kind=='pdf':
+        raw=storage('GET',f"{rid}/{p['id']}-pdf.jpg")
+        return render_annotations(raw,shapes,1000,80)
+    # An unannotated, screen-friendly source for the editor.
+    if kind=='editor':
+        if p['categorie']!='Anomalies': abort(403)
+        with Image.open(BytesIO(storage('GET',p['original_path']))) as im:
+            return jpeg(im,2000,88)
+    abort(404)
+
+def photo_response(rid,p,kind):
+    if kind=='original':
+        return send_file(BytesIO(storage('GET',p['original_path'])),mimetype=p['mime'])
+    return send_file(BytesIO(photo_jpeg(rid,p,kind)),mimetype='image/jpeg')
+
 @bp.get('/constats/<uuid:rid>/photo/<uuid:pid>/<kind>')
 def image(rid,pid,kind):
     get_report(rid)
-    rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
-    if not rows or kind not in ('original','thumb'): abort(404)
-    p=rows[0]; path=p['original_path'] if kind=='original' else f'{rid}/{pid}-thumb.jpg'
-    return send_file(BytesIO(storage('GET',path)),mimetype=p['mime'] if kind=='original' else 'image/jpeg')
+    if kind not in ('original','thumb','annotated','editor'): abort(404)
+    return photo_response(rid,get_photo(rid,pid),kind)
+
+@bp.route('/constats/<uuid:rid>/photo/<uuid:pid>/annotations',methods=['GET','POST'])
+def annotations(rid,pid):
+    r=get_report(rid)
+    p=get_photo(rid,pid)
+    if p['categorie']!='Anomalies': abort(403)
+    if 'annotations' not in p or 'annotation_revision' not in p:
+        return jsonify(error="Migration constats_annotations.sql nécessaire."),503
+    if request.method=='GET':
+        return jsonify(annotations=active_annotations(p),revision=p.get('annotation_revision'))
+    # Existing owner / manager rights; validated reports remain editable only
+    # for annotation overlays, not for the underlying photos or observations.
+    if request.content_length is not None and request.content_length>2*1024*1024:
+        return jsonify(error='Annotations trop volumineuses.'),413
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):
+        return jsonify(error='Données invalides.'),400
+    try:
+        shapes=validate_annotations(data.get('annotations'))
+    except (ValueError,TypeError,OverflowError) as e:
+        return jsonify(error=str(e)),400
+    revision=data.get('revision')
+    if 'revision' not in data or (revision is not None and not isinstance(revision,str)):
+        return jsonify(error='Version invalide.'),400
+    if revision!=p.get('annotation_revision'):
+        return jsonify(error='Cette photo a été modifiée ailleurs. Rouvrez l’éditeur pour récupérer la dernière version.'),409
+    # Optimistic concurrency, including the first save.
+    cond='annotation_revision=is.null' if revision is None else 'annotation_revision=eq.'+q(revision)
+    new_revision=str(uuid.uuid4())
+    rows=db('PATCH','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}&categorie=eq.Anomalies&'+cond,
+            dict(annotations=shapes,annotation_revision=new_revision,
+                 annotation_updated_at=datetime.now(timezone.utc).isoformat(),annotation_updated_by=uid()))
+    if not rows:
+        return jsonify(error='Cette photo a été modifiée ailleurs. Rouvrez l’éditeur.'),409
+    return jsonify(ok=True,annotated=bool(shapes),revision=new_revision)
 
 @bp.post('/constats/<uuid:rid>/finish')
 def finish(rid):
@@ -192,7 +254,7 @@ def export(rid):
     from .pdf import build_pdf
     r=get_report(rid); ps=photos(rid); cat=request.args.get('categorie','')
     if cat: ps=[p for p in ps if p['categorie']==cat]
-    out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',request.url_root.rstrip('/')+url_for('constats.detail',rid=rid),cat)
+    out=build_pdf(r,ps,lambda p:photo_jpeg(rid,p,'pdf'),Path(current_app.static_folder)/'logo.png',request.url_root.rstrip('/')+url_for('constats.detail',rid=rid),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'{constat_ref(r)}.pdf')
 
 
@@ -234,11 +296,8 @@ def portal_detail(rid):
 @bp.get('/constats/espace-client/<uuid:rid>/photo/<uuid:pid>/<kind>')
 def portal_image(rid,pid,kind):
     portal_report(rid)
-    if kind not in ('original','thumb'): abort(404)
-    rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
-    if not rows: abort(404)
-    p=rows[0]; path=p['original_path'] if kind=='original' else f'{rid}/{pid}-thumb.jpg'
-    return send_file(BytesIO(storage('GET',path)),mimetype=p['mime'] if kind=='original' else 'image/jpeg')
+    if kind not in ('original','thumb','annotated'): abort(404)
+    return photo_response(rid,get_photo(rid,pid),kind)
 
 @bp.get('/constats/espace-client/<uuid:rid>/pdf')
 def portal_export(rid):
@@ -246,5 +305,5 @@ def portal_export(rid):
     from .pdf import build_pdf
     r=portal_report(rid); ps=photos(rid); cat=''
     if not ps: abort(400)
-    out=build_pdf(r,ps,lambda p:storage('GET',f"{rid}/{p['id']}-pdf.jpg"),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
+    out=build_pdf(r,ps,lambda p:photo_jpeg(rid,p,'pdf'),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'{constat_ref(r)}.pdf')
