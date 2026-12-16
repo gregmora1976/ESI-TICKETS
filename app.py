@@ -16859,6 +16859,8 @@ app.register_blueprint(caisserie_bp)
 from esi_constats import bp as constats_bp
 app.extensions["constats_db"] = supabase_rest_request
 app.extensions["constats_article_public"] = _article_row_to_public
+app.extensions["constats_article_select"] = _ARTICLE_LIST_SELECT
+app.extensions["constats_packing_labels"] = _article_attach_packing_labels
 app.extensions["constats_members"] = _mise_en_caisse_prepacking_member_ids
 app.register_blueprint(constats_bp)
 
