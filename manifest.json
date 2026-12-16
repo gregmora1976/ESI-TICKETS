@@ -1,0 +1,377 @@
+{
+  "format": "esi-constats-pilot-v1",
+  "source": {
+    "filename": "CRI 044 CHAISE EZE 1-3.pdf",
+    "path": "source/CRI 044 CHAISE EZE 1-3.pdf",
+    "sha256": "103ceb69ee01b1533e16237f501ccc7e7ebfafb24b6495d9a483c92bf573defe",
+    "pages": 18,
+    "date_constat": "2026-11-23",
+    "date_precision": "jour",
+    "numero_inventaire": "10004735",
+    "auteur": "PYMO",
+    "nombre_pieces": 1,
+    "observations_ecrites": null,
+    "dimensions": null,
+    "signature_page": 18,
+    "identification_photo_page": 1,
+    "note": "Page 1 : miniature de la photo de l’étiquette, conservée dans le PDF original uniquement. Page 18 : signature conservée dans le PDF original uniquement."
+  },
+  "report_candidate": {
+    "id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+    "titre": "CRI 044 CHAISE EZE",
+    "client": "PYMO",
+    "lieu": "Louvres",
+    "operateur": "Nikola",
+    "statut": "Terminé",
+    "observations": null,
+    "dossier": null,
+    "owner_id": null,
+    "target_esi": "ESI-3503",
+    "target_kind": null,
+    "target_label": null,
+    "member_esi_ids": [],
+    "created_at": null,
+    "finished_at": null
+  },
+  "matching": {
+    "status": "N° ESI communiqué par Gregory ; rapprochement en base à confirmer",
+    "criteria": {
+      "client": "PYMO",
+      "reference_inventaire": "10004735",
+      "titre": "CRI 044 CHAISE EZE"
+    },
+    "required_before_import": [
+      "dossier",
+      "target_esi",
+      "target_kind",
+      "owner_id",
+      "target_label",
+      "dates historiques (source : jour uniquement)"
+    ],
+    "note": "Ne pas considérer le numéro d’inventaire comme un numéro ESI sans vérifier la correspondance.",
+    "confirmed_target_esi": "ESI-3503"
+  },
+  "photos": [
+    {
+      "source_page": 2,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "07d2d93b-3efb-5af9-9e1d-33398f539223",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/07d2d93b-3efb-5af9-9e1d-33398f539223.jpg",
+        "mime": "image/jpeg",
+        "octets": 716407,
+        "sha256": "b24c91daeb86ea285e1444cf0151c2fe0bd6d50dc09c307ea7b2aad3ef344354"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/07d2d93b-3efb-5af9-9e1d-33398f539223.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/07d2d93b-3efb-5af9-9e1d-33398f539223-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/07d2d93b-3efb-5af9-9e1d-33398f539223-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 3,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "48851365-0afa-5d07-a7c1-41b5d6d7c3e3",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/48851365-0afa-5d07-a7c1-41b5d6d7c3e3.jpg",
+        "mime": "image/jpeg",
+        "octets": 1082326,
+        "sha256": "147e0479dd13e31c79fbacb930ba4a449b03aa20bdc45e8317ee1a9af282ca2a"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/48851365-0afa-5d07-a7c1-41b5d6d7c3e3.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/48851365-0afa-5d07-a7c1-41b5d6d7c3e3-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/48851365-0afa-5d07-a7c1-41b5d6d7c3e3-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 4,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "159b6ce1-b287-5495-9bb3-44706714dd4b",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/159b6ce1-b287-5495-9bb3-44706714dd4b.jpg",
+        "mime": "image/jpeg",
+        "octets": 905946,
+        "sha256": "380fb3f727f253225535425773fc09df750c16474c9ea4fdd591bd79b36c9d8b"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/159b6ce1-b287-5495-9bb3-44706714dd4b.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/159b6ce1-b287-5495-9bb3-44706714dd4b-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/159b6ce1-b287-5495-9bb3-44706714dd4b-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 5,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "55ea7eae-5eb3-5aff-aedf-d73fab3142ba",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/55ea7eae-5eb3-5aff-aedf-d73fab3142ba.jpg",
+        "mime": "image/jpeg",
+        "octets": 900464,
+        "sha256": "b2bcfd103e97590155090b454b7bb7daa81c174861fddfc9ed0a488c9ae33d1a"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/55ea7eae-5eb3-5aff-aedf-d73fab3142ba.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/55ea7eae-5eb3-5aff-aedf-d73fab3142ba-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/55ea7eae-5eb3-5aff-aedf-d73fab3142ba-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 6,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "db23e384-4f65-592f-a104-52562591b063",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/db23e384-4f65-592f-a104-52562591b063.jpg",
+        "mime": "image/jpeg",
+        "octets": 800314,
+        "sha256": "b7d43f9c9bbb663ff8c5c7c4982a3e7d6aa66bab0906fab6dab533399026d5a9"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/db23e384-4f65-592f-a104-52562591b063.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/db23e384-4f65-592f-a104-52562591b063-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/db23e384-4f65-592f-a104-52562591b063-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 7,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "2f93bb25-a6c1-575a-ac22-d0d779a14e3b",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "Emballage",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/2f93bb25-a6c1-575a-ac22-d0d779a14e3b.jpg",
+        "mime": "image/jpeg",
+        "octets": 1061784,
+        "sha256": "b8dc2140a241041e05b758d0ae448bc71e6427f357910f815a44a30b5cea4c41"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/2f93bb25-a6c1-575a-ac22-d0d779a14e3b.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/2f93bb25-a6c1-575a-ac22-d0d779a14e3b-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/2f93bb25-a6c1-575a-ac22-d0d779a14e3b-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 8,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "b1865da6-3397-51c5-a4b2-8e541c07c61e",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/b1865da6-3397-51c5-a4b2-8e541c07c61e.jpg",
+        "mime": "image/jpeg",
+        "octets": 868188,
+        "sha256": "60845c0b70fc172c338bb500e00ad2c543b0fa58e606e28790767bc67c79a208"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b1865da6-3397-51c5-a4b2-8e541c07c61e.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b1865da6-3397-51c5-a4b2-8e541c07c61e-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b1865da6-3397-51c5-a4b2-8e541c07c61e-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 9,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "23af17af-e6d0-5823-ae99-fe40b2b7626c",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/23af17af-e6d0-5823-ae99-fe40b2b7626c.jpg",
+        "mime": "image/jpeg",
+        "octets": 894806,
+        "sha256": "0dedaaf8949e49cc94be5f6c70764252e5d09d17f61445214811e13c9c69d9eb"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/23af17af-e6d0-5823-ae99-fe40b2b7626c.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/23af17af-e6d0-5823-ae99-fe40b2b7626c-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/23af17af-e6d0-5823-ae99-fe40b2b7626c-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 10,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "fa1ee2ae-648e-56de-9acd-a631eb0ada0a",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/fa1ee2ae-648e-56de-9acd-a631eb0ada0a.jpg",
+        "mime": "image/jpeg",
+        "octets": 903416,
+        "sha256": "64bd827231eb584cbbe369d27bcba4a2dd647483aa135327fa480be2ffe37d7e"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/fa1ee2ae-648e-56de-9acd-a631eb0ada0a.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/fa1ee2ae-648e-56de-9acd-a631eb0ada0a-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/fa1ee2ae-648e-56de-9acd-a631eb0ada0a-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 11,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "93edc6b2-c789-5ad9-bfb9-3c47e7178ee7",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/93edc6b2-c789-5ad9-bfb9-3c47e7178ee7.jpg",
+        "mime": "image/jpeg",
+        "octets": 964042,
+        "sha256": "228a29eeaadb99b5ff49978e6bcf296268f416cae49685cd386dcce1579d2123"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/93edc6b2-c789-5ad9-bfb9-3c47e7178ee7.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/93edc6b2-c789-5ad9-bfb9-3c47e7178ee7-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/93edc6b2-c789-5ad9-bfb9-3c47e7178ee7-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 12,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "83eccc9d-ebaa-50ab-8d7e-650ba2f26138",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/83eccc9d-ebaa-50ab-8d7e-650ba2f26138.jpg",
+        "mime": "image/jpeg",
+        "octets": 919675,
+        "sha256": "4b67632516d98083009c2cf8cafbe47e888a238bf8fbaa2a5c2f2b5c3ca59010"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/83eccc9d-ebaa-50ab-8d7e-650ba2f26138.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/83eccc9d-ebaa-50ab-8d7e-650ba2f26138-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/83eccc9d-ebaa-50ab-8d7e-650ba2f26138-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 13,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "734dd0c0-ef7b-503c-bb6b-10c91253d919",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/734dd0c0-ef7b-503c-bb6b-10c91253d919.jpg",
+        "mime": "image/jpeg",
+        "octets": 931613,
+        "sha256": "64b074356b2c2c145df6c40bb2f31a40639be589a8d7e702149851b75e6e783e"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/734dd0c0-ef7b-503c-bb6b-10c91253d919.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/734dd0c0-ef7b-503c-bb6b-10c91253d919-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/734dd0c0-ef7b-503c-bb6b-10c91253d919-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 14,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "3e477a3e-67da-5f62-bf9b-d4376378cafd",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e477a3e-67da-5f62-bf9b-d4376378cafd.jpg",
+        "mime": "image/jpeg",
+        "octets": 1126417,
+        "sha256": "a6d3157054c51f2f2d68ba2d2c88e6783e6cd181ffb6b71fb4de3d79de34e0c6"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e477a3e-67da-5f62-bf9b-d4376378cafd.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e477a3e-67da-5f62-bf9b-d4376378cafd-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e477a3e-67da-5f62-bf9b-d4376378cafd-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 15,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "b2e6aa97-f450-592f-9661-2bf2a7ac4b0a",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/b2e6aa97-f450-592f-9661-2bf2a7ac4b0a.jpg",
+        "mime": "image/jpeg",
+        "octets": 933656,
+        "sha256": "f53f05addb2ad520d230ad69d9574c4945ef617149a0c6d0f34cd72246f8da65"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b2e6aa97-f450-592f-9661-2bf2a7ac4b0a.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b2e6aa97-f450-592f-9661-2bf2a7ac4b0a-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/b2e6aa97-f450-592f-9661-2bf2a7ac4b0a-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 16,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "3e344cb0-fa1f-5629-96c8-04b40d33ea0c",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e344cb0-fa1f-5629-96c8-04b40d33ea0c.jpg",
+        "mime": "image/jpeg",
+        "octets": 1105819,
+        "sha256": "67ffa068317492c402ad60a71ff938ea3d542fe45e796eb583c28df9f642bc8e"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e344cb0-fa1f-5629-96c8-04b40d33ea0c.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e344cb0-fa1f-5629-96c8-04b40d33ea0c-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/3e344cb0-fa1f-5629-96c8-04b40d33ea0c-pdf.jpg"
+      }
+    },
+    {
+      "source_page": 17,
+      "width": 1859,
+      "height": 2480,
+      "category_assigned_by_visual_review": true,
+      "photo_candidate": {
+        "id": "18ae3cb8-e81e-52d4-aa20-a7b6ab7dbaf8",
+        "constat_id": "719f4bf1-c6bb-5d4b-8f93-1f435047700d",
+        "categorie": "État général",
+        "original_path": "719f4bf1-c6bb-5d4b-8f93-1f435047700d/18ae3cb8-e81e-52d4-aa20-a7b6ab7dbaf8.jpg",
+        "mime": "image/jpeg",
+        "octets": 1111506,
+        "sha256": "ad7f44b2b6297f05e8b25f9c29703278857293abfdc8306ef5557ddc03471a47"
+      },
+      "files": {
+        "original": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/18ae3cb8-e81e-52d4-aa20-a7b6ab7dbaf8.jpg",
+        "thumb": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/18ae3cb8-e81e-52d4-aa20-a7b6ab7dbaf8-thumb.jpg",
+        "pdf": "storage/719f4bf1-c6bb-5d4b-8f93-1f435047700d/18ae3cb8-e81e-52d4-aa20-a7b6ab7dbaf8-pdf.jpg"
+      }
+    }
+  ],
+  "import_status": "non importé; paquet pilote, script de validation et import ponctuel"
+}

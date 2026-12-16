@@ -1,0 +1,39 @@
+IMPORT PONCTUEL — PILOTE ESI-3503
+PYMO | inventaire 10004735 | CRI 044 CHAISE EZE | 23/11/2026
+
+1. Décompresser ce ZIP sur un poste de confiance (données d’œuvre confidentielles).
+2. Python 3.10+ est nécessaire ; aucune bibliothèque supplémentaire.
+3. Depuis le dossier décompressé, exécuter :
+       python importer.py
+   (sur Windows, « py importer.py » peut être nécessaire.)
+   Le script demande l'URL Supabase du projet ESI-TICKETS, la clé serveur
+   SUPABASE_SERVICE_KEY (saisie masquée) et l'e-mail de votre compte
+   gestionnaire/administrateur ESI-TICKETS. Il accepte également les variables
+   d'environnement SUPABASE_URL, SUPABASE_SERVICE_KEY et ESI_IMPORT_OWNER_EMAIL.
+   Ne jamais transmettre cette clé par chat ni l'ajouter au ZIP/GitHub.
+   Vérifier soigneusement l'URL du projet avant de saisir la clé.
+4. Si le contrôle est correct, relancer :
+       python importer.py --apply
+   Puis confirmer en tapant IMPORT ESI-3503.
+5. Contrôler dans ESI-TICKETS > fiche ESI-3503 > Historique des constats.
+
+Le contrôle valide le client, le N° ESI, la référence d'inventaire exacte,
+le propriétaire, le bucket privé et l'absence de doublon. Aucune écriture en
+mode contrôle. En mode import, le PDF original et ses photos sont envoyés
+et relus avant insertion. Un constat En cours est créé puis ses 16 photos,
+et il n'est marqué Terminé qu'après vérification. Pas de modification
+de la base Articles. L'import peut reprendre sans écraser un autre constat.
+En cas de panne à mi-parcours, certains médias ou un constat En cours peuvent
+rester : relancer le contrôle, puis confirmer une reprise seulement si cohérente.
+
+Le PDF source est archivé en privé sous <id du constat>/source.pdf.
+La V6.3 ne possède pas de lien d'accès à cette archive depuis la fiche :
+il faudra ajouter ce lien avant de généraliser la migration.
+Date source au jour seul : midi heure française est une convention technique
+pour les colonnes horodatées, et non une heure relevée dans le constat.
+Les secondes des photos servent uniquement à préserver l'ordre des pages.
+CATEGORIES : Emballage pour les pages 2 à 7 ; État général pour 8 à 17.
+Aucune observation ajoutée. Signature conservée dans le PDF intégral.
+La miniature d'identification de page 1 n'est pas ajoutée en doublon.
+Le propriétaire applicatif est votre compte, l'opérateur historique est Nikola.
+Le script cible uniquement le paquet pilote ESI-3503.
