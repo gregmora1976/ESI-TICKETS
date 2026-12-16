@@ -66,11 +66,11 @@ def jpeg(im, size, quality):
     im=ImageOps.exif_transpose(im).convert('RGB'); im.thumbnail((size,size),Image.Resampling.LANCZOS)
     out=BytesIO(); im.save(out,'JPEG',quality=quality,optimize=True); return out.getvalue()
 
-def dossier_items(dossier, client):
+def dossier_items(dossier, client, enrich=False):
     if not dossier or not client: return []
     rows=[]
     while True:
-        batch=db('GET','articles',f'select=esi_id,article_no,source_module,type_objet,reference,description,dossier,client,raw_json,dernier_colis&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
+        batch=db('GET','articles',f'select={current_app.extensions["constats_article_select"]}&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
         rows.extend(batch)
         if len(batch)<200: break
     result=[]
@@ -78,12 +78,30 @@ def dossier_items(dossier, client):
         if str(raw.get('client') or '').strip().casefold()!=client.strip().casefold(): continue
         a=current_app.extensions['constats_article_public'](raw)
         if a['categorie_metier'] not in ('ARTICLE','PRE-PACKING'): continue
-        result.append(dict(esi_id=a['esi_id'],kind=a['categorie_metier'],reference=a.get('reference') or '',description=a.get('description') or '',members=current_app.extensions['constats_members'](raw) if a['categorie_metier']=='PRE-PACKING' else []))
+        fields = ('esi_id','reference','description','projet','charge_projet','dernier_colis','type_colis','colis_esi','longueur_cm','largeur_cm','hauteur_cm','poids_kg','oeuvre_reference','artiste','oeuvre_titre','oeuvre_technique','lieu_stockage','statut_logistique','ref_caisse','parent_esi','partie_label')
+        item = {k:a.get(k) for k in fields}
+        item.update(kind=a['categorie_metier'],reference=a.get('reference') or '',description=a.get('description') or '',members=current_app.extensions['constats_members'](raw) if a['categorie_metier']=='PRE-PACKING' else [])
+        if (raw.get('raw_json') or {}).get('photo_storage_path'):
+            item['photo_url'] = url_for('api_article_photo',esi_id=a['esi_id'])
+        result.append(item)
+    if enrich:
+        current_app.extensions['constats_packing_labels'](result)
+        by_id = {a['esi_id']:a for a in result if a['kind']=='ARTICLE'}
+        for a in result:
+            a['member_details'] = [{k:by_id[m].get(k) for k in ('esi_id','reference','description','oeuvre_reference','projet')} for m in a['members'] if m in by_id]
+        try:
+            histories = article_history([a['esi_id'] for a in result])
+            for a in result:
+                done = [c for c in histories.get(a['esi_id'],[]) if c['statut']=='Terminé']
+                a['constats_count'] = len(done)
+                a['constats_last'] = max((c['date'] for c in done),default=None)
+        except Exception:
+            current_app.logger.exception('Historique constats indisponible')
     return result
 
 @bp.get('/constats/objets')
 def objects():
-    return jsonify([ {k:v for k,v in a.items() if k!='members'} for a in dossier_items(request.args.get('dossier','').strip(),request.args.get('client','').strip()) ])
+    return jsonify([ {k:v for k,v in a.items() if k!='members'} for a in dossier_items(request.args.get('dossier','').strip(),request.args.get('client','').strip(), enrich=True) ])
 
 def target_fields(fields):
     target=request.form.get('target_esi','').strip()
