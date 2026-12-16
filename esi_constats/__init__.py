@@ -18,6 +18,7 @@ def db(method, table, query='', payload=None):
 def q(value): return quote(str(value), safe='')
 def uid(): return str(g.esi_user['id'])
 def manager(): return g.esi_user['profil'] in ('ADMIN','GESTIONNAIRE')
+def agent_pymo(): return (getattr(g,'esi_user',None) or {}).get('profil')=='AGENT_PYMO'
 def csrf():
     if not session.get('constats_csrf'): session['constats_csrf'] = secrets.token_urlsafe(32)
     return session['constats_csrf']
@@ -32,7 +33,7 @@ def guard():
     if request.endpoint in {'constats.portal','constats.portal_detail','constats.portal_image','constats.portal_export'}:
         if not getattr(g,'esi_user',None) or g.esi_user.get('profil') not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','CAISSERIE') or os.getenv('ESI_CONSTATS_PORTAL_TEST','1') != '1' or request.method not in ('GET','HEAD','OPTIONS'): abort(403)
         return
-    if not getattr(g,'esi_user',None) or g.esi_user['profil'] not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR'): abort(403)
+    if not getattr(g,'esi_user',None) or g.esi_user['profil'] not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','AGENT_PYMO'): abort(403)
     if request.method == 'POST' and not hmac.compare_digest(str(request.headers.get('X-Constats-CSRF') or request.form.get('csrf') or ''),csrf()): abort(403)
 
 @bp.after_request
@@ -53,6 +54,7 @@ def get_report(rid):
     rows=db('GET','esi_constats','id=eq.'+q(rid)) or []
     if not rows: abort(404)
     r=rows[0]
+    if agent_pymo() and str(r.get('client') or '').strip().casefold()!='pymo': abort(404)
     if not manager() and r['owner_id']!=uid(): abort(403)
     return r
 
@@ -69,6 +71,12 @@ def jpeg(im, size, quality):
 
 def dossier_items(dossier, client, enrich=False):
     if not dossier or not client: return []
+    if agent_pymo():
+        if client.strip().casefold()!='pymo': return []
+        from agent_pymo import assert_pymo_dossier
+        try: assert_pymo_dossier(dossier)
+        except ValueError: return []
+        client='PYMO'
     rows=[]
     while True:
         batch=db('GET','articles',f'select={current_app.extensions["constats_article_select"]}&dossier=eq.{q(dossier)}&order=article_no.asc,esi_id.asc&limit=200&offset={len(rows)}') or []
@@ -122,12 +130,13 @@ def article_history(ids):
         chunk=ids[start:start+40]
         quoted=','.join('"'+x.replace('\\','\\\\').replace('"','\\"')+'"' for x in chunk)
         cond='or=(target_esi.in.('+quoted+'),member_esi_ids.ov.{'+quoted+'})'
+        client_scope='&client=ilike.PYMO' if agent_pymo() else ''
         offset=0
         while True:
-            batch=db('GET','esi_constats','select=id,titre,statut,created_at,finished_at,target_esi,target_kind,member_esi_ids,owner_id&'+q(cond).replace('%3D','=',1)+f'&order=created_at.desc,id.asc&limit=200&offset={offset}') or []
+            batch=db('GET','esi_constats','select=id,titre,statut,created_at,finished_at,target_esi,target_kind,member_esi_ids,owner_id&'+q(cond).replace('%3D','=',1)+client_scope+f'&order=created_at.desc,id.asc&limit=200&offset={offset}') or []
             for r in batch:
                 for key in set([r.get('target_esi')]+(r.get('member_esi_ids') or [])) & set(chunk):
-                    result[key].append(dict(id=r['id'],titre=r['titre'],statut=r['statut'],date=r.get('finished_at') or r['created_at'],indirect=key!=r.get('target_esi'),url=url_for('constats.detail',rid=r['id']) if manager() or r['owner_id']==uid() else (url_for('constats.portal_detail',rid=r['id']) if os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1' else None)))
+                    result[key].append(dict(id=r['id'],titre=r['titre'],statut=r['statut'],date=r.get('finished_at') or r['created_at'],indirect=key!=r.get('target_esi'),url=url_for('constats.detail',rid=r['id']) if manager() or r['owner_id']==uid() else (url_for('constats.portal_detail',rid=r['id']) if not agent_pymo() and os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1' else None)))
             offset+=len(batch)
             if len(batch)<200: break
     return result
@@ -136,6 +145,11 @@ def article_history(ids):
 def home():
     if request.method=='POST':
         fields={k:request.form.get(k,'').strip()[:250] for k in ('dossier','client','titre','lieu')}
+        if agent_pymo():
+            from agent_pymo import assert_pymo_dossier
+            try: assert_pymo_dossier(fields['dossier'])
+            except ValueError: abort(403,'Dossier PYMO non identifié.')
+            fields['client']='PYMO'
         if not fields['dossier'] or not fields['titre']: abort(400)
         operator=request.form.get('operator','').strip()[:150] if g.esi_user['profil']=='OPERATEUR' else ' '.join(filter(None,[g.esi_user.get('prenom'),g.esi_user.get('nom')]))
         if not operator: abort(400)
@@ -143,8 +157,11 @@ def home():
         rid=str(uuid.uuid4()); db('POST','esi_constats','',[dict(fields,id=rid,owner_id=uid(),operateur=operator)])
         return redirect(url_for('constats.detail',rid=rid))
     query='order=created_at.desc&limit=200'+('' if manager() else '&owner_id=eq.'+q(uid()))
+    if agent_pymo(): query+='&client=ilike.PYMO'
     rows=db('GET','esi_constats',query) or []
-    return render_template('constats.html',reports=rows,csrf=csrf(),operator=g.esi_user['profil']=='OPERATEUR',prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')})
+    prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')}
+    if agent_pymo(): prefill['client']='PYMO'
+    return render_template('constats.html',reports=rows,csrf=csrf(),operator=g.esi_user['profil']=='OPERATEUR',prefill=prefill)
 
 @bp.get('/constats/<uuid:rid>')
 def detail(rid):
