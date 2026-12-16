@@ -298,6 +298,53 @@ function isReceptionFinalisee(t){
   // Compatibilité avec les anciens tickets sans détail d'articles.
   return hasValidatedReception(t);
 }
+const canReeditBr = {{ (g.esi_user is defined and g.esi_user.get('profil') in ['ADMIN','GESTIONNAIRE'])|tojson }};
+function reeditionBrControls(ticket,receipt){
+  const ref=String(receipt.reference||'').trim();
+  if(!/^(RAR|BLR)-\d+$/i.test(ref)||receipt.annulee||isCancelled(ticket))return '';
+  const prefix=`${ref}_bon_reception_REEDITION_`;
+  const revisions=(ticket.managerSheets||[]).filter(f=>f&&String(f.name||'').startsWith(prefix)).sort((a,b)=>String(b.name).localeCompare(String(a.name)));
+  const links=revisions.map(f=>{
+    const stamp=String(f.name).slice(prefix.length).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})_[a-f0-9]{8}\.pdf$/i);
+    const label=stamp?`Réédition du ${stamp[3]}/${stamp[2]}/${stamp[1]} à ${stamp[4]}:${stamp[5]}:${stamp[6]}`:'Bon de réception réédité';
+    return `<a class="file-link" target="_blank" rel="noopener" href="/api/tickets/${encodeURIComponent(ticket.id)}/download-sheet/${encodeURIComponent(f.name)}">${esc(label)}</a>`;
+  }).join('');
+  const action=canReeditBr?`<button type="button" class="btn primary" data-reedition-br="1" data-ticket-id="${esc(ticket.id)}" data-reception-ref="${esc(ref)}">Rééditer le bon de réception</button>`:'';
+  if(!action&&!links)return '';
+  return `<div class="generated-links" data-reedition-ticket="${esc(ticket.id)}" data-reedition-reference="${esc(ref)}" style="margin-top:5px">${action}${links}</div>`;
+}
+
+document.addEventListener('click',async event=>{
+  const btn=event.target.closest('button[data-reedition-br]');
+  if(!btn||btn.disabled)return;
+  const ticketId=btn.dataset.ticketId,reference=btn.dataset.receptionRef;
+  if(!confirm(`Rééditer le bon ${reference} avec les informations actuelles de la base Articles ?\n\nLa réception et le PDF original restent inchangés.`))return;
+  const buttons=[...document.querySelectorAll('button[data-reedition-br]')].filter(el=>el.dataset.ticketId===ticketId&&el.dataset.receptionRef===reference);
+  buttons.forEach(el=>{el.disabled=true;el.textContent='Réédition en cours…'});
+  try{
+    const res=await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/reception-reedition`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference})});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data.ok||!data.file)throw new Error(data.error||'Impossible de rééditer le bon de réception.');
+    // Ajouter le nouveau lien aux deux vues sans réinitialiser une réception en cours de saisie.
+    const current=tickets.find(t=>t.id===ticketId);
+    const open=openedTicket&&openedTicket.id===ticketId?openedTicket:null;
+    for(const obj of [...new Set([current,open].filter(Boolean))]){
+      obj.managerSheets=Array.isArray(obj.managerSheets)?obj.managerSheets:[];
+      if(!obj.managerSheets.some(f=>f.name===data.file.name))obj.managerSheets.push(data.file);
+    }
+    const updated=open||current;
+    if(updated){
+      document.querySelectorAll('[data-reedition-ticket]').forEach(el=>{
+        if(el.dataset.reeditionTicket===ticketId&&el.dataset.reeditionReference===reference)el.outerHTML=reeditionBrControls(updated,{reference});
+      });
+    }
+    let message=`Bon ${reference} réédité.\n${data.articles_actualises} ligne(s) actualisée(s).\nLe document original est conservé.`;
+    if(data.lignes_historiques){message+=`\n${data.lignes_historiques} ligne(s) ont conservé leurs données historiques (Article introuvable ou N° ESI absent).`;if(data.esi_introuvables?.length)message+='\nESI introuvables : '+data.esi_introuvables.join(', ');}
+    alert(message+'\nClique sur le lien de la réédition pour télécharger le PDF.');
+  }catch(e){alert(e.message||'Réédition impossible.');}
+  finally{buttons.forEach(el=>{el.disabled=false;el.textContent='Rééditer le bon de réception'});}
+});
+
 function planningDisplayDate(t){
   const original=planningDate(t);
   if(!original) return '';
@@ -490,6 +537,7 @@ function renderTicketModal(editing=false){
           html+=`<div class="delivery-meta">Pre-Packing : ${esc(colisDisplayList(r.colis,r.colis_types))}</div>`;
         }
 
+        html+=reeditionBrControls(t,r);
         if(articlesFilename||colisFilename){
           html+=`<div class="generated-links">`;
           if(articlesFilename){
@@ -601,6 +649,7 @@ function renderTicketModal(editing=false){
       if(b.colis&&b.colis.length){
         html+=`<div class="delivery-meta">Pre-Packing : ${esc(colisDisplayList(b.colis,b.colis_types))}</div>`;
       }
+      html+=reeditionBrControls(t,b);
       if(articlesFilename||colisFilename){
         html+=`<div class="generated-links">`;
         if(articlesFilename){
@@ -982,7 +1031,7 @@ async function openReceptionModal(){
           Étiquettes Pre-Packing
         </a>`;
       }
-      html+=`</div></div>`;
+      html+=`</div>`+reeditionBrControls(openedTicket,r)+`</div>`;
     });
     html+=`</div>`;
   }
@@ -1254,6 +1303,7 @@ function openDeliveryModal(){
         links.push(`<a class="file-link" target="_blank" href="/api/tickets/${encodeURIComponent(openedTicket.id)}/download-sheet/${encodeURIComponent(b.etiquettes_colis_filename)}">Étiquettes Pre-Packing</a>`);
       }
       if(links.length) html+=`<div class="generated-links">${links.join('')}</div>`;
+      html+=reeditionBrControls(openedTicket,b);
       html+=`</div>`;
     });
     html+=`</div>`;
