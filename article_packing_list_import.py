@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image
 
-IMPORT_VERSION = 'PACKING-LIST-ARTICLES-PACKINGS-R2'
+IMPORT_VERSION = 'PACKING-LIST-ARTICLES-PACKINGS-R2.1'
 MAX_FILE = 60 * 1024 * 1024
 MAX_UNPACKED = 250 * 1024 * 1024
 MAX_IMAGE = 15 * 1024 * 1024
@@ -355,15 +355,23 @@ def run(content, commit, db, public, create, search, metrics, identity, upload, 
         raise ValueError('Dossier saisi différent du dossier présent dans le fichier')
     dossier = dossier or meta['dossier']
     if not dossier: raise ValueError('N° de dossier obligatoire')
+    source_dossier = meta['dossier']
     meta['dossier'] = dossier
     known = identity(dossier) or {}
-    if known.get('client') and meta['client'] and norm(known['client']) != norm(meta['client']):
-        raise ValueError('Le client du fichier diffère du client déjà enregistré pour ce dossier. Vérifier le fichier.')
-    meta['client'] = known.get('client') or meta['client']
+    source_client = value(meta.get('client'))
+    registered_client = value(known.get('client'))
+    client_warning = ''
+    if registered_client and source_client and norm(registered_client) != norm(source_client):
+        # The file must identify the same dossier before relaxing the client label check.
+        if not source_dossier or source_dossier != dossier:
+            raise ValueError('Client différent et numéro de dossier absent du fichier : vérifier le dossier avant import.')
+        client_warning = ('Client du fichier : '+source_client+' ; client ESI TICKETS : '+registered_client+
+                          '. Le client enregistré dans ESI TICKETS sera conservé.')
+    meta['client'] = registered_client or source_client
     meta['projet'] = meta['projet'] or known.get('projet') or ''
     meta['charge_projet'] = known.get('charge_projet') or ''
     file_hash=sha256(content).hexdigest()
-    token=sha256((file_hash+'|'+dossier).encode()).hexdigest()
+    token=sha256(json.dumps([file_hash,dossier,meta['client']],ensure_ascii=False).encode()).hexdigest()
     if commit and (fingerprint!=token or not selected or len(selected)>MAX_BATCH or len(set(selected))!=len(selected)):
         raise ValueError('Analyse préalable et lot de lignes valide requis')
     if commit and not set(selected)<={r['ligne'] for r in rows}: raise ValueError('Lignes inconnues')
@@ -373,6 +381,7 @@ def run(content, commit, db, public, create, search, metrics, identity, upload, 
     plans=packing_plans(rows,all_existing,get_packing_tickets(db,dossier),dossier)
     counted=set()
     stats=dict(import_version=IMPORT_VERSION,fingerprint=token,dossier=dossier,client=meta['client'],projet=meta['projet'],
+        client_source=source_client,client_warning=client_warning,
         lignes_total=len(rows),visuels_recuperables=sum(bool(r['photo']) for r in rows),
         fichiers_images_distincts=len({r['photo']['sha'] for r in rows if r['photo']}),articles_a_creer=0,
         articles_crees=0,articles_inchanges=0,articles_a_associer=0,articles_associes=0,visuels_importes=0,
