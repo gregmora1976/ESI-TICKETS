@@ -64,6 +64,8 @@
     .arrival-table th{background:#0f3153;color:#fff;font-size:11px;text-align:center;white-space:nowrap}
     .arrival-table .input{border-radius:10px;padding:9px 8px;background:#eaf6ff;min-width:76px}
     .arrival-table .item-description{min-width:230px}
+    .arrival-table .item-dossier{min-width:100px}
+    .arrival-table .item-projet{min-width:165px}
     .arrival-table .item-ref{min-width:110px}
     .arrival-table .readonly{background:#f8fafc;color:#475569}
     .arrival-remove{border:none;background:#fee2e2;color:#b91c1c;border-radius:10px;padding:8px 10px;font-weight:900;cursor:pointer}
@@ -365,9 +367,9 @@
               <div class="arrival-block">
                 <h3>Informations dossier</h3>
                 <div class="grid">
-                  <div class="field"><label>Réf. dossier</label><input class="input" id="avis-dossier" /></div>
+                  <div class="field"><label>N° dossier principal</label><input class="input" id="avis-dossier" /></div>
                   <div class="field"><label>Nom du client</label><input class="input" id="avis-client" autocomplete="off" /></div>
-                  <div class="field"><label>Projet ou expo</label><input class="input" id="avis-projet" /></div>
+                  <div class="field"><label>Projet / expo par défaut (facultatif)</label><input class="input" id="avis-projet" /></div>
                   <div class="field"><label>Date de réception prévue</label><input class="input" id="avis-date-reception" type="date" /></div>
                   <div class="field" style="grid-column:1 / -1"><label>Nom du coordinateur</label><input class="input" id="avis-coordinateur" autocomplete="off" /></div>
                 </div>
@@ -404,11 +406,12 @@
                     <button class="btn secondary" id="addAvisItem" type="button">+ Ajouter une ligne</button>
                   </div>
                 </div>
+                <div class="small" style="margin-bottom:8px">Chaque nouvel article peut avoir son propre dossier et son propre projet. Les valeurs par défaut sont reprises si la case reste vide ; le client est commun à toute la réception.</div>
                 <div class="arrival-table-wrap">
                   <table class="arrival-table">
                     <thead>
                       <tr>
-                        <th>N° ESI</th><th>Réf. item</th><th>Description de la marchandise</th>
+                        <th>N° ESI</th><th>N° dossier</th><th>Projet / expo</th><th>Réf. item</th><th>Description de la marchandise</th>
                         <th>Long. (cm)</th><th>Larg. (cm)</th><th>Haut. (cm)</th>
                         <th>Vol. (m³)</th><th>Surf. (m²)</th><th>Poids (kg)</th><th>Qté</th><th></th>
                       </tr>
@@ -1041,6 +1044,8 @@ function addAvisItemRow(item={}){
   if(esiId) row.dataset.esiId = esiId;
   row.innerHTML = `
     <td><input class="input item-esi readonly" readonly value="${escapeHtml(esiId)}" placeholder="-"></td>
+    <td><input class="input item-dossier ${esiId?'readonly':''}" ${esiId?'readonly':''} value="${escapeHtml(item.dossier || '')}" placeholder="${escapeHtml(document.getElementById('avis-dossier').value.trim())}"></td>
+    <td><input class="input item-projet ${esiId&&item.projet?'readonly':''}" ${esiId&&item.projet?'readonly':''} value="${escapeHtml(item.projet || '')}" placeholder="${escapeHtml(document.getElementById('avis-projet').value.trim())}"></td>
     <td><input class="input item-ref" value="${escapeHtml(item.reference || '')}"></td>
     <td><input class="input item-description" value="${escapeHtml(item.description || '')}"></td>
     <td><input class="input item-longueur" type="number" min="0" step="any" value="${escapeHtml(item.longueur ?? item.longueur_cm ?? '')}"></td>
@@ -1049,15 +1054,15 @@ function addAvisItemRow(item={}){
     <td><input class="input item-volume readonly" readonly></td>
     <td><input class="input item-surface readonly" readonly></td>
     <td><input class="input item-poids" type="number" min="0" step="any" value="${escapeHtml(item.poids ?? item.poids_kg ?? '')}"></td>
-    <td><input class="input item-qte" type="number" min="0" step="1" value="${escapeHtml(item.quantite || '1')}"></td>
+    <td><input class="input item-qte" type="number" min="0" step="1" value="${escapeHtml(item.quantite || '1')}" ${esiId?'readonly':''}></td>
     <td><button class="arrival-remove" type="button" title="Supprimer la ligne">×</button></td>`;
   row.querySelectorAll('input').forEach(input => input.addEventListener('input', recalcAvisItems));
   row.querySelector('.arrival-remove').addEventListener('click', () => {
     if(tbody.querySelectorAll('tr').length > 1){
       row.remove();
     }else{
-      row.dataset.esiId = '';
-      row.querySelectorAll('input:not([readonly])').forEach(input => input.value = input.classList.contains('item-qte') ? '1' : '');
+      row.remove();
+      addAvisItemRow();
     }
     recalcAvisItems();
   });
@@ -1065,10 +1070,22 @@ function addAvisItemRow(item={}){
   recalcAvisItems();
 }
 
+function syncAvisItemDefaults(){
+  document.querySelectorAll('#avisItemsBody tr').forEach(row=>{
+    if(row.dataset.esiId) return;
+    row.querySelector('.item-dossier').placeholder = document.getElementById('avis-dossier').value.trim();
+    row.querySelector('.item-projet').placeholder = document.getElementById('avis-projet').value.trim();
+  });
+}
+
 function collectAvisItems(){
+  const defaultDossier = document.getElementById('avis-dossier').value.trim();
+  const defaultProjet = document.getElementById('avis-projet').value.trim();
   return [...document.querySelectorAll('#avisItemsBody tr')].map(row => {
     const esiId = String(row.dataset.esiId || '').trim();
     const item = {
+      dossier: row.querySelector('.item-dossier').value.trim() || defaultDossier,
+      projet: row.querySelector('.item-projet').value.trim() || defaultProjet,
       reference: row.querySelector('.item-ref').value.trim(),
       description: row.querySelector('.item-description').value.trim(),
       longueur_cm: row.querySelector('.item-longueur').value.trim(),
@@ -1266,8 +1283,9 @@ async function openAvisArticlePicker(){
     const projetInput = document.getElementById('avis-projet');
     const coordinateurInput = document.getElementById('avis-coordinateur');
     if(!clientInput.value.trim() && (identity.client || first.client)) clientInput.value = identity.client || first.client;
-    if(!projetInput.value.trim() && (identity.projet || first.projet)) projetInput.value = identity.projet || first.projet;
+    if(!projetInput.value.trim() && (identity.projet || first.projet) && (identity.projet || first.projet)!=='Multiprojets') projetInput.value = identity.projet || first.projet;
     if(!coordinateurInput.value.trim() && identity.charge_projet) coordinateurInput.value = identity.charge_projet;
+    syncAvisItemDefaults();
     renderAvisArticlePicker();
     list.scrollTop = 0;
   }catch(e){
@@ -1300,6 +1318,8 @@ function addSelectedArticlesToAvis(){
     addAvisItemRow({
       esi_id: esi,
       esi_ids: [esi],
+      dossier: article.dossier || document.getElementById('avis-dossier').value.trim(),
+      projet: article.projet || document.getElementById('avis-projet').value.trim(),
       reference: article.reference || '',
       description: article.description || '',
       longueur_cm: article.longueur_cm || '',
@@ -1325,8 +1345,8 @@ async function sendAvisArrivee(){
   const coordinateur = document.getElementById('avis-coordinateur').value.trim();
   const items = collectAvisItems();
 
-  if(!dossier || !client || !projet || !dateReception || !coordinateur){
-    showNotice('Merci de renseigner la référence dossier, le client, le projet, la date de réception prévue et le coordinateur.');
+  if(!dossier || !client || !dateReception || !coordinateur){
+    showNotice('Merci de renseigner le dossier principal, le client, la date de réception prévue et le coordinateur.');
     return;
   }
   if(!items.length){
@@ -1334,6 +1354,12 @@ async function sendAvisArrivee(){
     return;
   }
 
+  const missingLine = items.findIndex(item => !item.dossier || !item.projet);
+  if(missingLine !== -1){
+    showNotice('Renseigne le N° dossier et le projet de chaque article (ligne ' + (missingLine + 1) + ').');
+    return;
+  }
+  const projects = [...new Set(items.map(item=>item.projet))];
   const payload = {
     dossier_ref: dossier,
     client,
@@ -1367,8 +1393,8 @@ async function sendAvisArrivee(){
     fd.append('dossier', dossier);
     fd.append('ref', payload.transporteur.reference || '-');
     fd.append('preteur', payload.expediteur.nom || '-');
-    fd.append('expo', projet);
-    fd.append('objet', projet);
+    fd.append('expo', projects.length === 1 ? projects[0] : 'Multiprojets');
+    fd.append('objet', projects.length === 1 ? projects[0] : 'Multiprojets');
     fd.append('chargeProjet', coordinateur);
     fd.append('typeCaisse', '-');
     fd.append('dimensions', '-');
@@ -1481,8 +1507,9 @@ async function lookupAvisDossier(){
 
     if(data.found){
       if(String(data.client || '').trim()) clientInput.value = data.client;
-      if(String(data.projet || '').trim()) projetInput.value = data.projet;
+      if(String(data.projet || '').trim() && data.projet!=='Multiprojets') projetInput.value = data.projet;
       if(String(data.charge_projet || '').trim()) coordinateurInput.value = data.charge_projet;
+      syncAvisItemDefaults();
 
       const filled = [
         data.client ? 'client' : '',
@@ -1836,7 +1863,7 @@ function openDoneTicketDetails(ticket){
       </div>
       <div class="modal-section">
         <h3>Marchandise</h3>
-        ${items.length ? `<div style="overflow-x:auto"><table class="arrival-table" style="min-width:900px"><thead><tr><th>Réf.</th><th>Description</th><th>L</th><th>l</th><th>H</th><th>Vol.</th><th>Surf.</th><th>Poids</th><th>Qté</th></tr></thead><tbody>${items.map(x => `<tr><td>${escapeHtml(displayValue(x.reference))}</td><td>${escapeHtml(displayValue(x.description))}</td><td>${escapeHtml(displayValue(x.longueur_cm))}</td><td>${escapeHtml(displayValue(x.largeur_cm))}</td><td>${escapeHtml(displayValue(x.hauteur_cm))}</td><td>${escapeHtml(displayValue(x.volume_m3))}</td><td>${escapeHtml(displayValue(x.surface_m2))}</td><td>${escapeHtml(displayValue(x.poids_kg))}</td><td>${escapeHtml(displayValue(x.quantite))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small">Aucune marchandise renseignée.</div>'}
+        ${items.length ? `<div style="overflow-x:auto"><table class="arrival-table" style="min-width:900px"><thead><tr><th>N° dossier</th><th>Projet / expo</th><th>Réf.</th><th>Description</th><th>L</th><th>l</th><th>H</th><th>Vol.</th><th>Surf.</th><th>Poids</th><th>Qté</th></tr></thead><tbody>${items.map(x => `<tr><td>${escapeHtml(displayValue(x.dossier || avis.dossier_ref || ticket.dossier))}</td><td>${escapeHtml(displayValue(x.projet ?? (avis.projet || ticket.expo)))}</td><td>${escapeHtml(displayValue(x.reference))}</td><td>${escapeHtml(displayValue(x.description))}</td><td>${escapeHtml(displayValue(x.longueur_cm))}</td><td>${escapeHtml(displayValue(x.largeur_cm))}</td><td>${escapeHtml(displayValue(x.hauteur_cm))}</td><td>${escapeHtml(displayValue(x.volume_m3))}</td><td>${escapeHtml(displayValue(x.surface_m2))}</td><td>${escapeHtml(displayValue(x.poids_kg))}</td><td>${escapeHtml(displayValue(x.quantite))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small">Aucune marchandise renseignée.</div>'}
         <div style="height:10px"></div>
         <div class="info-box"><div class="info-label">Commentaire</div><div class="info-value">${escapeHtml(displayValue(avis.commentaire || ticket.commentaire))}</div></div>
       </div>
@@ -2305,7 +2332,9 @@ document.getElementById('planningCaisserie').addEventListener('click', () => {
 });
 document.getElementById('refreshDone').addEventListener('click', renderDoneTickets);
 document.getElementById('doneSearch').addEventListener('input', e=>{state.doneSearch=e.target.value;renderDoneTickets();});
+document.getElementById('avis-projet').addEventListener('input', syncAvisItemDefaults);
 document.getElementById('avis-dossier').addEventListener('input', ()=>{
+  syncAvisItemDefaults();
   state.avisDossierArticles = [];
   state.avisDossierHierarchy = null;
   state.avisSelectedArticleIds = new Set();

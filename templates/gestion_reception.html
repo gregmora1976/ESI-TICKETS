@@ -269,6 +269,9 @@ function sortieData(t){return t.sortieStock||t.sortie||t.bonSortie||t.bon_sortie
 function sortieDate(t){const s=sortieData(t);const v=String(s.date_sortie_prevue||s.date_sortie||t.dateRdv||t.dateSortie||'').trim();return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';}
 function isSortieFinalisee(t){const s=sortieData(t);const st=String(t.status||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return s.validee===true||s.sortie_validee===true||!!s.sortie_validee_le||st.includes('termine')||st.includes('valid');}
 function avisData(t){return t.avisArrivee||t.avis_arrivee||{};}
+function avisItemDossier(t,item){return String(item.dossier||avisData(t).dossier_ref||t.dossier||'').trim();}
+function avisItemProject(t,item){return String(item.projet??(avisData(t).projet||t.expo||t.objet||'')).trim();}
+function avisDossiers(t){return [...new Set((avisData(t).items||[]).map(item=>avisItemDossier(t,item)).filter(Boolean))];}
 function avisDate(t){
   const a=avisData(t);
   const v=String(a.date_reception_prevue||t.date_reception_prevue||t.dateEmballage||'').trim();
@@ -306,7 +309,9 @@ function planningEventText(t){
   if(isSortie(t)){const s=sortieData(t);return `SORTIE - ${val(s.dossier||t.dossier)} - ${val(s.client||t.preteur||'')} - ${val(s.destination||'')}`;}
   if(isAvisArrivee(t)){
     const a=avisData(t);
-    return `${val(a.dossier_ref||t.dossier)} - ${val(a.client)} - ${val(a.projet||t.expo||t.objet)}`;
+    const principal=String(a.dossier_ref||t.dossier||'').trim();
+    const supplementaires=avisDossiers(t).filter(d=>d!==principal).length;
+    return `${val(principal)}${supplementaires?' (+'+supplementaires+' dossier(s))':''} - ${val(a.client)} - ${val(a.projet||t.expo||t.objet)}`;
   }
   return eventText(t);
 }
@@ -413,7 +418,7 @@ function renderTicketModal(editing=false){
     document.getElementById('ticketModalTitle').textContent="Avis d'arrivée";
     document.getElementById('ticketModalSub').textContent=`${val(a.client||t.dossier)} — ${val(a.projet||t.expo||t.objet)}`;
     let html=`<div class="detail-grid">
-      <div class="detail-label">Réf. dossier</div><div class="detail-value">${esc(val(a.dossier_ref||t.dossier))}</div>
+      <div class="detail-label">Dossier principal</div><div class="detail-value">${esc(val(a.dossier_ref||t.dossier))}</div>
       <div class="detail-label">Client</div><div class="detail-value">${esc(val(a.client))}</div>
       <div class="detail-label">Projet / expo</div><div class="detail-value">${esc(val(a.projet||t.expo||t.objet))}</div>
       <div class="detail-label">Réception prévue</div><div class="detail-value">${esc(val(a.date_reception_prevue||t.dateEmballage))}</div>
@@ -428,12 +433,12 @@ function renderTicketModal(editing=false){
     </div>`;
     html+=`<div class="section"><div class="section-title">Marchandise</div>`;
     if(aitems.length){
-      html+=`<table class="items-table"><thead><tr><th>Qté</th><th>Description</th><th>Référence</th><th>Dimensions</th><th>Poids</th></tr></thead><tbody>`;
+      html+=`<div style="overflow-x:auto"><table class="items-table"><thead><tr><th>N° dossier</th><th>Projet / expo</th><th>Qté</th><th>Description</th><th>Référence</th><th>Dimensions</th><th>Poids</th></tr></thead><tbody>`;
       aitems.forEach(i=>{
         const dims=[i.longueur_cm,i.largeur_cm,i.hauteur_cm].filter(v=>v!==undefined&&v!==null&&String(v).trim()!=='').join(' x ');
-        html+=`<tr><td>${esc(val(i.quantite))}</td><td>${esc(val(i.description))}</td><td><strong>${esc(val(i.reference))}</strong></td><td>${esc(val(dims))}</td><td>${esc(val(i.poids_kg))}</td></tr>`;
+        html+=`<tr><td>${esc(val(avisItemDossier(t,i)))}</td><td>${esc(val(avisItemProject(t,i)))}</td><td>${esc(val(i.quantite))}</td><td>${esc(val(i.description))}</td><td><strong>${esc(val(i.reference))}</strong></td><td>${esc(val(dims))}</td><td>${esc(val(i.poids_kg))}</td></tr>`;
       });
-      html+=`</tbody></table>`;
+      html+=`</tbody></table></div>`;
     }else html+=`<div>Aucune marchandise renseignée.</div>`;
     html+=`</div><div class="section"><div class="section-title">Commentaire</div>${esc(val(a.commentaire||t.commentaire))}</div>`;
 
@@ -760,12 +765,13 @@ function buildColisRepartition(prefix, checkClass, qtyClass, packageInputId){
     const index=Number(cb.dataset.index), qty=Math.max(0,Math.floor(Number(document.querySelector('.'+qtyClass+'[data-index="'+index+'"]')?.value||0)));
     const source=prefix==='arrival'?((avisData(openedTicket).items||[])[index]||{}):(items(openedTicket)[index]||{});
     const ids=Array.isArray(source.esi_ids)?source.esi_ids:[], already=receivedQty(source), reference=source.reference||source.ref||'-', designation=source.designation||source.description||'-';
+    const dossier=prefix==='arrival'?avisItemDossier(openedTicket,source):'';
     const split=document.querySelector('.'+prefix+'-parts-check[data-index="'+index+'"]'), partsInput=document.querySelector('.'+prefix+'-parts-count[data-index="'+index+'"]');
     const totalParts=split&&split.checked?Math.max(2,Math.floor(Number(partsInput?.value||2))):1;
     for(let u=0;u<qty;u++){
       const parentEsi=ids[already+u]||`${reference} #${already+u+1}`;
-      if(totalParts>1){for(let part=1;part<=totalParts;part++)units.push({index,unit_offset:u,part_index:part,reference,designation,esi:parentEsi,part_label:`Partie ${part}/${totalParts}`});}
-      else units.push({index,unit_offset:u,part_index:0,reference,designation,esi:parentEsi,part_label:''});
+      if(totalParts>1){for(let part=1;part<=totalParts;part++)units.push({index,unit_offset:u,part_index:part,reference,designation,dossier,esi:parentEsi,part_label:`Partie ${part}/${totalParts}`});}
+      else units.push({index,unit_offset:u,part_index:0,reference,designation,dossier,esi:parentEsi,part_label:''});
     }
   });
   if(!units.length){box.innerHTML='<div class="muted">Sélectionne les articles à réceptionner.</div>';return;}
@@ -784,13 +790,18 @@ function buildColisRepartition(prefix, checkClass, qtyClass, packageInputId){
   let count=Math.max(prefix==='arrival'?0:1,Math.floor(Number(packageInput?.value||(prefix==='arrival'?0:1))));
   const countLabel=document.querySelector(`label[for="${packageInputId}"]`);
 
+  const newByDossier=new Map();
   if(prefix==='arrival'){
+    newUnits.forEach(u=>{
+      if(!newByDossier.has(u.dossier)) newByDossier.set(u.dossier,[]);
+      newByDossier.get(u.dossier).push(u);
+    });
     if(newUnits.length===0){
       count=0;
       if(packageInput){packageInput.value='0';packageInput.min='0';packageInput.disabled=true;}
     }else{
-      if(count<1) count=1;
-      if(packageInput){packageInput.value=String(count);packageInput.min='1';packageInput.disabled=false;}
+      count=Math.min(newUnits.length,Math.max(newByDossier.size,count));
+      if(packageInput){packageInput.value=String(count);packageInput.min=String(newByDossier.size);packageInput.max=String(newUnits.length);packageInput.disabled=false;}
     }
     if(countLabel){
       countLabel.textContent=existingRefs.length
@@ -800,6 +811,7 @@ function buildColisRepartition(prefix, checkClass, qtyClass, packageInputId){
   }
 
   let html='<div class="colis-repartition-title">Constitution des Pre-Packings</div>';
+  if(prefix==='arrival'&&newByDossier.size>1) html+='<div class="muted" style="margin-bottom:8px">Les nouveaux Pre-Packings sont numérotés selon le dossier de leurs articles. Un Pre-Packing ne peut pas contenir deux dossiers différents.</div>';
   if(existingRefs.length){
     html+='<div class="colis-type-title">Pre-Packings existants conservés</div><div class="colis-type-grid">';
     existingRefs.forEach(ref=>{
@@ -818,7 +830,7 @@ function buildColisRepartition(prefix, checkClass, qtyClass, packageInputId){
   html+='<div class="colis-type-title">Répartition des Articles / parties dans les Pre-Packings</div>';
   units.forEach(u=>{
     const existingRef=(prefix==='arrival'&&!u.part_label)?String(arrivalExistingPrepackByEsi[u.esi]||'').trim():'';
-    const left=`<div><strong>${esc(u.reference)} - ${esc(u.designation)} - ${esc(u.esi)}${u.part_label?' - '+esc(u.part_label):''}</strong></div>`;
+    const left=`<div><strong>${prefix==='arrival'?'Dossier '+esc(u.dossier)+' — ':''}${esc(u.reference)} - ${esc(u.designation)} - ${esc(u.esi)}${u.part_label?' - '+esc(u.part_label):''}</strong></div>`;
     if(existingRef){
       html+=`<div class="colis-unit">${left}<div style="border:1px solid #86efac;background:#ecfdf5;color:#166534;border-radius:8px;padding:8px;font-weight:900">${esc(existingRef)} (existant)</div></div>`;
     }else{
@@ -827,16 +839,34 @@ function buildColisRepartition(prefix, checkClass, qtyClass, packageInputId){
     }
   });
   box.innerHTML=html;
-  if(count>0) box.querySelectorAll('.'+prefix+'-colis-select').forEach((sel,i)=>sel.value=String(i%count));
+  if(count>0 && prefix==='arrival'){
+    // Un indice initial par dossier, puis distribue les indices supplémentaires
+    // entre les dossiers possédant plusieurs articles/parties.
+    const slots=new Map([...newByDossier.keys()].map((d,i)=>[d,[i]]));
+    let next=newByDossier.size;
+    while(next<count){
+      for(const [d,group] of newByDossier){
+        if(next>=count) break;
+        if(slots.get(d).length<group.length) slots.get(d).push(next++);
+      }
+    }
+    const counters=new Map();
+    const selects=box.querySelectorAll('.'+prefix+'-colis-select');
+    selects.forEach((sel,i)=>{
+      const dossier=newUnits[i].dossier, list=slots.get(dossier), n=counters.get(dossier)||0;
+      sel.value=String(list[n%list.length]);
+      counters.set(dossier,n+1);
+    });
+  }else if(count>0) box.querySelectorAll('.'+prefix+'-colis-select').forEach((sel,i)=>sel.value=String(i%count));
 }
 function readColisRepartition(prefix){return [...document.querySelectorAll('.'+prefix+'-colis-select')].map(x=>({index:Number(x.dataset.index),unit_offset:Number(x.dataset.unitOffset),part_index:Number(x.dataset.partIndex||0),colis_index:Number(x.value)}));}
 function setupPartsControls(prefix, checkClass, qtyClass, packageInputId){
   document.querySelectorAll('.'+prefix+'-parts-check').forEach(cb=>cb.addEventListener('change',()=>{const c=document.querySelector('.'+prefix+'-parts-count[data-index="'+cb.dataset.index+'"]');if(c)c.disabled=!cb.checked;buildColisRepartition(prefix,checkClass,qtyClass,packageInputId);}));
   document.querySelectorAll('.'+prefix+'-parts-count').forEach(inp=>{inp.addEventListener('input',()=>buildColisRepartition(prefix,checkClass,qtyClass,packageInputId));inp.addEventListener('change',()=>buildColisRepartition(prefix,checkClass,qtyClass,packageInputId));});
 }
-async function loadArrivalExistingPrepackings(dossier){
+async function loadArrivalExistingPrepackings(dossiers){
   arrivalExistingPrepackByEsi={}; arrivalExistingPrepackTypes={}; arrivalExistingPrepackRefs=[];
-  dossier=String(dossier||'').trim();
+  await Promise.all(dossiers.map(async dossier=>{
   if(!dossier) return;
   try{
     const res=await fetch('/api/reception/dossier-elements?dossier='+encodeURIComponent(dossier),{cache:'no-store'});
@@ -851,6 +881,7 @@ async function loadArrivalExistingPrepackings(dossier){
       (pre.member_esi_ids||[]).forEach(esi=>{esi=String(esi||'').trim();if(esi)arrivalExistingPrepackByEsi[esi]=ref;});
     });
   }catch(e){console.warn('Lecture des Pre-Packings existants impossible',e);}
+  }));
 }
 
 function closeReceptionModal(){
@@ -861,8 +892,7 @@ function closeReceptionModal(){
 async function openReceptionModal(){
   if(!openedTicket || !isAvisArrivee(openedTicket)) return;
   const a=avisData(openedTicket), aitems=Array.isArray(a.items)?a.items:[];
-  const dossierForPrepack=String(a.dossier_ref||openedTicket.dossier||'').trim();
-  await loadArrivalExistingPrepackings(dossierForPrepack);
+  await loadArrivalExistingPrepackings(avisDossiers(openedTicket));
   const allFullyReceived=aitems.length>0&&aitems.every(i=>receivedQty(i)>=plannedQty(i));
   document.getElementById('receptionModalSub').textContent=
     `${val(a.dossier_ref||openedTicket.dossier)} - ${val(a.client)} - ${val(a.projet||openedTicket.expo||openedTicket.objet)}`;
@@ -888,8 +918,9 @@ async function openReceptionModal(){
                 min="1" max="${remaining}" step="1" value="${remaining}">
             </div>`}
           </div>
+          <div class="delivery-meta"><strong>Dossier : ${esc(avisItemDossier(openedTicket,i))}</strong>${fullyReceived?' · Projet : '+esc(avisItemProject(openedTicket,i)):''}</div>
           <div class="delivery-meta">Qté prévue : ${esc(planned)} · Déjà reçue : ${esc(received)} · Reste : ${esc(remaining)}</div>
-          ${fullyReceived?'':`<div class="delivery-meta"><label>Projet / Expo <input class="arrival-project" data-index="${index}" type="text" value="${esc(i.projet??(a.projet||openedTicket.expo||openedTicket.objet||''))}"></label></div>`}
+          ${fullyReceived?'':`<div class="delivery-meta"><label>Projet / Expo <input class="arrival-project" data-index="${index}" type="text" value="${esc(avisItemProject(openedTicket,i))}"></label></div>`}
         ${fullyReceived?'':`<div class="delivery-parts"><label><input type="checkbox" class="arrival-parts-check" data-index="${index}"> Article en plusieurs parties</label><div class="delivery-parts-count-wrap">Nombre de parties <input class="delivery-parts-count arrival-parts-count" data-index="${index}" type="number" min="2" max="20" value="2" disabled></div></div>`}
           ${fullyReceived?`<div class="delivery-meta"><strong>Déjà réceptionné en totalité</strong>${i.lieu_stockage?` · ${esc(i.lieu_stockage)}`:''}${i.receptionne_par?` · ${esc(i.receptionne_par)}`:''}</div>`:''}
         </div>
@@ -908,11 +939,8 @@ async function openReceptionModal(){
       <label for="arrivalReceptionLocation">Lieu de stockage</label>
       <input id="arrivalReceptionLocation" type="text" placeholder="Ex. Stock A, rack B12, réserve 2...">
     </div>
-    <div class="form-row">
-      <label for="arrivalReceptionDossierNumber">N° dossier pour les étiquettes Pre-Packing</label>
-      <input id="arrivalReceptionDossierNumber" type="text"
-        value="${esc(a.dossier_ref||openedTicket.dossier||'')}" placeholder="Ex. 960130">
-    </div>
+    <input id="arrivalReceptionDossierNumber" type="hidden" value="${esc(a.dossier_ref||openedTicket.dossier||'')}">
+    <div class="delivery-meta"><strong>Dossiers de la réception :</strong> ${esc(avisDossiers(openedTicket).join(', '))}. Numérotation automatique des Pre-Packings par dossier.</div>
     <div class="form-row">
       <label for="arrivalReceptionPackageCount">Nombre total de Pre-Packings pour cette réception</label>
       <input id="arrivalReceptionPackageCount" type="number" min="0" step="1" value="1">
@@ -1034,6 +1062,15 @@ async function validateArrivalReception(){
     alert("Tous les Articles sélectionnés ont déjà un Pre-Packing : aucun nouveau Pre-Packing ne doit être créé.");
     buildColisRepartition('arrival','arrival-reception-check','arrival-reception-qty','arrivalReceptionPackageCount');
     return;
+  }
+  const dossierByColis=new Map();
+  for(const entry of repartition){
+    const dossier=avisItemDossier(openedTicket,(avisData(openedTicket).items||[])[entry.index]||{});
+    if(dossierByColis.has(entry.colis_index)&&dossierByColis.get(entry.colis_index)!==dossier){
+      alert("Un Pre-Packing ne peut pas contenir des articles de dossiers différents. Vérifie la répartition.");
+      return;
+    }
+    dossierByColis.set(entry.colis_index,dossier);
   }
   if(packageCount>0 && new Set(repartition.map(x=>x.colis_index)).size!==packageCount){
     alert("Chaque nouveau Pre-Packing doit contenir au moins un Article.");
