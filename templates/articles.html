@@ -331,10 +331,10 @@ async function importPackingList(file,dossier){
     fd.append('lignes',JSON.stringify(lines));fd.append('fingerprint',fingerprint);
     const r=await fetch('/api/articles/import-packing-list',{method:'POST',body:fd});const d=await apiJson(r);
     if(!r.ok||!d.ok)throw Error(d.error||'Erreur import packing list');
-    if(d.import_version!=='PACKING-LIST-ARTICLES-PACKINGS-R2')throw Error('Version serveur incompatible : import bloqué.');
+    if(d.import_version!=='PACKING-LIST-ARTICLES-PACKINGS-R2.1')throw Error('Version serveur incompatible : import bloqué.');
     return d;
   };
-  const summary=d=>[`Dossier : ${d.dossier} | ${d.client} | ${d.projet}`,`Œuvres : ${d.lignes_total} — visuels : ${d.visuels_recuperables}`,`Packings distincts dans le fichier : ${d.packings_total}`,`Packings existants (conservés) : ${d.packings_existants}`,`Packings à créer : ${d.packings_a_creer}`,`Fiches Packing existantes à synchroniser : ${d.packings_a_synchroniser}`,`Packings à créer avec dimensions incomplètes : ${d.packings_dimensions_incompletes.join(', ')||'aucun'}`,`Articles à créer : ${d.articles_a_creer}`,`Articles existants à associer : ${d.articles_a_associer}`,`Articles déjà associés : ${d.articles_inchanges}`,`Lignes à vérifier : ${d.erreurs.length}`].join('\n');
+  const summary=d=>[`Dossier : ${d.dossier} | ${d.client} | ${d.projet}`,...(d.client_warning?[d.client_warning]:[]),`Œuvres : ${d.lignes_total} — visuels : ${d.visuels_recuperables}`,`Packings distincts dans le fichier : ${d.packings_total}`,`Packings existants (conservés) : ${d.packings_existants}`,`Packings à créer : ${d.packings_a_creer}`,`Fiches Packing existantes à synchroniser : ${d.packings_a_synchroniser}`,`Packings à créer avec dimensions incomplètes : ${d.packings_dimensions_incompletes.join(', ')||'aucun'}`,`Articles à créer : ${d.articles_a_creer}`,`Articles existants à associer : ${d.articles_a_associer}`,`Articles déjà associés : ${d.articles_inchanges}`,`Lignes à vérifier : ${d.erreurs.length}`].join('\n');
   const detail=d=>d.details.map(x=>`Ligne ${x.ligne} | ${x.packing||'Packing non reconnu'} | ${x.titre} | ${x.visuel?'visuel OK':'sans visuel'} | ${x.statut==='a_creer'?'À créer':x.statut==='a_associer'?'À associer':x.statut==='existant'?'Existant':x.statut==='cree'?'Créé':x.statut==='associe'?'Associé':'À vérifier'}${x.note?' : '+x.note:''}`).join('\n');
   try{
     excelImportStatus.textContent='Analyse des articles, packings et images (sans écriture)…';
