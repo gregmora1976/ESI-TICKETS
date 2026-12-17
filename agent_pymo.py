@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, render_template, re
 from pymo_scope import clean, is_pymo, norm, first, obj, matches_ticket, ticket_summary, agenda_key, valid_date
 
 bp = Blueprint('agent_pymo', __name__, url_prefix='/agent-pymo')
-ROLES = ('AGENT_PYMO','ADMIN')
+ROLES = ('AGENT_PYMO','GESTIONNAIRE','DEMANDEUR','ADMIN')
 TITLES = {'arrival':"Avis d’arrivée",'pickup':"Avis d’enlèvement",'exit':"Bon de sortie",'packing':"Colisage"}
 ACTIONS = {'reception':'Réception','sortie':'Bon de sortie','emballage':'Emballage / Déballage','colisage':'Colisage'}
 ARTICLE_FIELDS=('esi_id','reference','reference_affichee','description','dossier','projet','charge_projet','categorie_metier','lieu_stockage','statut_logistique','longueur_cm','largeur_cm','hauteur_cm','poids_kg','ref_caisse','dernier_colis')
@@ -278,7 +278,7 @@ def pymo_constat_queue():
                 a=ns()['_article_row_to_public'](raw)
                 articles[clean(a.get('esi_id'))]=a
     reports=list(pages('esi_constats','select=id,client,dossier,statut,owner_id,created_at,target_esi,member_esi_ids,reception_ticket_id,reception_ref&client=ilike.PYMO&order=id.asc')) if ids else []
-    return receipt_queue(receipts,articles,reports,clean(user()['id']),user()['profil']=='ADMIN')
+    return receipt_queue(receipts,articles,reports,clean(user()['id']),user()['profil'] in ('ADMIN','GESTIONNAIRE'))
 
 @bp.get('/constats')
 def constat_receptions():
@@ -348,7 +348,7 @@ def constat_new():
         abort(503,'Création non confirmée. Actualisez la liste avant de réessayer.')
 
 
-# Réception physique : routes dédiées au profil Agent PYMO exclusivement.
+# Réception physique : routes dédiées aux profils autorisés dans le module PYMO.
 from threading import RLock
 _ARRIVAL_AGENT_LOCK=RLock()
 
