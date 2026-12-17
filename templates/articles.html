@@ -15,6 +15,11 @@
 .searchbar{padding:18px 24px;display:flex;gap:10px;flex-wrap:wrap}.searchbar input{flex:1;min-width:260px;border:1px solid #bfd4e3;background:#eaf6ff;border-radius:14px;padding:13px 15px;font-size:15px}.searchbar select{min-width:170px;border:1px solid #bfd4e3;background:#eaf6ff;border-radius:14px;padding:12px 13px;font-size:14px;font-weight:800;color:var(--navy)}
 .info{padding:0 24px 14px;color:var(--muted);font-size:12px}.tablewrap{flex:1 1 0;min-height:0;overflow:auto;border-top:1px solid var(--line)}
 .tablewrap thead th{z-index:2;box-shadow:inset 0 -1px 0 var(--line)}
+/* Tri de la grille : les en-têtes restent fixes pendant le défilement. */
+.tablewrap th[data-sort]{padding:0}
+.article-sort-btn{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;height:100%;min-height:36px;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;letter-spacing:inherit;text-transform:inherit;text-align:left;padding:11px 10px;cursor:pointer}
+.article-sort-btn:hover{color:var(--blue-dark);background:#eaf6ff}.article-sort-btn:focus-visible{outline:2px solid var(--blue-dark);outline-offset:-3px;border-radius:4px}
+.article-sort-icon{flex:0 0 auto;color:#94a3b8;font-size:12px;line-height:1}.tablewrap th[aria-sort="ascending"],.tablewrap th[aria-sort="descending"]{background:#e3f3ff;color:var(--navy)}.tablewrap th[aria-sort="ascending"] .article-sort-icon,.tablewrap th[aria-sort="descending"] .article-sort-icon{color:var(--blue-dark)}
 /* Sur un écran très bas, conserver l'accès à tous les contrôles et au tableau. */
 @media(max-height:550px){.wrap{height:auto}.wrap>.card{height:auto}.tablewrap{flex:auto;max-height:60vh;min-height:150px}}
 table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:12px}th{position:sticky;top:0;background:#f8fafc;font-size:11px;color:#475569;text-transform:uppercase;letter-spacing:.04em}
@@ -114,8 +119,21 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
       <table>
         <thead><tr>
           <th class="select-col"><input class="select-all" id="selectAll" type="checkbox" title="Tout sélectionner"></th>
-          <th>N° ESI</th><th>Type</th><th>Référence</th><th>Description</th><th>Dossier</th><th>Client</th>
-          <th>Projet</th><th>Dimensions</th><th>Poids</th><th>Stockage</th><th>N° Pre-Packing</th><th>Type Pre-Packing</th><th>Réf. Packing</th><th>Relations</th><th>Constats</th>
+          <th scope="col" data-sort="esi" aria-sort="descending"><button type="button" class="article-sort-btn" title="Trier par N° ESI"><span>N° ESI</span><span class="article-sort-icon" aria-hidden="true">↓</span></button></th>
+          <th scope="col" data-sort="type" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Type"><span>Type</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="reference" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Référence"><span>Référence</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="description" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Description"><span>Description</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="dossier" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Dossier"><span>Dossier</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="client" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Client"><span>Client</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="projet" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Projet"><span>Projet</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="dimensions" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Dimensions"><span>Dimensions</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="poids" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Poids"><span>Poids</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="stockage" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Stockage"><span>Stockage</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="prepacking" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par N° Pre-Packing"><span>N° Pre-Packing</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="type_prepacking" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Type Pre-Packing"><span>Type Pre-Packing</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="packing" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Réf. Packing"><span>Réf. Packing</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="relations" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Relations"><span>Relations</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="constats" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Constats"><span>Constats</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
         </tr></thead>
         <tbody id="body"></tbody>
       </table>
@@ -238,6 +256,93 @@ function dossierAuto(a){
   }
   return '-';
 }
+
+// Trie uniquement la liste chargée, sans relancer la recherche ni recréer les
+// lignes : les cases cochées, les liens et la position des en-têtes sont conservés.
+const articleSortHeaders=[...document.querySelectorAll('.tablewrap thead th[data-sort]')];
+const articleSortCollator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+let articleSortState={key:'esi',direction:-1};
+
+function sortText(value){
+  const v=String(value??'').trim();
+  return v===''||v==='-'||v==='—'?null:v;
+}
+function sortNumber(value){
+  const v=sortText(value);
+  if(v===null)return null;
+  const n=Number(v.replace(/\s/g,'').replace(',','.'));
+  return Number.isFinite(n)?n:null;
+}
+function articleSortValue(a,key,row){
+  const type=articleType(a);
+  switch(key){
+    case 'esi': return sortText(a.esi_id);
+    case 'type': return type;
+    case 'reference': return sortText(a.reference_affichee||a.reference);
+    case 'description': return sortText(a.description);
+    case 'dossier': return sortText(dossierAuto(a));
+    case 'client': return sortText(a.client);
+    case 'projet': return sortText(a.projet);
+    case 'dimensions': {
+      const dims=[a.longueur_cm,a.largeur_cm,a.hauteur_cm].map(sortNumber);
+      return dims.every(v=>v===null)?null:dims;
+    }
+    case 'poids': return sortNumber(a.poids_kg);
+    case 'stockage': return sortText(a.lieu_stockage);
+    case 'prepacking': return type==='PACKING'?null:sortText(a.dernier_colis);
+    case 'type_prepacking': return type==='PACKING'?null:sortText(prePackingTypeLabel(a.type_colis));
+    case 'packing': return sortText(type==='PACKING'?(a.reference_affichee||a.reference):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))));
+    case 'relations': return sortText([...row.querySelectorAll('.relation-line')].map(line=>line.textContent.trim()).join(' · '));
+    case 'constats': return type==='PACKING'?null:sortNumber(a.constats_count);
+    default: return null;
+  }
+}
+function compareArticleSortValues(a,b,direction){
+  // Les cellules non renseignées restent en bas, dans les deux sens.
+  if(a===null||b===null)return a===b?0:a===null?1:-1;
+  if(Array.isArray(a)&&Array.isArray(b)){
+    for(let i=0;i<a.length;i++){
+      const cmp=compareArticleSortValues(a[i],b[i],direction);
+      if(cmp)return cmp;
+    }
+    return 0;
+  }
+  if(typeof a==='number'&&typeof b==='number')return direction*(a-b);
+  return direction*articleSortCollator.compare(String(a),String(b));
+}
+function updateArticleSortHeaders(){
+  for(const th of articleSortHeaders){
+    const active=th.dataset.sort===articleSortState.key;
+    th.setAttribute('aria-sort',active?(articleSortState.direction===1?'ascending':'descending'):'none');
+    th.querySelector('.article-sort-icon').textContent=active?(articleSortState.direction===1?'↑':'↓'):'↕';
+    const button=th.querySelector('button');
+    const label=button.querySelector('span').textContent;
+    const nextDirection=active&&articleSortState.direction===1?'décroissant':'croissant';
+    button.title='Trier par '+label+' — ordre '+nextDirection;
+  }
+}
+function applyArticleSort(){
+  updateArticleSortHeaders();
+  if(!currentRows.length)return;
+  // La grille et currentRows sont construits dans le même ordre dans load().
+  const entries=currentRows.map((article,index)=>{
+    const row=body.children[index];
+    return {article,row,sortValue:articleSortValue(article,articleSortState.key,row)};
+  });
+  entries.sort((a,b)=>compareArticleSortValues(a.sortValue,b.sortValue,articleSortState.direction));
+  const fragment=document.createDocumentFragment();
+  for(const entry of entries)fragment.appendChild(entry.row);
+  body.appendChild(fragment);
+  currentRows=entries.map(entry=>entry.article);
+}
+for(const th of articleSortHeaders){
+  th.querySelector('button').addEventListener('click',()=>{
+    const key=th.dataset.sort;
+    articleSortState={key,direction:articleSortState.key===key?-articleSortState.direction:1};
+    applyArticleSort();
+  });
+}
+
 async function load(){
   info.textContent='Recherche…';
   try{
@@ -268,8 +373,9 @@ async function load(){
       <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference_affichee||a.reference||'-'):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))))}</strong></td><td class="relation-cell">${relationsCell(a)}</td><td>${type==='PACKING'?'—':a.constats_count===undefined?'Indisponible':a.constats_count?`<strong style="color:#21834b">✓ ${a.constats_count}</strong><br><small>${esc(new Date(a.constats_last).toLocaleDateString('fr-FR'))}</small>`:'Aucun'}</td>`;
     body.appendChild(tr);
   });
+    applyArticleSort();
     const label=typeFilter.value==='PRE-PACKING'?'Pre-Packing(s)':(typeFilter.value==='PACKING'?'Packing(s)':(typeFilter.value==='ARTICLE'?'Article(s)':'élément(s)'));
-    info.textContent=`${rows.length} ${label} affiché(s)`;
+    info.textContent=`${rows.length} ${label} affiché(s)${rows.length===500?' · 500 résultats maximum : affinez la recherche pour accéder aux autres éléments':''}`;
   }catch(e){
     console.error('Chargement Base Articles impossible',e);
     body.innerHTML='';
