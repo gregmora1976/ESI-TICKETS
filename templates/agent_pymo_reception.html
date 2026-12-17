@@ -1,0 +1,36 @@
+{% if view=='arrival_queue' %}
+<section class="panel detail constat-queue"><div class="section-title"><h2>{{'Réceptions réalisées' if history else 'Avis d’arrivée à réceptionner'}}</h2><a class="quiet" href="{{url_for('agent_pymo.arrival_queue',historique=1 if history else None)}}">Actualiser</a></div>
+<p class="hint">{{'Retrouvez les bons de réception et les étiquettes déjà générés.' if history else 'Sélectionnez l’avis correspondant aux marchandises qui arrivent. Les avis partiellement réceptionnés restent dans la liste.'}}</p>
+{% if queue_error %}<p class="alert" role="alert">La liste n’a pas pu être chargée. Actualisez dans quelques instants.</p>
+{% else %}<label for="receipt-search">Rechercher un avis</label><input id="receipt-search" type="search" placeholder="N° d’avis, dossier, projet ou désignation…">
+<div class="receipt-list">{% for a in arrivals %}<a class="receipt-card" data-receipt-search="{{[a.id,a.dossier,a.project,a.ref,a.date,a.dossiers|join(' '),a['items']|map(attribute='description')|join(' '),a['items']|map(attribute='reference')|join(' ')]|join(' ')}}" href="{{url_for('agent_pymo.arrival_receive',ticket_id=a.id)}}">
+<div><strong>{{a.id}} · Dossier {{a.dossiers|join(', ') or a.dossier}}</strong><span>{{a.project or 'Projet non renseigné'}} · {{date_label(a.date)}} {{a.heure}}</span><small>{{a.received}} / {{a.total}} unité(s) réceptionnée(s){% if a.ref %} · {{a.ref}}{% endif %}</small></div>
+<div class="receipt-badges">{% if history %}<span class="badge receipt-done">{{a.document_count}} réception(s)</span><span class="badge">{{a.last_receipt}}</span>{% else %}<span class="badge {{'late' if a.label=='En retard' else 'now' if a.label=='Aujourd’hui' else ''}}">{{a.label}}</span><span class="badge now">{{a.remaining}} à recevoir</span>{% endif %}</div><span class="chevron" aria-hidden="true">›</span></a>
+{% else %}<p class="empty">{{'Aucune réception réalisée à afficher.' if history else 'Aucun avis PYMO en attente de réception.'}}</p>{% endfor %}</div><p id="receipt-no-match" class="empty" hidden>Aucun avis ne correspond à la recherche.</p>
+{% endif %}<div class="form-actions">{% if history %}<a class="quiet" href="{{url_for('agent_pymo.arrival_queue')}}">Avis à réceptionner</a>{% else %}<a class="quiet" href="{{url_for('agent_pymo.arrival_queue',historique=1)}}">Historique / PDF</a>{% endif %}<a class="quiet" href="{{url_for('agent_pymo.action_page',action='reception',nouveau=1)}}">+ Créer un nouvel avis d’arrivée</a><a class="quiet" href="{{url_for('agent_pymo.home')}}">Retour</a></div></section>
+{% else %}
+<section class="panel detail constat-queue"><div class="section-title"><h2>Réception — {{arrival.id}}</h2><a class="quiet" href="{{url_for('agent_pymo.arrival_queue')}}">Retour à la liste</a></div>
+<div class="arrival-context"><span><strong>Client :</strong> PYMO</span><span><strong>Dossier :</strong> {{arrival.dossier}}</span><span><strong>Projet :</strong> {{event.project or '—'}}</span><span><strong>Date prévue :</strong> {{date_label(event.date)}}</span><span><strong>Réceptionné :</strong> {{arrival.received}} / {{arrival.total}}</span></div>
+<a class="quiet" href="{{url_for('agent_pymo.arrival_pdf',ticket_id=arrival.id)}}" target="_blank" rel="noopener">Voir l’avis d’arrivée PDF</a>
+{% if request.args.get('success') and request.args.get('success') in documents|map(attribute='ref')|list %}<p class="arrival-success" role="status">Réception {{request.args.get('success')}} enregistrée. Les documents sont disponibles ci-dessous.</p>{% if request.args.get('verification')=='1' %}<p class="alert" role="alert">Le bon est enregistré mais la mise à jour logistique de certains articles n’a pas pu être confirmée. Ne relancez pas cette réception : demandez une vérification au gestionnaire.</p>{% endif %}{% endif %}
+{% if arrival.remaining %}
+<form id="pymo-arrival-form" data-prepare="{{url_for('agent_pymo.arrival_prepare',ticket_id=arrival.id)}}" data-validate="{{url_for('agent_pymo.arrival_validate',ticket_id=arrival.id)}}" data-version="{{arrival.version}}" data-csrf="{{csrf}}">
+<div class="section-title"><h3>1. Marchandises réellement reçues</h3><button type="button" class="quiet" id="arrival-all">Tout sélectionner</button></div>
+<div class="arrival-receive-list">{% for row in arrival.rows %}
+<div class="arrival-receive-row {{'received-row' if not row.remaining else ''}}" data-row-index="{{row.index}}" data-remaining="{{row.remaining}}">
+<div class="arrival-item-title"><strong>{{row.reference or 'Sans référence'}} — {{row.description or 'Article'}}</strong><small>Dossier {{row.dossier}} · {{row.received}} / {{row.planned}} reçu(s){% if row.ids %} · {{row.ids|join(', ')}}{% endif %}</small>{% if not row.remaining %}<span class="badge receipt-done">Réceptionné</span>{% endif %}</div>
+{% if row.remaining %}<div class="arrival-receive-fields">
+<label>Qté reçue maintenant<input data-arrival-qty type="number" min="0" max="{{row.remaining}}" step="1" value="0" inputmode="numeric" required></label>
+<label>Projet / exposition<input data-arrival-project value="{{row.project}}" maxlength="250"></label>
+<label>Parties par article<input data-arrival-parts type="number" min="1" max="20" value="1" step="1" inputmode="numeric" required><small>1 = article entier</small></label>
+</div>{% endif %}</div>{% endfor %}</div>
+<div class="fields arrival-location"><label>Réceptionnaire<input value="{{user_name}}" readonly></label><label>Lieu de stockage<input id="arrival-location" required maxlength="250" placeholder="Ex. Louvres – rack B12"></label><label class="span2">Commentaire (facultatif)<textarea id="arrival-comment" maxlength="2500" rows="2"></textarea></label></div>
+<div class="form-actions"><button type="button" class="primary" id="arrival-prepare">Préparer les Pre-packings</button></div>
+<section id="arrival-plan" hidden aria-labelledby="arrival-plan-title"><div class="section-title"><h3 id="arrival-plan-title">2. Répartition physique</h3></div><p id="arrival-plan-info" class="hint"></p>
+<div id="arrival-new-options"><label>Nombre de nouveaux Pre-packings<input id="arrival-package-count" type="number" min="1" max="1" step="1" inputmode="numeric"></label><div id="arrival-pack-types" class="arrival-pack-types"></div></div>
+<div id="arrival-units" class="receipt-list"></div><div class="form-actions"><button type="submit" class="primary" id="arrival-validate">Valider la réception et générer les PDF</button></div></section>
+<p id="arrival-message" role="status" aria-live="polite"></p></form>
+{% else %}<p class="arrival-success">Réception clôturée : toutes les unités de cet avis ont été reçues.</p>{% endif %}
+{% if documents %}<h3>Réceptions déjà réalisées</h3><div class="receipt-list">{% for r in documents %}<div class="receipt-card arrival-doc"><div><strong>{{r.ref}}</strong><small>{{r.date}}</small></div><div class="arrival-doc-links">{% for d in r.documents %}<a class="quiet" href="{{url_for('agent_pymo.arrival_document',ticket_id=arrival.id,filename=d.filename)}}" target="_blank" rel="noopener">{{d.label}}</a>{% endfor %}<a class="primary" href="{{url_for('agent_pymo.constat_reception',ticket=arrival.id,ref=r.ref)}}">Constats</a></div></div>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}
