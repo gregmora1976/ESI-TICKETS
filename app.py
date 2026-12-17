@@ -17209,6 +17209,36 @@ def esi_navigation_theme(response):
     return response
 
 
+# Theme visuel global ESI : indépendant de la navigation et des modules.
+# Aucun changement de données, de statuts ni de comportement métier.
+@app.after_request
+def esi_block_outline_theme(response):
+    if (response.status_code != 200 or response.mimetype != 'text/html'
+            or response.direct_passthrough or response.is_streamed
+            or response.headers.get('Content-Disposition')
+            or response.headers.get('Content-Encoding')):
+        return response
+
+    body = response.get_data()
+    lower = body.lower()
+    if b'esi-block-outline.css' in lower or b'<html' not in lower:
+        return response
+
+    asset = b'<link rel="stylesheet" href="/static/esi-block-outline.css?v=1">'
+    pos = lower.find(b'</head>')
+    if pos < 0:
+        # Certaines pages de connexion/administration ont un head implicite.
+        pos = lower.find(b'</body>')
+    if pos < 0:
+        pos = lower.find(b'</html>')
+    if pos < 0:
+        return response
+
+    response.set_data(body[:pos] + asset + body[pos:])
+    response.headers.pop('ETag', None)
+    return response
+
+
 if __name__ == '__main__':
       app.run(host='127.0.0.1', port=5050, debug=False)
 
