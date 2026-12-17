@@ -121,3 +121,23 @@ a.receipt-card:hover{background:#edf7fd;border-color:#a2cde6}
 .receipt-card .badge{white-space:normal}
 .receipt-done{background:#dcfce7;color:#15803d}
 @media(max-width:600px){.receipt-card{flex-wrap:wrap;padding:12px}.receipt-card>div:first-child{flex-basis:100%}.receipt-badges{justify-content:flex-start}.receipt-card .primary,.receipt-card .quiet{width:100%}}
+
+/* Réception physique, dédiée aux tablettes Agent PYMO */
+.arrival-context{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0;color:var(--ink);font-size:14px}
+.arrival-receive-list{display:grid;gap:10px}
+.arrival-receive-row{border:1px solid var(--line);border-radius:13px;background:#f8fbfd;padding:14px;min-width:0}
+.arrival-item-title{display:flex;align-items:center;flex-wrap:wrap;gap:7px;overflow-wrap:anywhere}
+.arrival-item-title small{display:block;color:var(--muted);flex-basis:100%}
+.arrival-receive-fields{display:grid;grid-template-columns:minmax(108px,1fr) minmax(180px,2fr) minmax(100px,1fr);gap:10px;margin-top:12px}
+.arrival-receive-fields input{min-height:44px;font-size:16px}
+.arrival-receive-fields small{font-weight:400;color:var(--muted)}
+.arrival-location{margin-top:16px}
+.arrival-receive-row.received-row{background:#f0fdf4}
+.arrival-success{background:#dcfce7;color:#166534;border-radius:12px;padding:12px;margin:14px 0;font-weight:700}
+.arrival-pack-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
+#arrival-plan{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;scroll-margin-top:12px}
+#arrival-plan .receipt-card select{max-width:230px;min-height:44px}
+#arrival-message{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.arrival-doc-links{display:flex;gap:8px;flex-wrap:wrap}
+.arrival-doc{flex-wrap:wrap}
+@media(max-width:600px){.arrival-receive-fields{grid-template-columns:1fr 1fr}.arrival-receive-fields label:nth-child(2){grid-column:span 2;grid-row:2}.arrival-doc-links{width:100%}#arrival-plan .receipt-card select{max-width:none}}
