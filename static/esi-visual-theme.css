@@ -1,0 +1,518 @@
+/*
+ * ESI TICKETS — charte graphique commune
+ * Référence : Constats / Espace client (typographie, palette, champs, boutons).
+ * Toute page HTML de l'application reçoit cette feuille après son style local.
+ * Ne change ni les grilles métier, ni les statuts, ni la navigation,
+ * ni les hauteurs tactiles, ni les documents imprimés/PDF.
+ */
+@media screen {
+  :root {
+    --esi-font: Arial, Helvetica, sans-serif;
+    --esi-ink: #1e293b;
+    --esi-muted: #64748b;
+    --esi-label: #475569;
+    --esi-accent: #0284c7;
+    --esi-primary: #0ea5e9;
+    --esi-page: #f1f5f9;
+    --esi-page-top: #e0f2fe;
+    --esi-surface: #fff;
+    --esi-field: #eaf6ff;
+    --esi-line: #e2e8f0;
+    --esi-navy: #173451;
+    --esi-radius-header: 30px;
+    --esi-radius-block: 18px;
+    --esi-radius-item: 14px;
+    --esi-radius-field: 12px;
+    --esi-radius-button: 16px;
+    --esi-title-size: 34px;
+    --esi-page-title-size: 24px;
+    --esi-section-size: 16px;
+    --esi-label-size: 14px;
+    --esi-body-size: 14px;
+    --bg: var(--esi-page);
+    --panel: var(--esi-surface);
+    --text: var(--esi-ink);
+    --ink: var(--esi-ink);
+    --muted: var(--esi-muted);
+    --line: var(--esi-line);
+    --field: var(--esi-field);
+    --blue-dark: var(--esi-accent);
+  }
+
+  /* Fond et police de toutes les pages. Le fond couvre également les pages courtes. */
+  html {
+    background: var(--esi-page);
+    font-family: var(--esi-font);
+  }
+  html body {
+    min-height: 100vh;
+    background: linear-gradient(180deg,var(--esi-page-top) 0%,var(--esi-page) 220px) no-repeat !important;
+    color: var(--esi-ink);
+    font-family: var(--esi-font) !important;
+    font-size: var(--esi-body-size);
+  }
+  html body :is(button,input,select,textarea,.btn,.button-link,.quiet) {
+    font-family: var(--esi-font) !important;
+  }
+  /* Le scanner et l'identité packing conservent leurs caractères plus grands. */
+  html body:has(> main > section#identity),
+  html body:has(> main > section.actions) {
+    font-size: 16px;
+  }
+
+  /* Bandeaux : une seule identité ESI, sur toutes les structures existantes. */
+  html body :is(.hero:has(> .hero-top),.hero:has(> .headline),header.hero,
+    .topbar,main > header:not(.hero-top),.wrap > header:not(.hero-top),
+    .wrap > .header,.esi-report-header,header.top,.wrap > .card:has(> .head)) {
+    background-color: var(--esi-surface) !important;
+    border-radius: var(--esi-radius-header) !important;
+  }
+  html body :is(.hero-top,.hero:has(> .headline),header.hero,
+    .topbar:not(:has(> .brand-row)),main > header:not(.hero-top),
+    .wrap > header:not(.hero-top),.wrap > .header,.esi-report-header,
+    .wrap > .card > .head:has(> .brand),.brand-row) {
+    background: var(--esi-surface) !important;
+    color: var(--esi-ink) !important;
+    box-sizing: border-box;
+    padding: 22px 24px;
+    gap: 16px;
+  }
+  /* Les bandeaux de la caisse atelier sont reliés à leur conteneur/navigation. */
+  html body .topbar:has(> .brand-row) {
+    border-radius: var(--esi-radius-header) var(--esi-radius-header) 0 0 !important;
+  }
+  html body .topbar:has(> .brand-row) + main.container {
+    background: var(--esi-page) !important;
+    border-radius: 0 0 var(--esi-radius-header) var(--esi-radius-header) !important;
+  }
+  html body .hero > .content { background: var(--esi-page); }
+
+  /* Même logo, même étiquette bleue, même titre principal. Les seuls logos
+     concernés sont ceux d'en-tête (pas les photos, pictogrammes ou notices). */
+  html body :is(.hero-top,.topbar,.hero:has(> .headline),header.hero,
+    main > header:not(.hero-top),.wrap > header,.header,.esi-report-header,.head:has(> .brand),.esi-login-brand)
+    :is(img[src*="logo"],img.logo,img.logo-big,img.logo-img,img.esi-planning-logo) {
+    width: 98px !important;
+    height: 70px !important;
+    max-width: 98px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  html body :is(.eyebrow,.esi-planning-eyebrow,.esi-eyebrow,.brand-row .brand .eyebrow,
+    main > header > div > small:first-child,main > header > div > .muted:first-child):not(.tile .eyebrow) {
+    color: var(--esi-accent) !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    letter-spacing: .08em !important;
+    text-transform: uppercase;
+  }
+  html body :is(.hero-top h1,header.hero h1,.hero:has(> .headline) h1,.esi-report-header h1,
+    .topbar .title,.brand-row .brand strong,.wrap > .header h1,
+    main > header h1,.wrap > header h1,.head > .brand .title,.esi-login-brand h1) {
+    font-size: var(--esi-title-size) !important;
+    line-height: 1.14 !important;
+    font-weight: 700 !important;
+    color: var(--esi-ink) !important;
+    letter-spacing: normal !important;
+    text-transform: uppercase;
+    margin-block: 0;
+    overflow-wrap: anywhere;
+  }
+  html body :is(.hero-top .sub,.topbar .sub,.head > .brand .sub,
+    .hero:has(> .headline) .identity .muted,.header .muted,.esi-report-header p,.page-title p) {
+    color: var(--esi-muted) !important;
+    font-size: 14px !important;
+    font-weight: 400;
+  }
+  /* Les anciens gabarits qui n'avaient pas encore l'intitulé de marque. */
+  html body :is(.head > .brand > div:has(> .title),
+    .topbar > img + div:has(> .title),
+    .topbar .topbar-left > img + div:has(> .title),
+    main > header > img + div:has(> h1))
+    :is(.title,h1):first-child::before {
+    content: "ESI TICKETS";
+    display: block;
+    margin-bottom: 4px;
+    color: var(--esi-accent);
+    font-size: 13px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: .08em;
+  }
+  /* QR de Pre-packing / Article / Packing : anciens bandeaux sombres,
+     distincts des formulaires métier, et reportings générés par Flask. */
+  html body header.hero:has(> .brand):not(:has(img)) {
+    background: var(--esi-surface) url("/static/logo.png") 24px center / 98px 70px no-repeat !important;
+    padding-left: 138px !important;
+    min-height: 100px;
+  }
+  html body header.hero:has(> .brand) > .brand,
+  html body header.hero > .hero-top > .brand {
+    color: var(--esi-accent);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    opacity: 1;
+  }
+  html body :is(header.hero:has(> .brand),header.hero:has(> .hero-top > .brand)) > h1 {
+    text-transform: none;
+  }
+  html body header.hero > :is(.desc,.sub) {
+    color: var(--esi-muted);
+    font-size: 14px;
+    opacity: 1;
+  }
+  html body :is(.esi-report-header,
+    header.hero:has(> .brand),header.hero:has(> .hero-top > .brand),
+    .wrap:has(> .esi-report-header) :is(.filters,.rule,.group)):not(:focus-visible) {
+    outline: 1px solid var(--esi-navy);
+    outline-offset: -1px;
+  }
+  html body header.hero .packing-toolbar :is(a,button):not(.primary,.success,.danger,[style*="background"]) {
+    background: var(--esi-field);
+    border-color: var(--esi-line);
+    color: var(--esi-ink);
+  }
+  html body .esi-report-header .esi-return {
+    font-family: var(--esi-font);
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: var(--esi-radius-button);
+  }
+
+  /* Pages d'authentification historiques sans gabarit d'en-tête :
+     même police, même identité, sans toucher aux formulaires. */
+  html body > :is(form.card,div.card) > h1:first-child,
+  html body > .card > .top > h1 {
+    font-size: var(--esi-page-title-size);
+    font-weight: 700;
+    color: var(--esi-ink);
+    line-height: 1.2;
+  }
+  html body > :is(form.card,div.card) > h1:first-child::before {
+    content: "";
+    display: block;
+    width: 98px;
+    height: 70px;
+    margin-bottom: 12px;
+    background: url("/static/logo.png") center / contain no-repeat;
+  }
+
+  /* Aller Voir : ancien bandeau sombre, sans logo. */
+  html body > header.top {
+    margin: 16px auto;
+    max-width: 1400px;
+    width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 22px 24px;
+    gap: 16px;
+    flex-wrap: wrap;
+    outline: 1px solid var(--esi-navy);
+    outline-offset: -1px;
+    background: var(--esi-surface) !important;
+    color: var(--esi-ink) !important;
+  }
+  html body > header.top > .brand {
+    position: relative;
+    min-height: 70px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    padding-left: 114px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: url("/static/logo.png") left center / 98px 70px no-repeat;
+    color: var(--esi-ink);
+    font-size: var(--esi-title-size);
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.14;
+  }
+  html body > header.top > .brand::before {
+    content: "ESI TICKETS";
+    color: var(--esi-accent);
+    font-size: 13px;
+    letter-spacing: .08em;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  html body > header.top > .brand small {
+    color: var(--esi-muted) !important;
+    font-size: 14px !important;
+    letter-spacing: normal;
+  }
+  html body > header.top .status { color: var(--esi-muted); }
+
+  /* Hiérarchie typographique. Les titres de cartes colorées restent blancs. */
+  html body :is(.page-title h1,.detail > .section-title:first-child h2,
+    main.content > .row:first-child h1,
+    .panel.detail > h2:first-child) {
+    font-size: var(--esi-page-title-size) !important;
+    font-weight: 700 !important;
+    letter-spacing: normal;
+    color: var(--esi-ink) !important;
+    line-height: 1.2;
+  }
+  html body :is(.section-title:not(:has(h1,h2,h3)),.section-title > h2,.section-title > h3,
+    .panel-title,.modal-section > h3,.portal-list h2,section > h2,.panel h2,.card h2,
+    .identity-section-title,.receipt-card > strong,.arrival-receive-row > strong):not(.tile *):not(.category-card *):not(.status *):not(.alert *):not(.warning *) {
+    color: var(--esi-accent);
+  }
+  html body :is(.section-title,.panel-title,.identity-section-title):not(:has(h1,h2,h3)) {
+    font-family: var(--esi-font);
+  }
+  html body :is(.section-title,.panel-title,.identity-section-title):not(:has(h1,h2,h3)),
+  html body :is(.section-title > h2,.section-title > h3,.panel-head h3,
+    .panel h2,.card h2,.reporting h2,.modal-section h3,section > h2):not(.tile *):not(.category-card *):not(.status *):not(.alert *):not(.warning *) {
+    font-size: var(--esi-section-size);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: normal;
+  }
+  /* Le portail est la référence, y compris le titre bleu du constat ouvert. */
+  html body .portal-detail > section:first-of-type h2 {
+    color: var(--esi-accent);
+    font-size: 22px;
+    font-weight: 700;
+  }
+  /* Une référence de dossier ou d'article en tête de carte suit la teinte
+     du nom de constat, tandis que désignation et détails restent lisibles. */
+  html body :is(.receipt-card > div:first-child > strong,
+    .arrival-receive-row > div:first-child > strong,
+    .event-body > strong:first-child,.ticket-item .ticket-title) {
+    color: var(--esi-accent);
+    font-weight: 700;
+  }
+  /* Dans le portail, les sous-titres de blocs gardent la taille de référence. */
+  html body :is(.portal-list h2,.portal-detail section:not(:first-of-type) h2) {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--esi-accent);
+  }
+  html body :is(.muted,.sub,.panel-sub,.small,.hint,.help):not(button,a,input,select,textarea,.btn,.button-link,.tile *,.category-card *,.status *):not([style*="color"]) {
+    color: var(--esi-muted);
+  }
+
+  /* Familles de blocs : même arrondi, sans écraser fonds, états, ombres ou contours. */
+  html body :is(.card,.panel,.section,.portal-list,.portal-detail > section,
+    .modal-card,.article-modal,.ticket-modal,.modalinner,.bl-modal,
+    .ref-modal-card,.esi-chat-dialog,.summary,.pending,.calendar,
+    .arrival-block,.colis-repartition,.box,.identity-section,.result-box,
+    .report-list + section,section:not([class]),.tile):not(.hero):not(.wrap > .card:has(> .head)):not(header) {
+    border-radius: var(--esi-radius-block) !important;
+  }
+  html body :is(.receipt-card,.report,.ticket-item,.info,.info-box,.photo-card,
+    .photo-entry,.arrival-receive-row,.relation-card,.quick-card,.stat-card,
+    .history-card,.logistics-card,.linked-card,.reception-card,.movement-card,
+    .composition-card,.category-card,.library-item,.colis-type-card,
+    .event,.qr-item,.qr-packing,.metric-card) {
+    border-radius: var(--esi-radius-item);
+  }
+  /* Les surfaces neutres restent blanches. Les fonds d'état, de sélection,
+     de catégories et de priorité ne sont pas normalisés. */
+  html body :is(.hero-top,header.hero,.portal-list,.portal-detail > section,
+    .panel:not([class*="status" i],[class*="priority" i]),.card:not([class*="status" i],[class*="priority" i]),
+    .modal-card,.ticket-modal,.article-modal):not(.selected,.active,.done,.ready,.progress,.pending,.warning,.danger,.success,.alert,.cancelled,.disabled):not([data-status]):not([data-priority]):not([style*="background"]) {
+    background-color: var(--esi-surface);
+  }
+
+  /* Champs et recherche : le même bleu clair que la page Constats.
+     Exclusions : contrôles de statut, couleurs, fichiers, cases à cocher,
+     boutons, champs en lecture seule ou explicitement colorés. */
+  html body :is(
+    input:not([type]),input[type="text"],input[type="search"],input[type="number"],
+    input[type="date"],input[type="time"],input[type="datetime-local"],input[type="email"],
+    input[type="tel"],input[type="password"],input[type="url"],input[type="month"],
+    input[type="week"],textarea,select
+  ):not(:disabled):not([readonly]):not([aria-disabled="true"]):not([class*="status" i],[class*="statut" i],[class*="priority" i],
+         [id*="status" i],[id*="statut" i],[id*="priority" i],[data-status],
+         [data-priority],[style*="background"],[style*="color:"]) {
+    background-color: var(--esi-field) !important;
+    color: var(--esi-ink) !important;
+    border-color: var(--esi-line) !important;
+    border-radius: var(--esi-radius-field) !important;
+    font-family: var(--esi-font) !important;
+    font-size: var(--esi-body-size);
+  }
+  html body :is(input,textarea)[readonly]:not([type="hidden"]) {
+    background-color: var(--esi-page);
+    border-color: var(--esi-line);
+    color: var(--esi-muted);
+  }
+  html body :is(input,textarea)::placeholder { color: var(--esi-muted); opacity: 1; }
+  html body :is(.field > label,.filter > label,.form-row > label,.fields > label,
+    .edit-field > label,.searchbar > label,form > label,label[for]):not(.badge):not(.status):not([style*="color"]) {
+    color: var(--esi-label);
+    font-family: var(--esi-font);
+    font-size: var(--esi-label-size);
+    font-weight: 600;
+  }
+  html body :is(td,th,.colis-type-card,.delivery-parts) label {
+    font-size: 12px;
+  }
+
+  /* Actions standard. Les couleurs de validation, scan suivant, suppression,
+     annulation, anomalies et statuts sont laissées aux modules métier. */
+  html body :is(button,a.btn,a.button-link,a.quiet,.btn,.button-link,
+    input[type="button"],input[type="submit"]):not(.tile,.category-card,.modal-close,.qr-remove,.arrival-remove,
+         .article-sort-btn,.ae-color,.ae-tool,.open,.photo-view,.annotate,
+         .action,.icon-btn,.remove,.tx-close,.esi-chat-dialog-close) {
+    font-family: var(--esi-font) !important;
+    font-weight: 700;
+    text-decoration: none !important;
+    border-radius: var(--esi-radius-button) !important;
+  }
+  html body :is(button,a,input[type="button"],input[type="submit"]):is(.btn,.button-link,.quiet,.primary,.task-next,.esi-nav-secondary):not(.small,.modal-close,.role,.badge,.tab,.pill,.choice,.action) {
+    font-size: var(--esi-body-size);
+  }
+  html body :is(button,a,input[type="button"],input[type="submit"]):is(.btn.secondary,.btn.ghost,.quiet,.secondary,.esi-nav-secondary,
+    .topbar a.btn:not(.primary,.success,.danger,.delivery,.dark,.green)):not(.active,.selected,.danger,.delete,.destructive,.warning,.success,.green,
+         .status,.alert,.task-next,.current,.esi-nav-close,.esi-nav-back) {
+    background-color: var(--esi-field) !important;
+    color: var(--esi-ink) !important;
+    border-color: var(--esi-line) !important;
+  }
+  html body :is(button,a,input[type="button"],input[type="submit"]):is(.btn.secondary,.btn.ghost,.quiet,.secondary,.esi-nav-secondary):not(.active,.selected,.danger,.delete,.warning,.success,.green,.status,.alert,
+         .task-next,.current,.esi-nav-close,.esi-nav-back):hover:not(:disabled) {
+    background-color: #dbeeff !important;
+  }
+  html body:not([class^="pymo-"]) :is(.btn.primary,button.primary):not(.success,.danger,.warning,.green,.task-next,.current,.active,
+         .selected,.esi-nav-close,.esi-nav-back) {
+    background-color: var(--esi-primary) !important;
+    background-image: none !important;
+    border-color: var(--esi-primary) !important;
+    color: #fff !important;
+  }
+  html body :is(.esi-nav-back,.catalogueReturn,.account-actions .button-link[href="/demandeur"]) {
+    background-color: #e5f4e9 !important;
+    color: #28633e !important;
+    border-color: #c3e1cb !important;
+  }
+  html body .esi-nav-close {
+    background-color: #fce8e8 !important;
+    color: #963c3c !important;
+    border-color: #efc9c9 !important;
+  }
+  html body :is(.hero-top,.topbar,.hero:has(> .headline),header.hero,
+    main > header,.wrap > .header,.head > .actions)
+    :is(.btn,.button-link,.quiet):not(.small,.modal-close) {
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: var(--esi-radius-button);
+    text-decoration: none;
+  }
+
+  /* Les anciens boutons principaux n'utilisant pas encore la classe primary.
+     Portée volontairement limitée aux écrans dont ces boutons sont bleus. */
+  html body :is(
+    header.top ~ .app .btn,
+    main:has(> section#identity) .scanbtn,
+    main:has(> section#identity) .btn,
+    main:has(> section.actions) .btn,
+    main:has(> section > form#search) form#search button,
+    main:has(> section > form#search) button#add,
+    main:has(#measure) button,
+    main:has(#operator):has(#breakdown) button#refresh,
+    main:has(#operator):has(#breakdown) button#excel,
+    .esi-login-brand ~ form button
+  ):not(.quiet,.secondary,.ghost,.small,.danger,.success,.warning,.delete,
+         .action,.recommended,.active,.current,.selected,.esi-nav-back,.esi-nav-close) {
+    background-color: var(--esi-primary);
+    background-image: none;
+    color: #fff;
+    border-color: var(--esi-primary);
+  }
+  html body :is(main > header > a.back, main > header > a[href="/reporting"]) {
+    border: 1px solid #c3e1cb;
+    border-radius: var(--esi-radius-button);
+    background: #e5f4e9;
+    color: #28633e;
+    padding: 12px 16px;
+    font-family: var(--esi-font);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  /* Tablettes et petits écrans : même identité, sans sacrifier la place
+     nécessaire aux menus, aux tableaux ni aux boutons tactiles existants. */
+  @media (min-width: 1367px) {
+    html body[class^="pymo-"] > main.wrap {
+      max-width: 1400px;
+      padding: 32px 18px 60px;
+    }
+  }
+  @media (min-width: 721px) and (max-width: 1366px) {
+    :root {
+      --esi-title-size: 28px;
+    }
+    html body[class^="pymo-"] {
+      --esi-title-size: 27px;
+    }
+    html body[class^="pymo-"] header.hero {
+      padding: 12px 16px;
+      gap: 12px;
+      border-radius: 20px !important;
+    }
+    html body[class^="pymo-"] header.hero img[src*="logo"] {
+      width: 75px !important;
+      height: 52px !important;
+    }
+  }
+  @media (min-width: 600px) and (max-width: 1366px), (pointer: coarse) {
+    html body[class^="pymo-"] :is(input:not([type]),input[type="text"],
+      input[type="number"],input[type="search"],textarea,select) {
+      font-size: 16px !important;
+    }
+  }
+  @media (max-width: 720px) {
+    :root {
+      --esi-title-size: 24px;
+      --esi-page-title-size: 21px;
+      --esi-radius-header: 22px;
+      --esi-radius-block: 16px;
+      --esi-section-size: 15px;
+    }
+    html body :is(.hero-top,.hero:has(> .headline),header.hero,
+      .topbar:not(:has(> .brand-row)),main > header:not(.hero-top),
+      .wrap > header:not(.hero-top),.wrap > .header,.esi-report-header,.wrap > .card > .head:has(> .brand),
+      .brand-row) {
+      padding: 14px 16px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    html body :is(.hero-top,.topbar,.hero:has(> .headline),header.hero,
+      main > header:not(.hero-top),.wrap > header,.header,.esi-report-header,.head:has(> .brand),.esi-login-brand)
+      :is(img[src*="logo"],img.logo,img.logo-big,img.logo-img,img.esi-planning-logo) {
+      width: 75px !important;
+      height: 52px !important;
+      max-width: 75px;
+    }
+    html body header.hero:has(> .brand):not(:has(img)) {
+      background-size: 75px 52px !important;
+      background-position: 16px center !important;
+      padding-left: 103px !important;
+    }
+    html body > header.top {
+      width: calc(100% - 20px);
+      margin: 10px auto;
+      padding: 14px 16px;
+    }
+    html body > header.top > .brand {
+      padding-left: 87px;
+      min-height: 52px;
+      background-size: 75px 52px;
+    }
+    html body :is(input:not([type]),input[type="text"],input[type="search"],
+      input[type="number"],input[type="email"],input[type="password"],textarea,select) {
+      font-size: 16px;
+    }
+    html body:has(> main > section#identity) header h1,
+    html body:has(> main > section.actions) header h1 {
+      font-size: 21px !important;
+    }
+  }
+}
