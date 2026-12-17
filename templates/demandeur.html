@@ -205,6 +205,9 @@
             {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'DEMANDEUR') %}
             <a class="btn primary" href="/client-pymo" style="text-decoration:none;text-align:center">ESPACE CLIENT PYMO</a>
             {% endif %}
+            {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'GESTIONNAIRE', 'DEMANDEUR', 'AGENT_PYMO') %}
+            <a class="btn primary" href="/agent-pymo" style="text-decoration:none;text-align:center">ESPACE AGENT PYMO</a>
+            {% endif %}
             <a class="btn secondary" id="esiAdminUsers" style="display:none;text-decoration:none;text-align:center;background:#fee2e2;color:#991b1b" href="/administrateur">ADMINISTRATEUR</a>
           </div></div>
         </div>
