@@ -11,5 +11,61 @@
 <div class="field"><label for="search">Recherche</label><input id="search" placeholder="Dossier, titre, lieu, opérateur…"></div>
 <div class="report-list" id="reportList">{% for item in reports %}<a class="report {{'active' if r and item.id==r.id else ''}}" data-client="{{item.client}}" href="{{url_for('constats.portal_detail',rid=item.id)}}" {% if r and item.id==r.id %}aria-current="page"{% endif %}><div class="row"><strong style="color:var(--blue-dark)">{{item.dossier}} · {{item.client or 'Client non renseigné'}}</strong><span class="badge {{'done' if item.statut=='Terminé' else ''}}">{{item.statut}}</span></div><strong>{{item.titre}}</strong><div class="muted">{{item.created_at[8:10]}}/{{item.created_at[5:7]}}/{{item.created_at[:4]}} · {{item.lieu}} · {{item.operateur}}</div><div class="muted">{{item.photo_count}} photo(s)</div></a>{% endfor %}<p id="emptyList" class="muted" hidden>Aucun constat correspondant.</p></div></section>
 <div class="portal-detail">{% if r %}<a class="btn quiet mobile-back" href="{{url_for('constats.portal')}}">← Retour aux constats</a>{% include 'constats_portal_detail.html' %}{% else %}<section class="portal-empty"><h2>Sélectionner un constat</h2><p class="muted">Les informations et les photographies apparaîtront ici.</p></section>{% endif %}</div></div>
-<script>(()=>{const c=document.getElementById('client'),s=document.getElementById('search'),list=document.getElementById('reportList');const key='esi-constats-portal-filter';try{const saved=JSON.parse(sessionStorage.getItem(key)||'{}');if([...c.options].some(o=>o.value===saved.client))c.value=saved.client;s.value=saved.search||''}catch(e){}function filter(){let n=0;list.querySelectorAll('.report').forEach(x=>{x.hidden=!!(c.value&&c.value!==x.dataset.client)||!x.textContent.toLowerCase().includes(s.value.trim().toLowerCase());if(!x.hidden)n++});document.getElementById('total').textContent=n+' constat(s)';document.getElementById('emptyList').hidden=!!n;try{sessionStorage.setItem(key,JSON.stringify({client:c.value,search:s.value}))}catch(e){}}c.onchange=filter;s.oninput=filter;filter();list.querySelector('.active:not([hidden])')?.scrollIntoView({block:'nearest'});})();</script>
+<script>
+(()=>{
+  const c=document.getElementById('client'),
+        s=document.getElementById('search'),
+        list=document.getElementById('reportList');
+  const key='esi-constats-portal-filter';
+  const norm=value=>String(value??'').trim().toLowerCase();
+  let saved={};
+  try { saved=JSON.parse(sessionStorage.getItem(key)||'{}')||{}; } catch(e) {}
+
+  // Un accès direct depuis l'administration prime sur le filtre mémorisé.
+  // Les variantes de casse (PYMO, Pymo...) désignent le même client.
+  const params=new URLSearchParams(window.location.search);
+  const explicit=params.has('client');
+  const initial=explicit ? params.get('client') : saved.client;
+  if(norm(initial)){
+    let option=[...c.options].find(o=>norm(o.value)===norm(initial));
+    if(!option && explicit){
+      // Si aucun constat n'existe encore pour ce client, afficher zéro
+      // résultat plutôt que revenir implicitement à tous les clients.
+      option=new Option(initial,initial);
+      c.add(option);
+    }
+    if(option) c.value=option.value;
+  }
+  s.value=explicit && (params.get('reset')==='1' || norm(saved.client)!==norm(initial))
+    ? '' : (saved.search||'');
+
+  function filter(){
+    let n=0;
+    const client=norm(c.value),search=norm(s.value);
+    list.querySelectorAll('.report').forEach(x=>{
+      x.hidden=!!(client && client!==norm(x.dataset.client)) ||
+        !norm(x.textContent).includes(search);
+      if(!x.hidden)n++;
+      // Conserver le contexte du client dans les liens, même sans
+      // sessionStorage (onglet indépendant, navigation retour, etc.).
+      const url=new URL(x.href,window.location.href);
+      url.searchParams.set('client',c.value);
+      x.href=url.href;
+    });
+    const back=document.querySelector('.mobile-back');
+    if(back){
+      const url=new URL(back.href,window.location.href);
+      url.searchParams.set('client',c.value);
+      back.href=url.href;
+    }
+    document.getElementById('total').textContent=n+' constat(s)';
+    document.getElementById('emptyList').hidden=!!n;
+    try{sessionStorage.setItem(key,JSON.stringify({client:c.value,search:s.value}));}catch(e){}
+  }
+  c.onchange=filter;
+  s.oninput=filter;
+  filter();
+  list.querySelector('.active:not([hidden])')?.scrollIntoView({block:'nearest'});
+})();
+</script>
 {% endblock %}
