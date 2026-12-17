@@ -108,3 +108,16 @@ button:active,a.tile:active,a.event:active{filter:brightness(.96)}
   .tile small{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
+
+/* Réceptions à constater : cartes et actions adaptées aux doigts sur tablette. */
+.constat-queue .receipt-list{display:grid;gap:10px;margin-top:14px}
+.receipt-card{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#f8fbfd;text-decoration:none;color:var(--ink);min-height:77px}
+a.receipt-card:hover{background:#edf7fd;border-color:#a2cde6}
+.receipt-card>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.receipt-card strong,.receipt-card span,.receipt-card small{line-height:1.35}
+.receipt-card>div:first-child span,.receipt-card small{display:block;color:var(--muted);margin-top:4px}
+.receipt-badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.receipt-card .primary,.receipt-card .quiet{min-height:48px;flex-shrink:0}
+.receipt-card .badge{white-space:normal}
+.receipt-done{background:#dcfce7;color:#15803d}
+@media(max-width:600px){.receipt-card{flex-wrap:wrap;padding:12px}.receipt-card>div:first-child{flex-basis:100%}.receipt-badges{justify-content:flex-start}.receipt-card .primary,.receipt-card .quiet{width:100%}}
