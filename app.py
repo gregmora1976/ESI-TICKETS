@@ -17221,10 +17221,18 @@ def esi_block_outline_theme(response):
 
     body = response.get_data()
     lower = body.lower()
-    if b'esi-block-outline.css' in lower or b'<html' not in lower:
+    if b'<html' not in lower:
         return response
 
-    asset = b'<link rel="stylesheet" href="/static/esi-block-outline.css?v=1">'
+    # Les deux feuilles sont independantes : conserver le liseret valide,
+    # et appliquer la charte commune apres les styles propres a chaque module.
+    asset = b''
+    if b'esi-block-outline.css' not in lower:
+        asset += b'<link rel="stylesheet" href="/static/esi-block-outline.css?v=1">'
+    if b'esi-visual-theme.css' not in lower:
+        asset += b'<link rel="stylesheet" href="/static/esi-visual-theme.css?v=1">'
+    if not asset:
+        return response
     pos = lower.find(b'</head>')
     if pos < 0:
         # Certaines pages de connexion/administration ont un head implicite.
