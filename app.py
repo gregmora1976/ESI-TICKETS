@@ -17184,6 +17184,10 @@ app.register_blueprint(constats_bp)
 from agent_pymo import register_agent_pymo
 register_agent_pymo(app, globals())
 
+# Apercu administrateur de l'espace client Pierre Yovanovitch.
+from client_pymo import register_client_pymo
+register_client_pymo(app, supabase_rest_request, _article_row_to_public, supabase_download_bytes)
+
 # Navigation visuelle commune aux pages HTML, sans modifier leurs actions.
 @app.after_request
 def esi_navigation_theme(response):
@@ -17193,6 +17197,9 @@ def esi_navigation_theme(response):
             or response.headers.get('Content-Encoding')):
         return response
     body = response.get_data()
+    # L'espace client a sa propre navigation : ne pas injecter de liens internes ESI.
+    if request.path == '/client-pymo' or request.path.startswith('/client-pymo/'):
+        return response
     if request.path == '/operateur' or (request.path.startswith('/caisserie') and request.path != '/caisserie/demandes'):
         return response
     if b'esi-navigation.js' in body or b'<html' not in body.lower():

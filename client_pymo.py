@@ -1,0 +1,258 @@
+"""Aperçu administrateur, en lecture seule, du portail Pierre Yovanovitch.
+
+Le client est fixé côté serveur. Les paramètres de navigation ne peuvent pas
+changer le périmètre. Aucun compte externe et aucune route d'écriture.
+"""
+import re
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlencode
+from flask import Blueprint, current_app, g, request, abort, render_template, send_file, url_for
+from PIL import Image, ImageOps
+from pymo_scope import is_pymo
+
+bp = Blueprint("client_pymo", __name__, url_prefix="/client-pymo")
+CLIENT_NAME = "Pierre Yovanovitch"
+PAGE_SIZE = 50
+ARTICLE_FIELDS = (
+    "esi_id,article_no,source_module,type_objet,reference,description,dossier,client,projet,"
+    "longueur_cm,largeur_cm,hauteur_cm,poids_kg,statut_logistique,raw_json"
+)
+CONSTAT_FIELDS = (
+    "id,client,dossier,titre,statut,created_at,finished_at,"
+    "target_esi,target_kind,target_label,observations,lieu,operateur"
+)
+
+def register_client_pymo(app, db_request, article_public, download_bytes):
+    app.extensions["client_pymo_services"] = {
+        "db": db_request, "article_public": article_public, "download": download_bytes
+    }
+    app.register_blueprint(bp)
+
+@bp.before_request
+def admin_preview_only():
+    # Fail closed, even if the global authentication feature is disabled.
+    user = getattr(g, "esi_user", None)
+    if not user or user.get("profil") != "ADMIN":
+        abort(403)
+    if request.method not in ("GET", "HEAD"):
+        abort(405)
+
+@bp.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "private, no-store, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "same-origin"
+    return response
+
+def _services():
+    return current_app.extensions["client_pymo_services"]
+
+def _db(table, params):
+    # The DB helper uses the server-only service key. Nothing is exposed to JS.
+    return _services()["db"]("GET", table, urlencode(params)) or []
+
+def _text(value):
+    return str(value if value is not None else "").strip()
+
+def _is_finished_pymo(row):
+    return is_pymo(row.get("client")) and _text(row.get("statut")).casefold() == "terminé"
+
+def _article_model(row):
+    # Fail closed: require explicit ARTICLE technical type, then confirm métier.
+    if not is_pymo(row.get("client")) or _text(row.get("type_objet")).upper() != "PRODUIT":
+        return None
+    raw = row.get("raw_json") if isinstance(row.get("raw_json"), dict) else {}
+    if _text(row.get("source_module")).casefold() in ("fiche de caisse", "fiche de packing"):
+        return None
+    if _text(raw.get("source")).casefold() == "packing_ticket":
+        return None
+    public = _services()["article_public"](row)
+    if _text(public.get("categorie_metier")).upper() != "ARTICLE":
+        return None
+    return public
+
+def _safe_photo_path(row):
+    raw = row.get("raw_json") if isinstance(row.get("raw_json"), dict) else {}
+    path = _text(raw.get("photo_storage_path"))
+    esi_id = _text(row.get("esi_id"))
+    # Supported storage paths from the existing article photo uploader/importer.
+    # No arbitrary storage object or supplied URL can be requested by the client.
+    if re.fullmatch(r"article_photos/packing_list/[0-9a-f]{64}/[0-9a-f]{64}\.(?:jpg|jpeg|png|webp)", path, re.I):
+        return path
+    prefix = "article_photos/" + esi_id + "/"
+    if path.startswith(prefix) and len(path) <= 500:
+        name = path[len(prefix):]
+        if "/" not in name and "\\" not in name and ".." not in name and re.fullmatch(r"[^\x00-\x1f]+\.(?:jpg|jpeg|png|webp)", name, re.I):
+            return path
+    return ""
+
+def _article_view(row, public):
+    # Only fields for the customer's own inventory. Never send raw_json,
+    # transport/packing references, storage paths, pricing or internal history.
+    keys = (
+        "esi_id", "reference", "description", "dossier", "projet",
+        "longueur_cm", "largeur_cm", "hauteur_cm", "poids_kg",
+        "statut_logistique", "oeuvre_reference", "artiste", "oeuvre_titre",
+        "oeuvre_technique", "oeuvre_date", "oeuvre_inventaire",
+    )
+    out = {k: _text(public.get(k)) for k in keys}
+    out["has_photo"] = bool(_safe_photo_path(row))
+    return out
+
+def _search_filter(fields, term):
+    # PostgREST quoted filter values: escape both delimiters and backslashes.
+    # The fixed client/type/status filters are separate AND clauses.
+    if not term:
+        return None
+    pattern = "*" + term.replace("\\", "\\\\").replace('"', '\\"') + "*"
+    return "(" + ",".join(f'{field}.ilike."{pattern}"' for field in fields) + ")"
+
+def _list_params(fields, filters, order, search_fields, q, page):
+    params = {"select": fields, **filters, "order": order,
+              "limit": PAGE_SIZE + 1, "offset": (page - 1) * PAGE_SIZE}
+    value = _search_filter(search_fields, q)
+    if value:
+        params["or"] = value
+    return params
+
+def _page_args():
+    q = _text(request.args.get("q", ""))[:100]
+    try:
+        page = max(1, min(10000, int(request.args.get("page", 1))))
+    except (ValueError, TypeError):
+        page = 1
+    return q, page
+
+def _report_view(row):
+    from esi_constats import constat_ref
+    keys = ("id", "dossier", "titre", "statut", "created_at", "finished_at",
+            "target_esi", "target_kind", "target_label", "observations", "lieu")
+    view = {k: _text(row.get(k)) for k in keys}
+    view["reference"] = constat_ref(row)
+    date_iso = view["finished_at"] or view["created_at"]
+    view["date_fr"] = f"{date_iso[8:10]}/{date_iso[5:7]}/{date_iso[:4]}" if re.match(r"^\d{4}-\d{2}-\d{2}", date_iso) else "—"
+    return view
+
+def _get_article(esi_id):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", esi_id):
+        abort(404)
+    rows = _db("articles", {"select": ARTICLE_FIELDS, "client": "ilike.PYMO",
+                            "type_objet": "eq.PRODUIT", "esi_id": "eq." + esi_id, "limit": 1})
+    if not rows or _text(rows[0].get("esi_id")) != esi_id:
+        abort(404)
+    public = _article_model(rows[0])
+    if public is None:
+        abort(404)
+    return rows[0], public
+
+def _get_report(rid):
+    rows = _db("esi_constats", {"select": CONSTAT_FIELDS, "client": "ilike.PYMO",
+                                "statut": "eq.Terminé", "id": "eq." + str(rid), "limit": 1})
+    if not rows or str(rows[0].get("id")) != str(rid) or not _is_finished_pymo(rows[0]):
+        abort(404)
+    return rows[0]
+
+def _get_photos(rid):
+    from esi_constats import photos
+    return [p for p in photos(rid) if str(p.get("constat_id")) == str(rid)]
+
+def _get_photo(rid, pid):
+    rows = _db("esi_constat_photos", {"id": "eq." + str(pid),
+                                     "constat_id": "eq." + str(rid), "limit": 1})
+    if not rows or str(rows[0].get("id")) != str(pid) or str(rows[0].get("constat_id")) != str(rid):
+        abort(404)
+    return rows[0]
+
+def _photo_view(photo):
+    from esi_constats import active_annotations
+    return {"id": str(photo["id"]), "categorie": _text(photo.get("categorie")),
+            "annotated": bool(active_annotations(photo))}
+
+@bp.get("")
+@bp.get("/")
+def home():
+    return render_template("client_pymo.html", view="home")
+
+@bp.get("/articles")
+def articles():
+    q, page = _page_args()
+    params = _list_params(ARTICLE_FIELDS, {"client":"ilike.PYMO", "type_objet":"eq.PRODUIT"},
+                          "article_no.desc,esi_id.asc",
+                          ("esi_id","reference","description","dossier","projet"), q, page)
+    rows = _db("articles", params)
+    records = []
+    for row in rows[:PAGE_SIZE]:
+        public = _article_model(row)
+        if public is not None:
+            records.append(_article_view(row, public))
+    return render_template("client_pymo.html", view="articles", records=records,
+                           q=q, page=page, has_next=len(rows) > PAGE_SIZE)
+
+@bp.get("/articles/<esi_id>")
+def article_detail(esi_id):
+    row, public = _get_article(esi_id)
+    return render_template("client_pymo.html", view="article", article=_article_view(row, public))
+
+@bp.get("/articles/<esi_id>/photo")
+def article_photo(esi_id):
+    row, _ = _get_article(esi_id)
+    path = _safe_photo_path(row)
+    if not path:
+        abort(404)
+    try:
+        data = _services()["download"](path)
+        if len(data) > 40_000_000:
+            abort(413)
+        with Image.open(BytesIO(data)) as original:
+            if original.width * original.height > 50_000_000:
+                abort(413)
+            image = ImageOps.exif_transpose(original).convert("RGB")
+            image.thumbnail((1800, 1800), Image.Resampling.LANCZOS)
+            out = BytesIO()
+            image.save(out, "JPEG", quality=86, optimize=True)
+            out.seek(0)
+    except (OSError, ValueError):
+        abort(404)
+    return send_file(out, mimetype="image/jpeg")
+
+@bp.get("/constats")
+def constats():
+    q, page = _page_args()
+    params = _list_params(CONSTAT_FIELDS, {"client":"ilike.PYMO", "statut":"eq.Terminé"},
+                          "finished_at.desc.nullslast,created_at.desc,id.asc",
+                          ("titre","dossier","lieu","target_label","target_esi"), q, page)
+    rows = _db("esi_constats", params)
+    records = [_report_view(row) for row in rows[:PAGE_SIZE] if _is_finished_pymo(row)]
+    return render_template("client_pymo.html", view="constats", records=records,
+                           q=q, page=page, has_next=len(rows) > PAGE_SIZE)
+
+@bp.get("/constats/<uuid:rid>")
+def constat_detail(rid):
+    row = _get_report(rid)
+    images = [_photo_view(p) for p in _get_photos(rid)]
+    return render_template("client_pymo.html", view="constat", report=_report_view(row), photos=images)
+
+@bp.get("/constats/<uuid:rid>/photo/<uuid:pid>/<kind>")
+def constat_photo(rid, pid, kind):
+    _get_report(rid)
+    if kind not in ("thumb", "full"):
+        abort(404)
+    from esi_constats import photo_jpeg, active_annotations
+    photo = _get_photo(rid, pid)
+    variant = "thumb" if kind == "thumb" else ("annotated" if active_annotations(photo) else "pdf")
+    return send_file(BytesIO(photo_jpeg(rid, photo, variant)), mimetype="image/jpeg")
+
+@bp.get("/constats/<uuid:rid>/pdf")
+def constat_pdf(rid):
+    from esi_constats import photo_jpeg, constat_ref
+    from esi_constats.pdf import build_pdf
+    row = dict(_get_report(rid))
+    row["client"] = CLIENT_NAME
+    images = _get_photos(rid)
+    output = build_pdf(row, images, lambda photo: photo_jpeg(rid, photo, "pdf"),
+                       Path(current_app.static_folder) / "logo.png",
+                       url_for("client_pymo.constat_detail", rid=rid, _external=True))
+    return send_file(output, mimetype="application/pdf", as_attachment=True,
+                     download_name=constat_ref(row) + ".pdf")
