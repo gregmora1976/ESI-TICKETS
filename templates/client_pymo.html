@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESI · Pierre Yovanovitch{% if view in ('articles','article') %} — Articles{% elif view in ('constats','constat') %} — Constats{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='client-pymo.css') }}">
+</head>
+<body class="client-pymo">
+<div class="wrap client-wrap">
+  <header class="hero client-header">
+    <div class="client-brand">
+      <a href="{{ url_for('client_pymo.home') }}" class="logo-link" aria-label="Accueil espace client">
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="ESI Fine Art" class="logo">
+      </a>
+      <div>
+        <div class="client-kicker">ESI FINE ART · ESPACE CLIENT</div>
+        <h1>PIERRE YOVANOVITCH</h1>
+      </div>
+    </div>
+    <div class="client-admin">
+      <span class="preview-tag">APERÇU ADMINISTRATEUR</span>
+      <a href="/administrateur" class="btn back">Retour administration</a>
+    </div>
+  </header>
+  {% if view != 'home' %}
+  <nav class="client-nav" aria-label="Navigation espace client">
+    <a class="btn" href="{{ url_for('client_pymo.home') }}">Accueil</a>
+    <a class="btn{% if view in ('constats','constat') %} primary{% endif %}" href="{{ url_for('client_pymo.constats') }}"{% if view in ('constats','constat') %} aria-current="true"{% endif %}>Constats d’état</a>
+    <a class="btn{% if view in ('articles','article') %} primary{% endif %}" href="{{ url_for('client_pymo.articles') }}"{% if view in ('articles','article') %} aria-current="true"{% endif %}>Articles</a>
+  </nav>
+  {% endif %}
+
+  <main class="client-main">
+    {% if view == 'home' %}
+      <div class="client-page-heading">
+        <h2>Bienvenue dans votre espace client</h2>
+        <p>Consultez vos constats d’état et vos articles.</p>
+      </div>
+      <div class="client-home-grid">
+        <a class="card client-module" href="{{ url_for('client_pymo.constats') }}">
+          <div class="client-module-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h3l1.5-2h5L16 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </div>
+          <div class="module-copy">
+            <h3>Constats d’état</h3>
+            <p>Consulter les constats terminés, leurs photographies et les rapports PDF.</p>
+            <span class="btn primary module-action">Consulter les constats</span>
+          </div>
+        </a>
+        <a class="card client-module" href="{{ url_for('client_pymo.articles') }}">
+          <div class="client-module-icon inventory-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h1m3 0h4M8 12h1m3 0h4M8 16h1m3 0h4"/></svg>
+          </div>
+          <div class="module-copy">
+            <h3>Articles</h3>
+            <p>Retrouver votre inventaire, les références, les projets et les fiches articles.</p>
+            <span class="btn primary module-action">Consulter les articles</span>
+          </div>
+        </a>
+      </div>
+    {% elif view in ('articles','constats') %}
+      {% set is_articles = view == 'articles' %}
+      {% set endpoint = 'client_pymo.articles' if is_articles else 'client_pymo.constats' %}
+      <section class="card client-list">
+        <div class="client-section-head">
+          <div>
+            <div class="client-kicker">CONSULTATION</div>
+            <h2>{{ 'Vos articles' if is_articles else 'Vos constats d’état' }}</h2>
+          </div>
+          {% if not is_articles %}<span class="status-tag">Constats terminés</span>{% endif %}
+        </div>
+        <form class="client-search" action="{{ url_for(endpoint) }}" method="get" role="search">
+          <div class="search-field">
+            <label for="q">{{ 'Rechercher un article' if is_articles else 'Rechercher un constat' }}</label>
+            <input id="q" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="{{ 'N° ESI, référence, désignation, dossier ou projet…' if is_articles else 'Titre, dossier, lieu ou article…' }}">
+          </div>
+          <button type="submit" class="btn primary">Rechercher</button>
+          {% if q %}<a class="btn" href="{{ url_for(endpoint) }}">Effacer</a>{% endif %}
+        </form>
+        {% if records %}
+          {% if is_articles %}
+            <div class="client-table-scroll" tabindex="0" role="region" aria-label="Liste des articles">
+              <table class="client-table">
+                <thead><tr><th scope="col">N° ESI</th><th scope="col">Référence</th><th scope="col">Désignation</th><th scope="col">Dossier</th><th scope="col">Projet / exposition</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Ouvrir</span></th></tr></thead>
+                <tbody>
+                {% for a in records %}
+                  <tr>
+                    <td><a class="client-text-link" href="{{ url_for('client_pymo.article_detail', esi_id=a.esi_id) }}">{{ a.esi_id }}</a></td>
+                    <td>{{ a.reference or '—' }}</td>
+                    <td>{{ a.description or '—' }}</td>
+                    <td>{{ a.dossier or '—' }}</td>
+                    <td>{{ a.projet or '—' }}</td>
+                    <td>{{ a.statut_logistique or '—' }}</td>
+                    <td><a class="client-open" href="{{ url_for('client_pymo.article_detail', esi_id=a.esi_id) }}">Consulter <span aria-hidden="true">›</span></a></td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="client-result-list">
+              {% for r in records %}
+                <a class="client-result" href="{{ url_for('client_pymo.constat_detail',rid=r.id) }}">
+                  <div class="result-main">
+                    <div class="result-ref">{{ r.reference }}{% if r.dossier %} · Dossier {{ r.dossier }}{% endif %}</div>
+                    <h3>{{ r.titre or 'Constat d’état' }}</h3>
+                    <div class="result-meta">{{ r.date_fr }}{% if r.target_label %} · {{ r.target_label }}{% endif %}{% if r.lieu %} · {{ r.lieu }}{% endif %}</div>
+                  </div>
+                  <span class="status-tag">Terminé</span><span class="result-arrow" aria-hidden="true">›</span>
+                </a>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="client-empty">{{ 'Aucun article trouvé.' if is_articles else 'Aucun constat terminé trouvé.' }}</div>
+        {% endif %}
+        <div class="client-pagination">
+          <span>{{ records|length }} {{ 'article(s)' if is_articles else 'constat(s)' }} sur cette page</span>
+          <div class="pagination-actions">
+            {% if page > 1 %}<a class="btn" href="{{ url_for(endpoint,q=q,page=page-1) }}">‹ Précédent</a>{% endif %}
+            <span>Page {{ page }}</span>
+            {% if has_next %}<a class="btn" href="{{ url_for(endpoint,q=q,page=page+1) }}">Suivant ›</a>{% endif %}
+          </div>
+        </div>
+      </section>
+    {% elif view == 'article' %}
+      <section class="card client-detail">
+        <div class="client-section-head">
+          <div>
+            <div class="client-kicker">ARTICLE · {{ article.esi_id }}</div>
+            <h2>{{ article.description or article.oeuvre_titre or article.reference or article.esi_id }}</h2>
+            <p>{{ article.reference or '' }}{% if article.dossier %} · Dossier {{ article.dossier }}{% endif %}{% if article.projet %} · {{ article.projet }}{% endif %}</p>
+          </div>
+          <a class="btn back" href="{{ url_for('client_pymo.articles') }}">Retour aux articles</a>
+        </div>
+        <div class="article-detail-grid{% if not article.has_photo %} no-photo{% endif %}">
+          {% if article.has_photo %}
+          <a class="article-image" href="{{ url_for('client_pymo.article_photo',esi_id=article.esi_id) }}" target="_blank" rel="noopener" aria-label="Ouvrir la photographie de l’article">
+            <img src="{{ url_for('client_pymo.article_photo',esi_id=article.esi_id) }}" alt="Photographie de {{ article.description or article.esi_id }}">
+          </a>
+          {% endif %}
+          <div class="article-facts">
+            <h3>Identification</h3>
+            <dl class="facts-grid">
+              {% for label, value in [('N° ESI',article.esi_id),('Référence',article.reference),('N° inventaire',article.oeuvre_inventaire),('Référence œuvre',article.oeuvre_reference),('Artiste',article.artiste),('Titre',article.oeuvre_titre),('Technique',article.oeuvre_technique),('Date',article.oeuvre_date),('Dossier',article.dossier),('Projet / exposition',article.projet),('Statut logistique',article.statut_logistique)] %}
+              <div><dt>{{ label }}</dt><dd>{{ value or '—' }}</dd></div>
+              {% endfor %}
+            </dl>
+            <h3>Dimensions et poids</h3>
+            <dl class="facts-grid metrics">
+              {% for label, value, unit in [('Longueur',article.longueur_cm,'cm'),('Largeur',article.largeur_cm,'cm'),('Hauteur',article.hauteur_cm,'cm'),('Poids',article.poids_kg,'kg')] %}
+                <div><dt>{{ label }}</dt><dd>{% if value %}{{ value }} {{ unit }}{% else %}—{% endif %}</dd></div>
+              {% endfor %}
+            </dl>
+          </div>
+        </div>
+      </section>
+    {% elif view == 'constat' %}
+      <section class="card client-detail">
+        <div class="client-section-head">
+          <div>
+            <div class="client-kicker">{{ report.reference }}</div>
+            <h2>{{ report.titre or 'Constat d’état' }}</h2>
+            <p>Dossier {{ report.dossier or '—' }} · {{ report.date_fr }}{% if report.lieu %} · {{ report.lieu }}{% endif %}</p>
+          </div>
+          <div class="client-action-group">
+            <span class="status-tag">Terminé</span>
+            <a class="btn back" href="{{ url_for('client_pymo.constats') }}">Retour aux constats</a>
+          </div>
+        </div>
+        {% if report.target_label %}<div class="report-target"><strong>Élément constaté</strong> · {{ report.target_label }}</div>{% endif %}
+        <h3>Observations</h3>
+        <p class="report-observations">{{ report.observations or 'Aucune observation renseignée.' }}</p>
+      </section>
+      <section class="card client-gallery">
+        <div class="client-section-head">
+          <div><h3>Photographies ({{ photos|length }})</h3><p>Cliquez sur une photo pour l’agrandir.</p></div>
+          <a class="btn primary" href="{{ url_for('client_pymo.constat_pdf',rid=report.id) }}">Exporter le constat PDF</a>
+        </div>
+        {% if photos %}
+        <div class="client-photos">
+          {% for photo in photos %}
+            <a class="client-photo" href="{{ url_for('client_pymo.constat_photo',rid=report.id,pid=photo.id,kind='full') }}" target="_blank" rel="noopener">
+              <img src="{{ url_for('client_pymo.constat_photo',rid=report.id,pid=photo.id,kind='thumb') }}" loading="lazy" decoding="async" alt="Photo {{ loop.index }} : {{ photo.categorie }}">
+              <span>{{ '%03d'|format(loop.index) }} · {{ photo.categorie or 'Photographie' }}{% if photo.annotated %} · Annotée{% endif %}</span>
+            </a>
+          {% endfor %}
+        </div>
+        {% else %}<div class="client-empty">Aucune photographie disponible.</div>{% endif %}
+      </section>
+    {% endif %}
+  </main>
+</div>
+</body>
+</html>
