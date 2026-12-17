@@ -1,0 +1,118 @@
+/* Espace Pierre Yovanovitch — reprend la charte ESI TICKETS commune. */
+.client-pymo {
+  --pymo-ink: #1e293b;
+  --pymo-navy: #173451;
+  --pymo-accent: #0284c7;
+  --pymo-primary: #0ea5e9;
+  --pymo-muted: #64748b;
+  --pymo-field: #eaf6ff;
+  --pymo-surface: #fff;
+  --pymo-line: #e2e8f0;
+  margin: 0;
+  font: 14px/1.45 Arial, Helvetica, sans-serif;
+  color: var(--pymo-ink);
+  background: linear-gradient(180deg,#e0f2fe,#f1f5f9 240px);
+  min-height: 100vh;
+}
+.client-pymo *, .client-pymo *::before, .client-pymo *::after { box-sizing: border-box; }
+.client-pymo a { color: inherit; text-decoration: none; }
+.client-pymo a:focus-visible, .client-pymo button:focus-visible, .client-pymo input:focus-visible, .client-table-scroll:focus-visible {
+  outline: 3px solid var(--pymo-accent); outline-offset: 3px;
+}
+.client-pymo .client-wrap { max-width: 1680px; width: 100%; padding: 18px 34px 40px; margin: auto; }
+.client-pymo .client-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; border: 1px solid var(--pymo-navy); border-radius: 30px; background: #fff; padding: 22px 26px; }
+.client-brand, .client-admin, .client-action-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.client-brand { flex-wrap: nowrap; min-width: 0; gap: 22px; }
+.client-brand .logo { display: block; width: 98px; height: 70px; object-fit: contain; }
+.client-brand > div { min-width: 0; }
+.client-kicker { font-weight: 700; font-size: 15px; letter-spacing: .08em; color: var(--pymo-accent); line-height: 1.25; }
+.client-pymo .client-header h1 { margin: 4px 0 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.12; color: var(--pymo-ink); overflow-wrap: anywhere; }
+.preview-tag, .status-tag { display: inline-flex; align-items: center; white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+.preview-tag { background: #fff3cd; color: #92400e; }
+.status-tag { background: #dcfce7; color: #166534; }
+.client-pymo .btn { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: 11px 17px; font: 700 14px/1.3 Arial, sans-serif; border-radius: 16px; border: 1px solid var(--pymo-line); background: var(--pymo-field); color: var(--pymo-ink); text-align: center; cursor: pointer; }
+.client-pymo .btn.primary { color: #fff; background: var(--pymo-primary); border-color: var(--pymo-primary); }
+.client-pymo .btn.back { background: #e4f4e9; color: #166534; }
+.client-pymo .btn:hover { filter: brightness(.97); }
+.client-nav { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.client-main { margin-top: 24px; display: grid; gap: 18px; min-width: 0; }
+.client-page-heading { padding: 0 2px 6px; }
+.client-pymo h2 { font-size: 24px; color: var(--pymo-ink); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.client-pymo h3 { font-size: 16px; color: var(--pymo-accent); margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.client-page-heading p, .client-section-head p { color: var(--pymo-muted); margin: 7px 0 0; }
+.client-home-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.client-pymo .card { border: 1px solid var(--pymo-navy); border-radius: 18px; background: var(--pymo-surface); padding: 24px; min-width: 0; }
+.client-pymo .client-module { display: flex; align-items: flex-start; gap: 22px; padding: 32px; transition: background .15s, box-shadow .15s; }
+.client-pymo .client-module:hover { background: #f9fcff; box-shadow: 0 5px 16px #17345112; }
+.client-module-icon { display: grid; place-items: center; width: 72px; height: 72px; flex: 0 0 72px; border-radius: 18px; color: #0284c7; background: #e0f2fe; }
+.client-module-icon.inventory-icon { color: #166534; background: #e4f4e9; }
+.client-module-icon svg { width: 38px; height: 38px; }
+.client-pymo .client-module h3 { font-size: 23px; margin: 3px 0 9px; }
+.module-copy { min-width: 0; }
+.module-copy p { margin: 0 0 20px; color: var(--pymo-muted); max-width: 390px; }
+.client-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+.client-section-head .client-kicker { margin-bottom: 5px; }
+.client-search { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.search-field { flex: 1 1 260px; min-width: 0; display: grid; gap: 5px; }
+.client-pymo label { color: #475569; font-size: 14px; font-weight: 700; }
+.client-pymo input[type=search] { min-width: 0; width: 100%; height: 44px; padding: 10px 12px; border: 1px solid var(--pymo-line); border-radius: 12px; background: var(--pymo-field); color: var(--pymo-ink); font: inherit; }
+.client-table-scroll { overflow-x: auto; border: 1px solid var(--pymo-navy); border-radius: 14px; }
+.client-table { border-collapse: collapse; width: 100%; text-align: left; min-width: 760px; font-size: 14px; }
+.client-table th { background: #f1f5f9; padding: 13px 12px; font-weight: 700; white-space: nowrap; color: var(--pymo-ink); }
+.client-table td { border-top: 1px solid #e2e8f0; padding: 14px 12px; overflow-wrap: anywhere; }
+.client-table td:nth-child(3) { min-width: 170px; }
+.client-table tbody tr:hover { background: #f8fafc; }
+.client-pymo .client-text-link, .client-pymo .client-open { color: var(--pymo-accent); font-weight: 700; white-space: nowrap; }
+.client-open:hover,.client-text-link:hover { text-decoration: underline; }
+.client-result-list { display: grid; gap: 10px; }
+.client-pymo .client-result { display: flex; gap: 14px; align-items: center; border: 1px solid var(--pymo-navy); border-radius: 14px; background: #f8fafc; padding: 17px; }
+.client-pymo .client-result:hover { background: #eaf6ff; }
+.result-main { flex: 1; min-width: 0; }
+.result-ref { color: var(--pymo-accent); font-weight: 700; overflow-wrap: anywhere; }
+.client-pymo .result-main h3 { color: var(--pymo-ink); margin: 6px 0; }
+.result-meta { color: var(--pymo-muted); overflow-wrap: anywhere; }
+.result-arrow { font-size: 25px; color: var(--pymo-accent); }
+.client-empty { padding: 28px 16px; text-align: center; color: var(--pymo-muted); border: 1px solid var(--pymo-navy); border-radius: 14px; background: #f8fafc; }
+.client-pagination { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 17px; color: var(--pymo-muted); }
+.pagination-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.article-detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: 20px; }
+.article-detail-grid.no-photo { grid-template-columns: 1fr; }
+.article-image { display: flex; align-items: center; justify-content: center; min-height: 230px; background: #f8fafc; border: 1px solid var(--pymo-navy); border-radius: 14px; overflow: hidden; }
+.article-image img { display: block; width: 100%; max-height: 420px; object-fit: contain; }
+.article-facts h3 { margin-bottom: 10px; }
+.facts-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 0 0 20px; }
+.facts-grid.metrics { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 0; }
+.facts-grid > div { border: 1px solid var(--pymo-navy); border-radius: 12px; padding: 12px; background: #f8fafc; min-width: 0; }
+.facts-grid dt { color: var(--pymo-muted); font-weight: 700; font-size: 12px; margin-bottom: 5px; }
+.facts-grid dd { color: var(--pymo-ink); margin: 0; overflow-wrap: anywhere; }
+.report-target { border: 1px solid var(--pymo-navy); border-radius: 12px; background: #f8fafc; padding: 13px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.report-observations { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
+.client-photos { display: grid; grid-template-columns: repeat(auto-fill,minmax(165px,1fr)); gap: 12px; }
+.client-pymo .client-photo { display: flex; flex-direction: column; border: 1px solid var(--pymo-navy); border-radius: 14px; overflow: hidden; background: #f8fafc; }
+.client-photo img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; background: #e2e8f0; }
+.client-photo span { padding: 10px; font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 850px) {
+  .client-pymo .client-wrap { padding: 12px 18px 24px; }
+  .client-pymo .client-module { padding: 24px; flex-direction: column; gap: 15px; }
+  .article-detail-grid { grid-template-columns: 1fr; }
+  .facts-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 560px) {
+  .client-pymo .client-wrap { padding: 10px; }
+  .client-pymo .client-header, .client-pymo .card { padding: 16px; }
+  .client-brand { gap: 10px; }
+  .client-brand .logo { width: 72px !important; height: 55px !important; }
+  .client-kicker { font-size: 12px; }
+  .client-home-grid { grid-template-columns: 1fr; }
+  .client-pymo .client-module { flex-direction: row; gap: 14px; }
+  .client-module-icon { width: 52px; height: 52px; flex-basis: 52px; border-radius: 14px; }
+  .client-module-icon svg { width: 29px; height: 29px; }
+  .client-pymo .client-module h3 { font-size: 19px; }
+  .client-pymo .btn { min-height: 44px; padding: 10px 13px; }
+  .client-nav { gap: 6px; }
+  .client-pymo .client-result { padding: 12px; gap: 8px; }
+  .facts-grid.metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .client-photos { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .client-pymo h2 { font-size: 22px; }
+}
