@@ -106,8 +106,10 @@ def page(**context):
 @bp.get('')
 def home():
     try:
-        summaries=[s for t in all_movement_tickets() if (s:=ticket_summary(t,today()))]
-        arrivals=sorted((s for s in summaries if s['kind']=='arrival' and not s['complete']),key=agenda_key)
+        tickets=all_movement_tickets()
+        summaries=[s for t in tickets if (s:=ticket_summary(t,today()))]
+        from pymo_reception import pending_arrivals
+        arrivals=pending_arrivals(tickets,today())
         pickups=sorted((s for s in summaries if s['kind']=='pickup' and not s['complete']),key=agenda_key)
         recent=sorted((s for s in summaries if s['kind'] in ('exit','packing') and not s['complete']),key=agenda_key)
     except Exception:
@@ -148,6 +150,8 @@ def arrival_pdf(ticket_id):
 @bp.get('/action/<action>')
 def action_page(action):
     if action not in ACTIONS: abort(404)
+    if action=='reception' and request.args.get('nouveau')!='1':
+        return redirect(url_for('agent_pymo.arrival_queue'))
     return page(view='action',action=action,dossier=clean(request.args.get('dossier'))[:60])
 
 @bp.get('/articles')
@@ -342,6 +346,194 @@ def constat_new():
     except RuntimeError:
         current_app.logger.exception('Création du constat depuis réception indisponible')
         abort(503,'Création non confirmée. Actualisez la liste avant de réessayer.')
+
+
+# Réception physique : routes dédiées au profil Agent PYMO exclusivement.
+from threading import RLock
+_ARRIVAL_AGENT_LOCK=RLock()
+
+@bp.get('/receptions')
+def arrival_queue():
+    from pymo_reception import pending_arrivals,arrival_info
+    history=request.args.get('historique')=='1'
+    try:
+        tickets=all_movement_tickets()
+        if history:
+            arrivals=[]
+            for t in tickets:
+                a=arrival_info(t)
+                if not a: continue
+                docs=active_arrival_documents(t)
+                if not docs: continue
+                summary=ticket_summary(t,today())
+                arrivals.append(dict(summary,total=a['total'],received=a['received'],remaining=a['remaining'],
+                                     dossiers=sorted({r['dossier'] for r in a['rows'] if r['dossier']}),
+                                     document_count=len(docs),last_receipt=docs[0]['ref']))
+        else:
+            arrivals=pending_arrivals(tickets,today())
+    except Exception:
+        current_app.logger.exception('Avis à réceptionner Agent PYMO')
+        return page(view='arrival_queue',arrivals=[],queue_error=True,history=history),503
+    return page(view='arrival_queue',arrivals=arrivals,queue_error=False,history=history)
+
+def scoped_arrival(ticket_id):
+    from pymo_reception import arrival_info
+    ticket=ns()['load_ticket'](ticket_id)
+    info=arrival_info(ticket)
+    if not info: abort(404)
+    return ticket,info
+
+def active_arrival_documents(ticket):
+    records=ticket.get('receptionsAvisArrivee')
+    if records is None: records=[ticket.get('receptionAvisArrivee')]
+    cancelled={clean(obj(r).get('reference')) for r in (ticket.get('receptionsAvisArriveeAnnulees') or [])}
+    result=[]
+    for r in records if isinstance(records,list) else []:
+        if not isinstance(r,dict) or r.get('annulee') or clean(r.get('reference')) in cancelled or not r.get('reference'): continue
+        result.append(dict(ref=clean(r['reference']),date=first(r.get('date_reception'),r.get('receptionnee_le')),
+                           documents=[dict(label=label,filename=clean(r.get(key))) for label,key in
+                                      [('Bon de réception','bon_reception_filename'),('Étiquettes Articles','etiquettes_articles_filename'),('Étiquettes Pre-packings','etiquettes_colis_filename')] if r.get(key)]))
+    return list(reversed(result))
+
+@bp.get('/receptions/<ticket_id>')
+def arrival_receive(ticket_id):
+    ticket,info=scoped_arrival(ticket_id)
+    return page(view='arrival_receive',arrival=info,event=ticket_summary(ticket,today()),documents=active_arrival_documents(ticket))
+
+@bp.get('/receptions/<ticket_id>/document/<filename>')
+def arrival_document(ticket_id,filename):
+    ticket,_=scoped_arrival(ticket_id)
+    if filename not in {d['filename'] for r in active_arrival_documents(ticket) for d in r['documents']}: abort(404)
+    # Interdit d'exposer une autre pièce gestionnaire (devis, prix, etc.).
+    return ns()['_redirect_to_signed_file'](ticket_id,filename,'gestionnaire')
+
+def prepare_arrival(ticket,info,data):
+    from pymo_reception import selected_rows,digest
+    if data.get('version')!=info['version']: raise ValueError('Cet avis a changé. Actualisez la page avant de continuer.')
+    selected=selected_rows(info,data.get('items'))
+    # Le circuit natif peut attribuer les ESI manquants de toutes les lignes.
+    # Vérifier donc tous les dossiers du bon (y compris les dossiers secondaires).
+    scoped={d:assert_pymo_dossier(d,allow_new=True) for d in {info['dossier'],*(r['dossier'] for r in info['rows'])}}
+    by_dossier={d:{clean(a.get('esi_id')):a for a in rows if is_pymo(a.get('client'))} for d,rows in scoped.items()}
+    parts_by_dossier={}
+    for d,rows in scoped.items():
+        by_parent={}
+        for raw in rows:
+            meta=ns()['_article_part_meta'](raw)
+            if meta['parent_esi']: by_parent.setdefault(meta['parent_esi'],[]).append((meta,raw))
+        parts_by_dossier[d]=by_parent
+    units=[];part_specs=[];used_ids=set()
+    for r in selected:
+        d=r['dossier'];index=r['index'];qty=r['quantite_recue']
+        for offset in range(qty):
+            pos=r['received']+offset
+            esi=r['ids'][pos] if pos<len(r['ids']) else ''
+            raw=by_dossier[d].get(esi) if esi else None
+            if esi and (not re.fullmatch(r'ESI-[A-Za-z0-9_-]+',esi) or not raw or public_article(raw)['categorie_metier']!='ARTICLE' or norm(raw.get('statut_logistique')).startswith('annul')):
+                raise ValueError('Un article n’existe plus dans ce dossier PYMO. Demandez une vérification au gestionnaire.')
+            if esi and esi in used_ids: raise ValueError('Un même N° ESI est présent plusieurs fois dans la sélection.')
+            if esi: used_ids.add(esi)
+            children=parts_by_dossier[d].get(esi,[]) if esi else []
+            n=r['parts']
+            if children:
+                children=sorted(children,key=lambda x:x[0]['partie_index'])
+                if not 2<=len(children)<=20 or [x[0]['partie_index'] for x in children]!=list(range(1,len(children)+1)) or n not in (1,len(children)):
+                    raise ValueError('Composition en parties incohérente. Faites vérifier l’article.')
+                n=len(children)
+            elif n>1 and raw and (clean(raw.get('dernier_colis')) or ns()['_article_part_meta'](raw)['parent_esi']):
+                raise ValueError('Un article déjà rattaché à un Pre-packing ou une partie ne peut pas être redécoupé ici.')
+            if n>1: part_specs.append(dict(index=index,unit_offset=offset,total_parts=n))
+            for part in (range(1,n+1) if n>1 else (0,)):
+                child=children[part-1][1] if children else (raw if n==1 else None)
+                eid=clean(child.get('esi_id')) if child else ''
+                if child and (not re.fullmatch(r'ESI-[A-Za-z0-9_-]+',eid) or not is_pymo(child.get('client')) or public_article(child)['categorie_metier']!='ARTICLE' or norm(child.get('statut_logistique')).startswith('annul')):
+                    raise ValueError('Partie indisponible ou hors périmètre PYMO.')
+                if children and eid in used_ids: raise ValueError('Un article ou une partie est sélectionné deux fois.')
+                if children and eid: used_ids.add(eid)
+                units.append(dict(key=f'{index}:{offset}:{part}',index=index,unit_offset=offset,part_index=part,dossier=d,
+                                  esi_id=eid,description=r['description'],reference=r['reference'],project=r['projet'],part_total=n))
+                if len(units)>500: raise ValueError('500 unités physiques maximum par réception.')
+    # Identifier avec le même moteur les Pre-Packings existants qui doivent être réutilisés.
+    for d in {u['dossier'] for u in units}:
+        ids=[u['esi_id'] for u in units if u['dossier']==d and u['esi_id']]
+        found=ns()['_existing_prepacking_assignment'](ids,d,strict_dossier=True)
+        for ref,pp_esi in (found.get('colis_esi_by_ref') or {}).items():
+            pp=by_dossier[d].get(pp_esi)
+            if not pp or public_article(pp)['categorie_metier']!='PRE-PACKING':
+                raise ValueError('Pre-packing existant hors périmètre PYMO.')
+        for u in units:
+            if u['dossier']==d:
+                ref=(found.get('colis_by_esi') or {}).get(u['esi_id'],'')
+                if ref and ref not in (found.get('colis_esi_by_ref') or {}): raise ValueError('Pre-packing sans N° ESI : vérification nécessaire.')
+                u['prepacking']=ref
+    native_items=[dict(index=r['index'],quantite_recue=r['quantite_recue'],projet=r['projet']) for r in selected]
+    # Les quantités, projets, composition et rattachements existants sont figés pour la validation.
+    token=digest([info['version'],native_items,units,part_specs])
+    return native_items,units,part_specs,token
+
+@bp.post('/api/receptions/<ticket_id>/preparer')
+def arrival_prepare(ticket_id):
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict): return error('Données invalides.')
+    try:
+        ticket,info=scoped_arrival(ticket_id)
+        _,units,_,token=prepare_arrival(ticket,info,data)
+        return jsonify(ok=True,units=units,plan=token)
+    except ValueError as exc: return error(str(exc))
+    except RuntimeError:
+        current_app.logger.exception('Préparation réception PYMO')
+        return error('Préparation indisponible. Actualisez la page.',503)
+
+@bp.post('/api/receptions/<ticket_id>/valider')
+def arrival_validate(ticket_id):
+    from pymo_reception import pack_assignments
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict): return error('Données invalides.')
+    try:
+        with _ARRIVAL_AGENT_LOCK:
+            ticket,info=scoped_arrival(ticket_id)
+            items,units,parts,token=prepare_arrival(ticket,info,data)
+            if data.get('plan')!=token: return error('La préparation a changé. Vérifiez à nouveau les quantités et Pre-packings.',409)
+            location=clean(data.get('lieu_stockage'))[:250]
+            if not location: return error('Renseignez le lieu de stockage.')
+            groups=data.get('groups')
+            distribution=pack_assignments(units,groups,data.get('assignments'))
+            payload=dict(receptionne_par=fullname(),lieu_stockage=location,numero_dossier=info['dossier'],
+                         commentaire=clean(data.get('commentaire'))[:2500],items_reception=items,
+                         nombre_colis=len(groups),colis_types=groups,colis_repartition=distribution,article_parts=parts)
+            # Le handler natif relit le JSON mis en cache par Flask. Remplacer son contenu
+            # par cette liste blanche reconstruite côté serveur, sans ouvrir l'API gestionnaire.
+            data.clear(); data.update(payload)
+            response=current_app.make_response(ns()['api_reception_avis_arrivee'](ticket_id))
+            res=response.get_json(silent=True) or {}
+            if response.status_code>=400 or not res.get('ok'):
+                if response.status_code in (400,409):
+                    return error(clean(res.get('error')) or 'Réception refusée. Vérifiez la préparation.',response.status_code)
+                return error('Réception non confirmée. Vérifiez le bon dans la liste avant de réessayer.',503)
+            ref=clean(res.get('reference'))
+            confirmed=ns()['load_ticket'](ticket_id)
+            if not confirmed or not matches_ticket(confirmed) or not any(r['ref']==ref for r in active_arrival_documents(confirmed)):
+                return error('Réception non confirmée. Vérifiez le ticket auprès du gestionnaire.',503)
+            # Le handler historique peut enregistrer le bon malgré une erreur d'actualisation
+            # logistique. Vérifier les ESI réellement reçus et signaler sans réessayer.
+            warning=False
+            try:
+                received=next(r for r in (confirmed.get('receptionsAvisArrivee') or []) if clean(r.get('reference'))==ref)
+                ids=sorted({clean(esi) for row in received.get('items') or [] for esi in row.get('esi_ids') or [] if clean(esi)})
+                if not ids: warning=True
+                checked=set()
+                for start in range(0,len(ids),80):
+                    query='select=esi_id,client,derniere_reception_ref&esi_id=in.('+ns()['_in_filter'](ids[start:start+80])+')&order=esi_id.asc'
+                    checked.update(clean(a.get('esi_id')) for a in pages('articles',query) if is_pymo(a.get('client')) and clean(a.get('derniere_reception_ref'))==ref)
+                warning=warning or checked!=set(ids)
+            except Exception:
+                warning=True
+                current_app.logger.exception('Contrôle logistique post-réception PYMO')
+            return jsonify(ok=True,reference=ref,redirect=url_for('agent_pymo.arrival_receive',ticket_id=ticket_id,success=ref,verification='1' if warning else None))
+    except ValueError as exc: return error(str(exc))
+    except RuntimeError:
+        current_app.logger.exception('Validation réception PYMO')
+        return error('Réception non confirmée. Actualisez avant de réessayer.',503)
 
 def register_agent_pymo(app, namespace):
     app.extensions['agent_pymo_ns']=namespace
