@@ -1,0 +1,61 @@
+/* ESI TICKETS — charte visuelle commune : liseré bleu marine.
+   Un contour intérieur de 1 px ne change ni les dimensions, ni les
+   espacements, ni les fonds, ni les ombres existantes des blocs.
+   Les couleurs d'état et de priorité restent en place.
+   Le contour de focus clavier et les documents imprimés restent inchangés. */
+:root {
+  --esi-block-outline: #173451;
+}
+
+@media screen {
+  html body :is(
+    /* Structure commune, accueil, formulaires, détail et administration */
+    .hero, .topbar, .header:not(.hero .header), .card, .panel, .section, .box, .container,
+    .tile, .quick-card, .info, .info-box, .reception-info-box,
+    .stat, .stat-card, .metric, .metric-card, .counter,
+    .ticket-item, .pending-ticket, .day-list-ticket,
+    .arrival-block, .arrival-table-wrap, .arrival-total,
+    .arrival-summary, .arrival-receive-row, .receipt-card, #arrival-plan,
+    .avis-tree-group, .avis-tree-child, .avis-article-row,
+    .enl-match, .enl-match-item, .delivery-item, .delivery-parts,
+    .colis-repartition, .colis-type-card,
+    .table, .table-wrap, .table-scroll, .items-table, .list,
+    .summary, .bl-summary, .bl-list, .bl-upload,
+    .pending, .calendar, .event, .lane, .planning .day, .planning-month .day,
+    /* Base Articles, colisage, inventaire et historiques */
+    .identity-section, .identity-field, .article-photo,
+    .history-card, .logistics-card, .linked-card,
+    .reception-card, .reception-field, .movement-card,
+    .composition-card, .relation-group, .relation-card, .constat-history-row,
+    .row-item, .packing, .qr-zone, .scanner-shell, .scanner-frame,
+    .qr-item, .qr-packing, .qr-pending, .situation, .import-box,
+    /* Constats, portail, documents, nettoyage et devis */
+    .portal-list, .portal-empty, .report, .photo-card, .photo-entry, .gallery a,
+    .category-card, .expert-item, .result-box, .technical-notice, .oeuvre,
+    .home-intro, .library-table, .library-preview-box, .deco-prices,
+    .mode, .result-shell, .doc-summary-row, .conversion, .learning-card,
+    .library-item, .visit, .facts, .sketch-box, .photo-drop,
+    .checklist, .manageRow, .drop, .drop-inner, .drop-zone, .file-row, .file-item,
+    /* Fenêtres de détail, dialogues, échanges et transmission */
+    dialog, .modal, .modal-card, .modalinner, .modal-section, .ticket-modal,
+    .article-modal, .ref-modal-card, .ref-item, .bl-modal,
+    .esi-colis-type-modal, .esi-chat, .esi-chat-dialog, .esi-chat-feed,
+    .tx-card, .tx-data, .tx-file, #supplierTransmission,
+    #target_summary, #target_dialog, #annotationEditor,
+    /* Variantes de cartes et panneaux, y compris les ajouts futurs */
+    [class$="-card"], [class*="-card "],
+    [class$="-panel"], [class*="-panel "],
+    [class$="-box"], [class*="-box "],
+    /* Sections non nommées des constats et des identités packing */
+    section:not([class]), main > header:not(.hero-top):not(.header),
+    .portal-detail > section, body:has(section.actions) section .field,
+    body:has(> main > form[action="/administrateur/pymo-remplacement/sauvegarde"]) > main,
+    body:has(> main > a[href="/administrateur"] + h1) > main,
+    body:has(> main > a[href="/administrateur"] + h1) .scroll,
+    /* Cartes créées en JavaScript avec un style inline plutôt qu'une classe */
+    :is(div,section,article,aside,fieldset)[style*="border:"][style*="border-radius:"]
+  ):not(:focus-visible):not(.modal-backdrop):not(.tile-icon):not(.event-icon):not(.badge):not(.chip):not(.pill):not(.tag):not(.empty):not(.warning):not(.alert):not(.success):not(.notice):not(.status):not(.error) {
+    outline: 1px solid var(--esi-block-outline) !important;
+    outline-offset: -1px !important;
+  }
+}
