@@ -64,18 +64,27 @@ def register_storage_reporting(app, ns):
     def api_storage():
         admin(); rows=data(); filters={k:request.args.get(k,'') for k in ('dossier','client','projet','lieu_stockage','categorie_metier')}; result=calculate(rows,filters)
         if request.args.get('export')=='xlsx':
+            # Keep m3 as the default for existing export links.
+            unit = 'm2' if request.args.get('unite') == 'm2' else 'm3'
+            metric, symbol, confirmed_label, pending_label, dimensions = (
+                ('surface', 'm²', 'Surface confirmée', 'Surface à vérifier', 'longueur et largeur')
+                if unit == 'm2' else
+                ('volume', 'm³', 'Volume confirmé', 'Volume à vérifier', 'longueur, largeur et hauteur')
+            )
+            confirmed_col = ('confirmed_measure', f'{confirmed_label} ({symbol})')
+            pending_col = ('pending_measure', f'{pending_label} ({symbol})')
             wb=workbook()
-            columns=[('esi_id','N° ESI'),('reference','Référence'),('categorie_metier','Type'),('client','Client'),('dossier','Dossier'),('projet','Projet / Expo'),('designation','Désignation'),('lieu_stockage','Stockage'),('longueur','Longueur (cm)'),('largeur','Largeur (cm)'),('hauteur','Hauteur (cm)'),('volume','Volume géométrique (m³)'),('surface','Surface géométrique (m²)'),('poids','Poids (kg)'),('state','Comptage / présence'),('volume_confirme','Volume confirmé (m³)'),('volume_verifier','Volume à vérifier (m³)'),('issue','Anomalie')]
+            columns=[('esi_id','N° ESI'),('reference','Référence'),('categorie_metier','Type'),('client','Client'),('dossier','Dossier'),('projet','Projet / Expo'),('designation','Désignation'),('lieu_stockage','Stockage'),('longueur','Longueur (cm)'),('largeur','Largeur (cm)'),('hauteur','Hauteur (cm)'),('volume','Volume géométrique (m³)'),('surface','Surface géométrique (m²)'),('poids','Poids (kg)'),('state','Comptage / présence'),confirmed_col,pending_col,('issue','Anomalie')]
             for row in result:
-                row['volume_confirme']=row['volume'] if row['state']=='Stockage confirme' else None
-                row['volume_verifier']=row['volume'] if row['state']=='Presence a verifier' else None
+                row['confirmed_measure']=row[metric] if row['state']=='Stockage confirme' else None
+                row['pending_measure']=row[metric] if row['state']=='Presence a verifier' else None
             sheet(wb,'Inventaire détaillé',columns,result)
             groups=defaultdict(list)
             for row in result:
                 if row['state']!='Sorti': groups[(row['client'],row['dossier'],row['projet'])].append(row)
             def summary(key, items):
-                return dict(client=key[0],dossier=key[1],projet=key[2],**{k:sum(r['categorie_metier']==k for r in items) for k in ('ARTICLE','PRE-PACKING','PACKING')},volume_confirme=sum(r['volume_confirme'] or 0 for r in items),volume_verifier=sum(r['volume_verifier'] or 0 for r in items),manquants=sum(r['volume'] is None for r in items))
-            sc=[('client','Client'),('dossier','Dossier'),('projet','Projet / combinaison de projets'),('ARTICLE','Articles'),('PRE-PACKING','Pre-packings'),('PACKING','Packings'),('volume_confirme','Volume confirmé (m³)'),('volume_verifier','Volume à vérifier (m³)'),('manquants','Sans dimensions')]
+                return dict(client=key[0],dossier=key[1],projet=key[2],**{k:sum(r['categorie_metier']==k for r in items) for k in ('ARTICLE','PRE-PACKING','PACKING')},confirmed_measure=sum(r['confirmed_measure'] or 0 for r in items),pending_measure=sum(r['pending_measure'] or 0 for r in items),manquants=sum(r[metric] is None for r in items))
+            sc=[('client','Client'),('dossier','Dossier'),('projet','Projet / combinaison de projets'),('ARTICLE','Articles'),('PRE-PACKING','Pre-packings'),('PACKING','Packings'),confirmed_col,pending_col,('manquants','Sans dimensions')]
             summaries=[summary(k,v) for k,v in sorted(groups.items())]
             summaries.append(summary(('TOTAL','',''),[r for r in result if r['state']!='Sorti']))
             sheet(wb,'Synthèse par projet',sc,summaries)
@@ -84,11 +93,11 @@ def register_storage_reporting(app, ns):
                 if row['state']=='Sorti': continue
                 problems=[row['issue']] if row['issue'] else []
                 if row['state'] in ('Presence a verifier','Liaison a verifier'): problems.append(row['state'])
-                if row['volume'] is None: problems.append('Dimensions manquantes')
+                if row[metric] is None: problems.append('Dimensions manquantes ('+dimensions+')')
                 if not row['lieu_stockage']: problems.append('Emplacement non renseigné')
                 if problems: anomalies.append(dict(row,issue=' / '.join(problems)))
             sheet(wb,'Anomalies',columns,anomalies)
-            sheet(wb,'Filtres et règles',[('k','Paramètre'),('v','Valeur')],[{'k':k,'v':v or 'Tous'} for k,v in filters.items()]+[{'k':'Comptage','v':'Volumes retenus uniquement pour les contenants extérieurs, selon les mêmes règles que le reporting.'},{'k':'Projets mixtes','v':'Groupés par combinaison de projets pour éviter les doubles comptes.'},{'k':'Dimensions','v':'Une dimension manquante reste vide ; les totaux portent sur les volumes connus.'}])
-            return download(wb,'Stockage')
+            sheet(wb,'Filtres et règles',[('k','Paramètre'),('v','Valeur')],[{'k':k,'v':v or 'Tous'} for k,v in filters.items()]+[{'k':'Unité de stockage','v':symbol},{'k':'Comptage','v':'Mesures retenues uniquement pour les contenants extérieurs, selon les mêmes règles que le reporting.'},{'k':'Projets mixtes','v':'Groupés par combinaison de projets pour éviter les doubles comptes.'},{'k':'Dimensions','v':'Dimensions nécessaires : '+dimensions+'. Les mesures non calculables restent vides ; les totaux portent sur les mesures connues.'}])
+            return download(wb,'Stockage_'+unit)
         options={k:sorted({text(a.get(k)) for a in rows if text(a.get(k))}) for k in filters}
         return jsonify(rows=result,options=options),200,{'Cache-Control':'no-store'}
