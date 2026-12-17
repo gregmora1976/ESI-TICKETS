@@ -260,6 +260,89 @@ def change_task(task_id):
         return jsonify(ok=True)
     except ValueError as exc: return error(str(exc))
 
+
+def pymo_constat_queue():
+    from pymo_constats import physical_receipts, receipt_queue
+    receipts=physical_receipts(all_movement_tickets())
+    ids=sorted({esi for r in receipts for esi in r['elements']})
+    articles={}
+    for start in range(0,len(ids),80):
+        chunk=ids[start:start+80]
+        query='select='+ns()['_ARTICLE_LIST_SELECT']+'&client=ilike.PYMO&esi_id=in.('+ns()['_in_filter'](chunk)+')&order=esi_id.asc'
+        for raw in pages('articles',query):
+            if is_pymo(raw.get('client')):
+                a=ns()['_article_row_to_public'](raw)
+                articles[clean(a.get('esi_id'))]=a
+    reports=list(pages('esi_constats','select=id,client,dossier,statut,owner_id,created_at,target_esi,member_esi_ids,reception_ticket_id,reception_ref&client=ilike.PYMO&order=id.asc')) if ids else []
+    return receipt_queue(receipts,articles,reports,clean(user()['id']),user()['profil']=='ADMIN')
+
+@bp.get('/constats')
+def constat_receptions():
+    try:
+        queue=pymo_constat_queue()
+    except Exception:
+        current_app.logger.exception('Liste des réceptions à constater indisponible')
+        return page(view='constat_receptions',receptions=[],queue_error=True),503
+    return page(view='constat_receptions',receptions=[r for r in queue if r['pending'] or r['ongoing'] or r['unavailable']],queue_error=False)
+
+def receipt_selection(ticket_id,ref):
+    receipt=next((r for r in pymo_constat_queue() if r['ticket_id']==ticket_id and r['ref']==ref),None)
+    if not receipt: abort(404)
+    return receipt
+
+@bp.get('/constats/reception')
+def constat_reception():
+    try:
+        r=receipt_selection(clean(request.args.get('ticket')),clean(request.args.get('ref')))
+    except RuntimeError:
+        current_app.logger.exception('Réception pour constat indisponible')
+        abort(503,'Actualisez la liste des réceptions.')
+    return page(view='constat_reception',receipt=r)
+
+@bp.route('/constats/nouveau',methods=['GET','POST'])
+def constat_new():
+    source=request.args if request.method=='GET' else request.form
+    tid,ref,esi=(clean(source.get(k)) for k in ('ticket','ref','esi'))
+    def changed():
+        return redirect(url_for('agent_pymo.constat_reception',ticket=tid,ref=ref))
+    try:
+        r=receipt_selection(tid,ref)
+        item=next((a for a in r['items'] if a['esi_id']==esi),None)
+        if not item: abort(404)
+        if item['state']=='ongoing' and item.get('resume_id'):
+            return redirect(url_for('constats.detail',rid=item['resume_id']))
+        if item['state']!='pending': return changed()
+        # Establish ownership against the live dossier, not a browser-supplied client/dossier.
+        assert_pymo_dossier(item['dossier'])
+        if request.method=='GET':
+            return page(view='constat_new',receipt=r,item=item)
+        from esi_constats import dossier_items
+        targets=dossier_items(item['dossier'],'PYMO')
+        a=next((x for x in targets if x['esi_id']==esi and x['kind']==item['kind']),None)
+        if not a: abort(409,'L’élément n’est plus disponible pour cette réception.')
+        title=clean(request.form.get('titre'))[:250]
+        if not title: abort(400,'Titre obligatoire.')
+        location=clean(request.form.get('lieu'))[:250]
+        valid={x['esi_id'] for x in targets if x['kind']=='ARTICLE'}
+        rid=str(uuid.uuid4())
+        record=dict(id=rid,owner_id=str(user()['id']),operateur=fullname(),client='PYMO',dossier=item['dossier'],
+                    titre=title,lieu=location,target_esi=esi,target_kind=a['kind'],
+                    target_label=' · '.join(filter(None,[esi,a['reference'],a['description']])),
+                    member_esi_ids=[m for m in a['members'] if m in valid],
+                    reception_ticket_id=tid,reception_ref=ref)
+        try:
+            db('POST','esi_constats','',[record])
+        except RuntimeError as exc:
+            # Unique index is the final protection against a simultaneous creation.
+            if '23505' in str(exc): return changed()
+            raise
+        return redirect(url_for('constats.detail',rid=rid))
+    except ValueError:
+        abort(403,'Dossier PYMO non identifié.')
+    except RuntimeError:
+        current_app.logger.exception('Création du constat depuis réception indisponible')
+        abort(503,'Création non confirmée. Actualisez la liste avant de réessayer.')
+
 def register_agent_pymo(app, namespace):
     app.extensions['agent_pymo_ns']=namespace
     app.register_blueprint(bp)
