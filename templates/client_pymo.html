@@ -19,8 +19,13 @@
       </div>
     </div>
     <div class="client-admin">
+      {% if g.esi_user.profil == 'ADMIN' %}
       <span class="preview-tag">APERÇU ADMINISTRATEUR</span>
       <a href="/administrateur" class="btn back">Retour administration</a>
+      {% else %}
+      <span class="preview-tag">APERÇU INTERNE</span>
+      <a href="/demandeur" class="btn back">Retour au menu</a>
+      {% endif %}
     </div>
   </header>
   {% if view != 'home' %}

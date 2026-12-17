@@ -202,6 +202,9 @@
             <button class="btn secondary" id="openManager" type="button">GESTION TICKETS</button>
             <a class="btn secondary" id="openCaisserie" href="/caisserie" style="display:none;text-decoration:none;text-align:center">CAISSERIE</a>
             <button class="btn secondary" id="planningCaisserie" type="button">GESTION RECEPTION</button>
+            {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'DEMANDEUR') %}
+            <a class="btn primary" href="/client-pymo" style="text-decoration:none;text-align:center">ESPACE CLIENT PYMO</a>
+            {% endif %}
             <a class="btn secondary" id="esiAdminUsers" style="display:none;text-decoration:none;text-align:center;background:#fee2e2;color:#991b1b" href="/administrateur">ADMINISTRATEUR</a>
           </div></div>
         </div>
