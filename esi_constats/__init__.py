@@ -157,7 +157,9 @@ def home():
         rid=str(uuid.uuid4()); db('POST','esi_constats','',[dict(fields,id=rid,owner_id=uid(),operateur=operator)])
         return redirect(url_for('constats.detail',rid=rid))
     query='order=created_at.desc&limit=200'+('' if manager() else '&owner_id=eq.'+q(uid()))
-    if agent_pymo(): query+='&client=ilike.PYMO'
+    # Le raccourci historique de l'espace Agent PYMO doit rester sur ce client,
+    # quel que soit le profil ESI autorisé. Les droits propriétaire/gestionnaire restent inchangés.
+    if agent_pymo() or request.args.get('client','').strip().casefold()=='pymo': query+='&client=ilike.PYMO'
     rows=db('GET','esi_constats',query) or []
     prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')}
     if agent_pymo(): prefill['client']='PYMO'
