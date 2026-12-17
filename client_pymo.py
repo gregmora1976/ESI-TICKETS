@@ -1,4 +1,4 @@
-"""Aperçu administrateur, en lecture seule, du portail Pierre Yovanovitch.
+"""Aperçu interne ADMIN / DEMANDEUR, en lecture seule, du portail Pierre Yovanovitch.
 
 Le client est fixé côté serveur. Les paramètres de navigation ne peuvent pas
 changer le périmètre. Aucun compte externe et aucune route d'écriture.
@@ -30,10 +30,10 @@ def register_client_pymo(app, db_request, article_public, download_bytes):
     app.register_blueprint(bp)
 
 @bp.before_request
-def admin_preview_only():
+def internal_preview_only():
     # Fail closed, even if the global authentication feature is disabled.
     user = getattr(g, "esi_user", None)
-    if not user or user.get("profil") != "ADMIN":
+    if not user or user.get("profil") not in ("ADMIN", "DEMANDEUR"):
         abort(403)
     if request.method not in ("GET", "HEAD"):
         abort(405)
