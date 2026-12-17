@@ -2903,6 +2903,45 @@ def articles_page():
     return response
 
 
+# La Base Articles est un inventaire ACTUEL : search_text contient aussi des
+# snapshots, des mouvements, des dissociations et d'anciennes valeurs. Il ne
+# peut pas servir de critère pour la grille.
+_ARTICLE_CURRENT_SEARCH_COLUMNS = (
+    "esi_id", "reference", "description", "dossier", "client", "projet",
+    "ref_caisse", "dernier_colis", "lieu_stockage", "statut_logistique",
+    "type_objet",
+)
+# Champs métier scalaires de la fiche en cours. Les tableaux de relations,
+# les copies d'import et les références d'anciens mouvements restent exclus.
+_ARTICLE_CURRENT_SEARCH_EXTRA = (
+    "charge_projet", "categorie_metier", "oeuvre_reference", "artiste",
+    "oeuvre_titre", "oeuvre_technique", "oeuvre_inventaire", "preteur_nom",
+    "statut_douanier", "ima_numero",
+)
+
+
+def _article_current_search_filter(q):
+    """Filtre PostgREST limité à des colonnes et chemins JSON explicites."""
+    # Les caractères de la recherche sont littéraux, pas des jokers SQL.
+    literal = q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    pattern = json.dumps('%' + literal + '%', ensure_ascii=False)
+    fields = list(_ARTICLE_CURRENT_SEARCH_COLUMNS)
+    for name in _ARTICLE_CURRENT_SEARCH_EXTRA:
+        fields.extend(('raw_json->article_fields->>' + name, 'raw_json->>' + name))
+    fields.extend(('raw_json->>chargeProjet', 'raw_json->>packing_external_reference'))
+    expression = '(' + ','.join(field + '.ilike.' + pattern for field in fields) + ')'
+    return '&or=' + urllib.parse.quote(expression, safe='')
+
+
+def _article_matches_current_search(public, q):
+    """Vérifie les champs tels qu'affichés après normalisation métier."""
+    # _article_row_to_public privilégie article_fields aux anciennes valeurs
+    # racine. Cette vérification exclut notamment les champs effacés depuis.
+    fields = _ARTICLE_CURRENT_SEARCH_COLUMNS + _ARTICLE_CURRENT_SEARCH_EXTRA + ("reference_affichee",)
+    needle = q.casefold()
+    return any(needle in _as_text(public.get(field)).casefold() for field in fields)
+
+
 @app.route('/api/articles')
 def api_articles():
     q = _as_text(request.args.get("q")).strip()
@@ -2923,21 +2962,33 @@ def api_articles():
     elif requested_type == "CONTENANT":
         technical_type = "CONTENANT"
 
-    # Quand un filtre métier doit être appliqué après lecture de raw_json, on lit jusqu'à
-    # 500 lignes techniques pour ne pas tronquer artificiellement les résultats.
-    query_limit = 500 if business_filter in ("PRE-PACKING", "PACKING") else limit
-    query = "select=" + _ARTICLE_LIST_SELECT + "&order=article_no.desc&limit=" + str(query_limit)
-
+    q = q.replace("*", "").strip()
+    query = "select=" + _ARTICLE_LIST_SELECT + "&order=article_no.desc"
     if technical_type in ("PRODUIT", "CONTENANT"):
         query += "&type_objet=eq." + urllib.parse.quote(technical_type, safe='')
 
     if q:
-        pattern = "*" + q.replace("*", "") + "*"
-        query += "&search_text=ilike." + urllib.parse.quote(pattern, safe='*')
-
-    rows = [_article_row_to_list_public(row) for row in (supabase_rest_request("GET", "articles", query) or [])]
-    if business_filter:
-        rows = [row for row in rows if row.get("categorie_metier") == business_filter]
+        # Pas d'interrogation de search_text ni des historiques. On ne limite
+        # qu'après les contrôles métier, pour ne pas perdre de vrais résultats
+        # lorsque des champs JSON racine ont été remplacés.
+        query += _article_current_search_filter(q)
+        rows = []
+        for raw in _reporting_paginated_rows("articles", query):
+            row = _article_row_to_list_public(raw)
+            if business_filter and row.get("categorie_metier") != business_filter:
+                continue
+            if _article_matches_current_search(row, q):
+                rows.append(row)
+                if len(rows) >= limit:
+                    break
+    else:
+        # Conserve le comportement de la grille sans recherche.
+        query_limit = 500 if business_filter in ("PRE-PACKING", "PACKING") else limit
+        rows = [_article_row_to_list_public(row) for row in (
+            supabase_rest_request("GET", "articles", query + "&limit=" + str(query_limit)) or []
+        )]
+        if business_filter:
+            rows = [row for row in rows if row.get("categorie_metier") == business_filter]
     rows = _article_attach_packing_labels(rows[:limit])
     from esi_constats import article_history
     try:
