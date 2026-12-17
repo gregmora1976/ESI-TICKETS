@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ESI TICKETS — Agent PYMO</title><link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=tablette-2"></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ESI TICKETS — Agent PYMO</title><link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=constats-3"></head>
 <body class="pymo-{{view}}"><main class="wrap">
 <header class="hero"><img src="/static/logo.png" alt="ESI Fine Art"><div><div class="eyebrow">ESI TICKETS</div><h1>Espace PYMO</h1></div><div class="user"><span class="role">AGENT PYMO</span><strong>{{user_name}}</strong></div><a class="quiet home-link" href="/agent-pymo">Accueil</a>{% if g.esi_user.profil=='ADMIN' %}<a class="quiet" href="/administrateur">Administration</a>{% endif %}<form action="/logout" method="post"><input type="hidden" name="csrf" value="{{csrf}}"><button class="quiet">Déconnexion</button></form></header>
 {% macro date_label(value) %}{% if value %}{{value[8:10]}}/{{value[5:7]}}/{{value[:4]}}{% else %}Non planifié{% endif %}{% endmacro %}
@@ -14,12 +14,43 @@
 <h2>Mes actions</h2><div class="tiles">
 <a class="tile" href="/agent-pymo/action/reception"><span class="tile-icon green" aria-hidden="true">↘</span><strong>Réception</strong><small>Créer un avis d’arrivée</small></a>
 <a class="tile" href="/agent-pymo/action/sortie"><span class="tile-icon blue" aria-hidden="true">↗</span><strong>Bon de sortie</strong><small>Préparer une sortie de stock</small></a>
-<a class="tile" href="/constats?client=PYMO"><span class="tile-icon violet" aria-hidden="true">◉</span><strong>Constat d’état</strong><small>Créer un constat</small></a>
+<a class="tile" href="{{url_for('agent_pymo.constat_receptions')}}"><span class="tile-icon violet" aria-hidden="true">◉</span><strong>Constat d’état</strong><small>Réceptions à constater</small></a>
 <a class="tile" href="/agent-pymo/action/emballage"><span class="tile-icon amber" aria-hidden="true">▣</span><strong>Emballage / Déballage</strong><small>Planifier une intervention</small></a>
 <a class="tile" href="/agent-pymo/action/colisage"><span class="tile-icon red" aria-hidden="true">▦</span><strong>Colisage</strong><small>Planifier un colisage</small></a>
 <a class="tile" href="/agent-pymo/articles"><span class="tile-icon slate" aria-hidden="true">▤</span><strong>Base articles / Stockage</strong><small>Rechercher un élément</small></a>
 </div>
 <h2>Actions planifiées</h2><div class="agenda"><section class="panel"><div class="panel-head"><div><h3>Emballage, déballage et colisage</h3><p>Suivi partagé des interventions</p></div></div>{% if tasks_error %}<p class="alert">Les actions sont indisponibles. Vérifiez la migration ou actualisez.</p>{% endif %}<div class="tasks">{% for t in tasks %}<div class="task"><div><strong>{{t.action}} · {{t.dossier}}</strong><span>{{date_label(t.date_prevue)}} · {{t.updated_by_nom or t.agent_nom}}</span>{% if t.esi_ids %}<small>{{t.esi_ids|length}} élément(s) · {{t.esi_ids|join(", ")}}</small>{% endif %}{% if t.notes %}<small>{{t.notes}}</small>{% endif %}</div><span class="badge">{{t.statut}}</span>{% if t.statut in ['À faire','En cours'] %}<button class="task-next" data-id="{{t.id}}" data-status="{{t.statut}}">{{'Prendre en charge' if t.statut=='À faire' else 'Terminer'}}</button>{% endif %}</div>{% else %}<p class="empty">Aucune intervention planifiée.</p>{% endfor %}</div></section><section class="panel"><div class="panel-head"><div><h3>Bons de sortie et colisages ESI</h3><p>Tickets non terminés</p></div></div>{{event_list(recent,'Aucun ticket en attente.')}}</section></div>
+{% elif view=='constat_receptions' %}
+<section class="panel detail constat-queue"><div class="section-title"><h2>Réceptions à constater</h2><a class="quiet" href="{{url_for('agent_pymo.constat_receptions')}}">Actualiser</a></div>
+<p class="hint">Sélectionnez un bon de réception, puis un élément reçu. Les constats terminés ne sont plus à faire.</p>
+{% if queue_error %}<p class="alert" role="alert">La liste n’a pas pu être chargée. Actualisez dans quelques instants.</p>
+{% else %}<label for="receipt-search">Rechercher une réception</label><input id="receipt-search" type="search" placeholder="N° de bon, dossier, projet ou article…">
+<div class="receipt-list">{% for r in receptions %}
+<a class="receipt-card" data-receipt-search="{{[r.ref,r.ticket_id,r.dossier,r.project,r.date,r['items']|map(attribute='esi_id')|join(' '),r['items']|map(attribute='description')|join(' '),r['items']|map(attribute='dossier')|join(' ')]|join(' ')}}" href="{{url_for('agent_pymo.constat_new',ticket=r.ticket_id,ref=r.ref,esi=r['items'][0].esi_id) if r.total==1 and r.pending==1 else url_for('agent_pymo.constat_reception',ticket=r.ticket_id,ref=r.ref)}}">
+<div><strong>{{r.ref}} · Dossier {{r.dossier}}</strong><span>{{r.project or 'Projet non renseigné'}} · {{r.date[:10] if not r.date[4:5]=='-' else date_label(r.date[:10])}}</span><small>{{r.ticket_id}} · {{r.done}} / {{r.total}} constaté(s)</small></div>
+<div class="receipt-badges">{% if r.pending %}<span class="badge late">{{r.pending}} à faire</span>{% endif %}{% if r.ongoing %}<span class="badge now">{{r.ongoing}} en cours</span>{% endif %}{% if r.unavailable %}<span class="badge">{{r.unavailable}} à vérifier</span>{% endif %}</div><span class="chevron" aria-hidden="true">›</span></a>
+{% else %}<p class="empty">Aucune réception PYMO en attente de constat.</p>{% endfor %}</div><p id="receipt-no-match" class="empty" hidden>Aucune réception ne correspond à la recherche.</p>
+{% endif %}<div class="form-actions"><a class="quiet" href="/constats?client=PYMO">Autres constats / historique</a><a class="quiet" href="/agent-pymo">Retour</a></div>
+</section>
+{% elif view=='constat_reception' %}
+<section class="panel detail constat-queue"><div class="section-title"><h2>{{receipt.ref}} — éléments réceptionnés</h2><a class="quiet" href="{{url_for('agent_pymo.constat_receptions')}}">Retour à la liste</a></div>
+<p class="hint">{{receipt.date[:10] if not receipt.date[4:5]=='-' else date_label(receipt.date[:10])}} · {{receipt.project}} · {{receipt.lieu or 'Lieu non renseigné'}} · {{receipt.done}} / {{receipt.total}} constaté(s)</p>
+<div class="receipt-list">{% for a in receipt['items'] %}<div class="receipt-card"><div><strong>{{a.esi_id}} · {{a.reference or 'Sans référence'}}</strong><span>{{a.description or 'Désignation non renseignée'}}</span><small>Dossier {{a.dossier}}{% if a.project %} · {{a.project}}{% endif %}</small></div>
+{% if a.state=='pending' %}<a class="primary" href="{{url_for('agent_pymo.constat_new',ticket=receipt.ticket_id,ref=receipt.ref,esi=a.esi_id)}}">Créer le constat</a>
+{% elif a.state=='ongoing' %}{% if a.resume_id %}<a class="quiet" href="{{url_for('constats.detail',rid=a.resume_id)}}">Reprendre</a>{% else %}<span class="badge now">En cours par un autre agent</span>{% endif %}
+{% elif a.state=='done' %}<span class="badge receipt-done">Constat terminé</span>
+{% else %}<span class="badge">Élément indisponible — à vérifier</span>{% endif %}</div>{% endfor %}</div><p class="hint">Les éléments sortis, transférés vers un autre dossier ou introuvables dans la base ne peuvent pas être constatés depuis cette réception.</p>
+</section>
+{% elif view=='constat_new' %}
+<section class="panel detail constat-queue"><div class="section-title"><h2>Nouveau constat — {{receipt.ref}}</h2><a class="quiet" href="{{url_for('agent_pymo.constat_reception',ticket=receipt.ticket_id,ref=receipt.ref)}}">Retour aux éléments</a></div>
+<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="ticket" value="{{receipt.ticket_id}}"><input type="hidden" name="ref" value="{{receipt.ref}}"><input type="hidden" name="esi" value="{{item.esi_id}}">
+<div class="fields">
+<label>Client<input value="PYMO" readonly></label><label>N° dossier ESI<input value="{{item.dossier}}" readonly></label>
+<label>Rattachement<input value="{{item.kind}} · {{item.esi_id}}" readonly></label><label>Référence<input value="{{item.reference}}" readonly></label>
+<label class="span2">Projet / exposition<input value="{{item.project}}" readonly></label>
+<label class="span2">Titre du constat<input name="titre" value="{{(item.description or item.reference or item.esi_id)[:250]}}" required maxlength="250"></label>
+<label>Lieu<input name="lieu" value="{{item.lieu[:250]}}" maxlength="250"></label><label>Opérateur<input value="{{user_name}}" readonly></label>
+</div><div class="form-actions"><a class="quiet" href="{{url_for('agent_pymo.constat_reception',ticket=receipt.ticket_id,ref=receipt.ref)}}">Annuler</a><button type="submit" class="primary">Commencer le constat</button></div></form></section>
 {% elif view=='detail' %}
 <section class="panel detail"><div class="section-title"><h2>{{titles[event.kind]}} — {{event.id}}</h2><span class="badge">{{event.label}}</span></div>
 <dl><dt>Client</dt><dd>PYMO</dd><dt>Dossier</dt><dd>{{event.dossier or '—'}}</dd><dt>Projet</dt><dd>{{event.project or '—'}}</dd><dt>Date prévue</dt><dd>{{date_label(event.date)}} {{event.heure}}</dd><dt>Référence</dt><dd>{{event.ref or '—'}}</dd><dt>Coordinateur</dt><dd>{{event.coord or '—'}}</dd><dt>Statut ESI</dt><dd>{{event.status or '—'}}</dd></dl>
@@ -40,6 +71,8 @@
 </main>
 <script>
 const csrf={{csrf|tojson}},view={{view|tojson}},action={{(action|default(''))|tojson}};
+const receiptSearch=document.getElementById('receipt-search');
+if(receiptSearch){receiptSearch.addEventListener('input',()=>{const term=receiptSearch.value.trim().toLowerCase();const cards=[...document.querySelectorAll('[data-receipt-search]')];cards.forEach(card=>card.hidden=!card.dataset.receiptSearch.toLowerCase().includes(term));document.getElementById('receipt-no-match').hidden=!cards.length||cards.some(card=>!card.hidden);});}
 const $=id=>document.getElementById(id);
 async function api(url, data){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-ESI-CSRF':csrf},body:JSON.stringify(data),cache:'no-store'});let d;try{d=await r.json()}catch{throw Error('Action non confirmée.')}if(!r.ok||!d.ok)throw Error(d.error||'Action non confirmée.');return d;}
 document.querySelectorAll('.task-next').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/agent-pymo/api/tache/'+b.dataset.id,{statut:b.dataset.status});location.reload()}catch(e){alert(e.message);b.disabled=false}});
