@@ -1,4 +1,77 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporting stockage | ESI</title><style>body{margin:0;background:#f4f8fb;color:#17324a;font:15px Arial,sans-serif}main{max-width:1450px;margin:auto;padding:24px}.card{background:white;border:1px solid #d7e4ec;border-radius:20px;padding:22px;margin-bottom:16px}header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}header img{width:90px}h1{margin:0;font-size:28px}a{color:#087bad}button{background:#087bad;color:white;border:0;border-radius:10px;padding:12px;cursor:pointer}select{padding:10px;border:1px solid #d7e4ec;border-radius:8px;max-width:250px}.filters,.stats{display:flex;gap:14px;flex-wrap:wrap;align-items:end}.filters label{display:grid;gap:6px}.stat{flex:1;min-width:145px;background:#eaf6ff;border-radius:12px;padding:15px}.stat strong{display:block;font-size:25px;margin-top:8px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:9px;border-bottom:1px solid #d7e4ec}th{background:#edf4f8}.scroll{overflow:auto}.note{color:#64748b;font-size:13px}#error{color:#ad2929}</style></head><body><main><header class="card"><img src="/static/logo.png" alt="ESI"><div><small>ESI TICKETS</small><h1>REPORTING · STOCKAGE</h1></div><a href="/reporting">Retour reporting</a></header><section class="card"><div class="filters" id="filters"></div><p id="error"></p><div class="stats" id="stats"></div><p class="note">Volumes géométriques extérieurs calculés en cm, sans cumul des contenus. Les présences non confirmées sont séparées. Les emballages mixtes sont comptés en entier dans chaque projet concerné : ne pas additionner ces résultats. Les dimensions manquantes ne valent pas zéro.</p><div id="categories"></div></section><section class="card"><h2>Inventaire détaillé</h2><div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div></section></main><script>
-const $=id=>document.getElementById(id), fields={dossier:'Dossier',client:'Client',projet:'Projet / Expo',lieu_stockage:'Stockage',categorie_metier:'Type'}, cols={esi_id:'N° ESI',reference:'Référence',categorie_metier:'Type',projet:'Projet',lieu_stockage:'Stockage',dimensions:'Dimensions (cm)',volume:'m³',surface:'m²',poids:'kg',state:'Comptage',issue:'Anomalie'};
-for(const [k,v] of Object.entries(fields)){const l=document.createElement('label');l.textContent=v;const s=document.createElement('select');s.id=k;s.add(new Option('Tous',''));l.append(s);$('filters').append(l);s.onchange=load}for(const [label,fn] of [['Actualiser',load],['Exporter Excel',()=>location.href='/api/reporting/stockage?'+query()+'&export=xlsx'],['Imprimer / PDF',()=>print()]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('filters').append(b)}for(const v of Object.values(cols)){const th=document.createElement('th');th.textContent=v;$('head').append(th)}function query(){return new URLSearchParams(Object.keys(fields).map(k=>[k,$(k).value]))}const fmt=v=>v==null?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:3});const sum=(r,k)=>r.reduce((n,a)=>n+(a[k]||0),0);let version=0;async function load(){const id=++version;$('error').textContent='Chargement…';try{const r=await fetch('/api/reporting/stockage?'+query(),{cache:'no-store'}),d=await r.json();if(id!==version)return;if(!r.ok||!Array.isArray(d.rows))throw Error('Chargement impossible');for(const k of Object.keys(fields)){const s=$(k),old=s.value;s.replaceChildren(new Option('Tous',''));for(const v of d.options[k])s.add(new Option(v,v));s.value=old}const confirmed=d.rows.filter(a=>a.state==='Stockage confirme'),pending=d.rows.filter(a=>a.state==='Presence a verifier');$('stats').replaceChildren();for(const [label,value] of [['Volume confirmé',fmt(sum(confirmed,'volume'))+' m³'],['Volume à vérifier',fmt(sum(pending,'volume'))+' m³'],['Surface confirmée',fmt(sum(confirmed,'surface'))+' m²'],['Poids confirmé connu',fmt(sum(confirmed,'poids'))+' kg'],['Sans dimensions (hors sortis)',d.rows.filter(a=>a.volume==null&&a.state!=='Sorti').length],['Liaisons à vérifier',d.rows.filter(a=>a.state==='Liaison a verifier').length]]){const box=document.createElement('div');box.className='stat';box.textContent=label;const n=document.createElement('strong');n.textContent=value;box.append(n);$('stats').append(box)}$('categories').replaceChildren();for(const k of ['ARTICLE','PRE-PACKING','PACKING']){const p=document.createElement('p'),a=d.rows.filter(x=>x.categorie_metier===k&&x.state!=='Sorti');p.textContent=k+' : '+a.length+' éléments non sortis · '+fmt(sum(confirmed.filter(x=>x.categorie_metier===k),'volume'))+' m³ confirmés · '+fmt(sum(pending.filter(x=>x.categorie_metier===k),'volume'))+' m³ à vérifier';$('categories').append(p)}$('rows').replaceChildren();for(const a of d.rows){const tr=document.createElement('tr');for(const k of Object.keys(cols)){const td=document.createElement('td');if(k==='esi_id'){const link=document.createElement('a');link.href='/article/'+encodeURIComponent(a[k]);link.textContent=a[k];td.append(link)}else td.textContent=['volume','surface','poids'].includes(k)?fmt(a[k]):a[k];tr.append(td)}$('rows').append(tr)}$('error').textContent=''}catch(e){if(id===version){$('error').textContent=e.message;$('rows').replaceChildren();$('stats').replaceChildren();$('categories').replaceChildren()}}}load();
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reporting stockage | ESI</title>
+<style>
+body{margin:0;background:#f4f8fb;color:#17324a;font:15px Arial,sans-serif}main{max-width:1450px;margin:auto;padding:24px}.card{background:white;border:1px solid #d7e4ec;border-radius:20px;padding:22px;margin-bottom:16px}header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}header img{width:90px}h1{margin:0;font-size:28px}a{color:#087bad}button{background:#087bad;color:white;border:0;border-radius:10px;padding:12px;cursor:pointer}select{padding:10px;border:1px solid #d7e4ec;border-radius:8px;max-width:250px}.filters,.stats{display:flex;gap:14px;flex-wrap:wrap;align-items:end}.filters label{display:grid;gap:6px}.stat{flex:1;min-width:145px;background:#eaf6ff;border-radius:12px;padding:15px}.stat strong{display:block;font-size:25px;margin-top:8px}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:9px;border-bottom:1px solid #d7e4ec}th{background:#edf4f8}.scroll{overflow:auto}.note{color:#64748b;font-size:13px}#error{color:#ad2929}
+.measure{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0;padding:0;border:0}.measure legend{float:left;font-weight:bold;padding:10px 0;margin-right:12px}.measure legend+div{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid #d7e4ec;border-radius:12px;background:#edf4f8}.measure label{position:relative;cursor:pointer}.measure input{position:absolute;opacity:0;width:1px;height:1px}.measure span{display:block;padding:9px 16px;border-radius:8px;font-weight:bold;color:#17324a}.measure input:checked+span{background:#087bad;color:#fff}.measure input:focus-visible+span{outline:2px solid #17324a;outline-offset:2px}
+@media (max-width:600px){main{padding:12px}.card{padding:16px}.measure legend{float:none;margin:0;padding:0 0 7px}.measure span{padding:9px 12px}}
+</style>
+</head>
+<body><main>
+<header class="card"><img src="/static/logo.png" alt="ESI"><div><small>ESI TICKETS</small><h1>REPORTING · STOCKAGE</h1></div><a href="/reporting">Retour reporting</a></header>
+<section class="card">
+<div class="filters" id="filters"></div>
+<fieldset class="measure" id="measure"><legend>Unité de stockage</legend><div><label><input type="radio" name="unite" value="m2"><span>Surface (m²)</span></label><label><input type="radio" name="unite" value="m3" checked><span>Volume (m³)</span></label></div></fieldset>
+<p id="error" role="status"></p><div class="stats" id="stats"></div>
+<p class="note" id="note"></p><div id="categories"></div>
+</section>
+<section class="card"><h2>Inventaire détaillé</h2><div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main><script>
+const $=id=>document.getElementById(id);
+const fields={dossier:'Dossier',client:'Client',projet:'Projet / Expo',lieu_stockage:'Stockage',categorie_metier:'Type'};
+const metrics={m2:{key:'surface',unit:'m²',label:'Surface',confirmed:'Surface confirmée',pending:'Surface à vérifier',formula:'Longueur × largeur'},m3:{key:'volume',unit:'m³',label:'Volume',confirmed:'Volume confirmé',pending:'Volume à vérifier',formula:'Longueur × largeur × hauteur'}};
+const cols={esi_id:'N° ESI',reference:'Référence',categorie_metier:'Type',projet:'Projet',lieu_stockage:'Stockage',dimensions:'Dimensions (cm)',measure:'',poids:'kg',state:'Comptage',issue:'Anomalie'};
+let version=0, currentRows=null;
+const selectedUnit=()=>document.querySelector('input[name="unite"]:checked').value;
+const fmt=v=>v==null?'—':Number(v).toLocaleString('fr-FR',{maximumFractionDigits:3});
+const sum=(r,k)=>r.reduce((n,a)=>n+(a[k]||0),0);
+function query(){const q=new URLSearchParams(Object.keys(fields).map(k=>[k,$(k).value]));q.set('unite',selectedUnit());return q}
+for(const [k,v] of Object.entries(fields)){
+    const l=document.createElement('label');l.textContent=v;
+    const s=document.createElement('select');s.id=k;s.add(new Option('Tous',''));l.append(s);$('filters').append(l);s.onchange=load;
+}
+for(const [label,fn] of [['Actualiser',load],['Exporter Excel',()=>location.href='/api/reporting/stockage?'+query()+'&export=xlsx'],['Imprimer / PDF',()=>print()]]){
+    const b=document.createElement('button');b.textContent=label;b.onclick=fn;$('filters').append(b);
+}
+function render(){
+    const m=metrics[selectedUnit()];
+    $('head').replaceChildren();
+    for(const [k,v] of Object.entries(cols)){const th=document.createElement('th');th.textContent=k==='measure'?m.label+' ('+m.unit+')':v;$('head').append(th)}
+    $('note').textContent=m.formula+' (dimensions extérieures en cm, résultat en '+m.unit+'), sans cumul des contenus. Les présences non confirmées sont séparées. Les emballages mixtes sont comptés en entier dans chaque projet concerné : ne pas additionner ces résultats. Les dimensions manquantes ne valent pas zéro ; seuls les résultats connus sont totalisés.';
+    $('stats').replaceChildren();$('categories').replaceChildren();$('rows').replaceChildren();
+    if(currentRows===null)return;
+    const confirmed=currentRows.filter(a=>a.state==='Stockage confirme'),pending=currentRows.filter(a=>a.state==='Presence a verifier');
+    for(const [label,value] of [[m.confirmed,fmt(sum(confirmed,m.key))+' '+m.unit],[m.pending,fmt(sum(pending,m.key))+' '+m.unit],['Poids confirmé connu',fmt(sum(confirmed,'poids'))+' kg'],['Sans dimensions (hors sortis)',currentRows.filter(a=>a[m.key]==null&&a.state!=='Sorti').length],['Liaisons à vérifier',currentRows.filter(a=>a.state==='Liaison a verifier').length]]){
+        const box=document.createElement('div');box.className='stat';box.textContent=label;const n=document.createElement('strong');n.textContent=value;box.append(n);$('stats').append(box);
+    }
+    for(const k of ['ARTICLE','PRE-PACKING','PACKING']){
+        const p=document.createElement('p'),a=currentRows.filter(x=>x.categorie_metier===k&&x.state!=='Sorti');
+        p.textContent=k+' : '+a.length+' éléments non sortis · '+fmt(sum(confirmed.filter(x=>x.categorie_metier===k),m.key))+' '+m.unit+' confirmés · '+fmt(sum(pending.filter(x=>x.categorie_metier===k),m.key))+' '+m.unit+' à vérifier';$('categories').append(p);
+    }
+    for(const a of currentRows){
+        const tr=document.createElement('tr');
+        for(const k of Object.keys(cols)){
+            const td=document.createElement('td');
+            if(k==='esi_id'){const link=document.createElement('a');link.href='/article/'+encodeURIComponent(a[k]);link.textContent=a[k];td.append(link)}
+            else if(k==='measure')td.textContent=fmt(a[m.key]);
+            else td.textContent=k==='poids'?fmt(a[k]):a[k];
+            tr.append(td);
+        }
+        $('rows').append(tr);
+    }
+}
+async function load(){
+    const id=++version;$('error').textContent='Chargement…';
+    try{
+        const r=await fetch('/api/reporting/stockage?'+query(),{cache:'no-store'}),d=await r.json();
+        if(id!==version)return;
+        if(!r.ok||!Array.isArray(d.rows))throw Error('Chargement impossible');
+        for(const k of Object.keys(fields)){const s=$(k),old=s.value;s.replaceChildren(new Option('Tous',''));for(const v of d.options[k])s.add(new Option(v,v));s.value=old}
+        currentRows=d.rows;render();$('error').textContent='';
+    }catch(e){if(id===version){$('error').textContent=e.message;currentRows=null;render()}}
+}
+$('measure').addEventListener('change',render);render();load();
 </script></body></html>
