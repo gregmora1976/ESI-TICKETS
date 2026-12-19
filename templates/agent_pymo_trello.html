@@ -1,0 +1,37 @@
+<section class="panel detail" aria-labelledby="trello-title">
+  <div class="section-title"><h2 id="trello-title">Trello — diagnostic PYMO</h2><span class="badge">Lecture seule</span></div>
+  <p class="hint">Test réservé aux administrateurs. Aucun ticket n’est créé, aucune carte n’est modifiée. Les clés ne sont jamais affichées.</p>
+  <h3>Configuration Render</h3>
+  <dl>{% for key, present in trello_config.items() %}<dt>{{key}}</dt><dd><span class="badge {{'' if present else 'late'}}">{{'Renseignée' if present else ('Non définie (non nécessaire à ce test)' if key=='TRELLO_API_SECRET' else 'Manquante')}}</span></dd>{% endfor %}</dl>
+  <form method="post" action="{{url_for('agent_pymo.trello_diagnostic')}}" class="form-actions">
+    <input type="hidden" name="csrf" value="{{csrf}}">
+    <a class="quiet" href="{{url_for('agent_pymo.home')}}">Retour à l’espace PYMO</a>
+    <button class="primary" type="submit">Tester la connexion et lire les demandes</button>
+  </form>
+  {% if trello_error %}<p class="alert" role="alert">{{trello_error}}</p>{% endif %}
+</section>
+{% if trello_preview is not none %}
+<div class="section-title"><h2>Tableau {{trello_preview.board}}</h2><span class="badge {{'now' if trello_preview.errors or trello_preview.missing else ''}}">{{'Diagnostic partiel' if trello_preview.errors or trello_preview.missing else 'Connexion confirmée'}}</span></div>
+<p class="hint" role="status">{{trello_preview.count}} carte(s) active(s) lue(s) · {{trello_preview.excluded}} colonne(s) exclue(s) · {{trello_preview.unknown}} colonne(s) non reconnue(s) ignorée(s). Les références détectées sont indicatives : aucune correspondance article ESI n’a encore été validée.</p>
+{% if trello_preview.missing %}<p class="alert">Colonnes attendues non identifiées : {{trello_preview.missing|join(' · ')}}. Il faut ajuster la correspondance avant une future activation.</p>{% endif %}
+<div class="agenda">
+{% for group in trello_preview.lists %}
+  <section class="panel" aria-label="{{group.name}}">
+    <div class="panel-head"><div><h3>{{group.name}}</h3><p>{{group.kind}}</p></div><span class="count">{{group.count if group.mode=='active' and not group.error else '—'}}</span></div>
+    {% if group.error %}<p class="alert" role="alert">{{group.error}}</p>
+    {% elif group.mode!='active' %}<p class="empty">Contenu des cartes non consulté.</p>
+    {% else %}<div class="tasks">
+    {% for card in group.cards %}<div class="task"><div>
+      <strong>{{card.title}}</strong>
+      {% if card.description %}<small style="white-space:pre-wrap;overflow-wrap:anywhere">{{card.description}}</small>{% endif %}
+      <small>Échéance Trello : {{card.date or 'Non renseignée'}} · {{card.attachments}} pièce(s) jointe(s)</small>
+      {% if card.references %}<small>Références repérées : {{card.references|join(' · ')}}</small>{% endif %}
+      {% if card.labels %}<small>Étiquettes : {{card.labels|join(' · ')}}</small>{% endif %}
+      {% if card.url %}<a class="quiet" href="{{card.url}}" target="_blank" rel="noopener noreferrer">Voir la carte</a>{% endif %}
+    </div></div>{% else %}<p class="empty">Aucune carte active.</p>{% endfor %}
+    </div>{% if group.count > group.cards|length %}<p class="hint">Aperçu limité aux {{group.cards|length}} premières cartes.</p>{% endif %}
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endif %}

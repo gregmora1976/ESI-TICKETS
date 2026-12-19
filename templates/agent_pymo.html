@@ -7,6 +7,7 @@
 <div class="events">{% for e in events %}<a class="event" href="{{url_for('agent_pymo.arrival_receive',ticket_id=e.id) if e.kind=='arrival' else url_for('agent_pymo.detail',ticket_id=e.id)}}"><div class="event-date"><strong>{{date_label(e.date)}}</strong><span>{{e.heure or '—'}}</span></div><div class="event-body"><strong>Dossier {{e.dossier or 'à préciser'}}</strong><span>{{e.project or e.ref or e.id}}</span><small>{{e.id}}{% if e.total %} · {{e.total}} article(s){% if e.received %} · {{e.received}} réceptionné(s){% endif %}{% endif %}</small></div><span class="badge {{'late' if e.label=='En retard' else 'now' if e.label=='Aujourd’hui' else ''}}">{{e.label}}</span><span class="chevron" aria-hidden="true">›</span></a>{% else %}<p class="empty">{{empty}}</p>{% endfor %}</div>
 {% endmacro %}
 {% if view=='home' %}
+{% if g.esi_user.profil=='ADMIN' %}<div class="section-title"><h2>Intégration Trello PYMO</h2><a class="quiet" href="{{url_for('agent_pymo.trello_diagnostic')}}">Diagnostic Trello</a></div><p class="hint">Lecture seule — aucun ticket créé, aucune carte déplacée.</p>{% endif %}
 <div class="section-title"><h2>Mouvements à venir</h2><a class="quiet" href="/agent-pymo">Actualiser</a></div>
 {% if planning_error %}<p class="alert">Planning indisponible. Actualisez la page — les avis n’ont pas pu être chargés.</p>{% endif %}
 <div class="agenda"><section class="panel arrivals"><div class="panel-head"><span class="symbol" aria-hidden="true">↘</span><div><h3>Avis d’arrivée</h3><p>Réceptions attendues</p></div><span class="count">{{arrivals|length}}</span></div>{{event_list(arrivals,'Aucun avis en attente.')}}</section>
@@ -20,6 +21,8 @@
 <a class="tile" href="/agent-pymo/articles"><span class="tile-icon slate" aria-hidden="true">▤</span><strong>Base articles / Stockage</strong><small>Rechercher un élément</small></a>
 </div>
 <h2>Actions planifiées</h2><div class="agenda"><section class="panel"><div class="panel-head"><div><h3>Emballage, déballage et colisage</h3><p>Suivi partagé des interventions</p></div></div>{% if tasks_error %}<p class="alert">Les actions sont indisponibles. Vérifiez la migration ou actualisez.</p>{% endif %}<div class="tasks">{% for t in tasks %}<div class="task"><div><strong>{{t.action}} · {{t.dossier}}</strong><span>{{date_label(t.date_prevue)}} · {{t.updated_by_nom or t.agent_nom}}</span>{% if t.esi_ids %}<small>{{t.esi_ids|length}} élément(s) · {{t.esi_ids|join(", ")}}</small>{% endif %}{% if t.notes %}<small>{{t.notes}}</small>{% endif %}</div><span class="badge">{{t.statut}}</span>{% if t.statut in ['À faire','En cours'] %}<button class="task-next" data-id="{{t.id}}" data-status="{{t.statut}}">{{'Prendre en charge' if t.statut=='À faire' else 'Terminer'}}</button>{% endif %}</div>{% else %}<p class="empty">Aucune intervention planifiée.</p>{% endfor %}</div></section><section class="panel"><div class="panel-head"><div><h3>Bons de sortie et colisages ESI</h3><p>Tickets non terminés</p></div></div>{{event_list(recent,'Aucun ticket en attente.')}}</section></div>
+{% elif view=='trello' %}
+{% include 'agent_pymo_trello.html' %}
 {% elif view in ['arrival_queue','arrival_receive'] %}
 {% include 'agent_pymo_reception.html' %}
 {% elif view=='constat_receptions' %}
