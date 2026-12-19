@@ -150,14 +150,18 @@ def trello_diagnostic():
             status=503
     return page(view='trello',trello_config=config,trello_preview=preview,trello_error=message),status
 
-def trello_role():
-    if user().get('profil') not in ('ADMIN','AGENT_PYMO'): abort(403)
+TRELLO_MANAGERS = ('ADMIN','AGENT_PYMO','GESTIONNAIRE')
+
+def trello_role(*, write=False):
+    role = user().get('profil')
+    if role not in ROLES or (write and role not in TRELLO_MANAGERS): abort(403)
     from pymo_trello_workflow import enabled
     if not enabled(): abort(403)
+    return role in TRELLO_MANAGERS
 
 @bp.get('/trello/demandes')
 def trello_work():
-    trello_role()
+    can_manage = trello_role()
     from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook, write_enabled
     cards=[]; load_error=False; overflow=False; hook_state=None
     try:
@@ -175,7 +179,7 @@ def trello_work():
     selected=clean(request.args.get('tab'))
     if selected not in STATUS_LABEL:selected='a_faire'
     counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
-    return page(view='trello_work',trello_write_enabled=write_enabled(),trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
+    return page(view='trello_work',trello_can_manage=can_manage,trello_write_enabled=write_enabled(),trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
 
 @bp.get('/trello/demandes/nouvelles')
 def trello_new():
@@ -189,7 +193,7 @@ def trello_new():
 
 @bp.post('/trello/demandes/importer')
 def trello_import():
-    trello_role()
+    trello_role(write=True)
     from pymo_trello_workflow import Gateway,ingest,TrelloError
     try:
         _,records,errors=Gateway().read_active();ingest(db,records)
@@ -200,7 +204,7 @@ def trello_import():
 
 @bp.post('/trello/demandes/<card_id>/agir')
 def trello_act(card_id):
-    trello_role()
+    trello_role(write=True)
     from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError,write_enabled
     action=clean(request.form.get('action')); tab=clean(request.form.get('tab'))
     try:
@@ -225,7 +229,7 @@ def trello_act(card_id):
 
 @bp.post('/trello/webhook/installer')
 def trello_install_hook():
-    trello_role()
+    trello_role(write=True)
     if user().get('profil')!='ADMIN':abort(403)
     from pymo_trello_workflow import prepare_registration,perform_registration,TrelloError
     try:
