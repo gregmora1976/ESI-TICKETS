@@ -210,7 +210,9 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:
 </div>
 
 <script>
-let currentDate=new Date(), tickets=[], searchTerm='', openedTicket=null;
+const depotNavContext=window.ESINavigation?.readContext('calendar')||{};
+let currentDate=window.ESINavigation?.month(depotNavContext.month)||new Date(), tickets=[], searchTerm=typeof depotNavContext.search==='string'?depotNavContext.search:'', openedTicket=null;
+document.getElementById('searchInput').value=searchTerm;
 let arrivalExistingPrepackByEsi={}, arrivalExistingPrepackTypes={}, arrivalExistingPrepackRefs=[];
 
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1479,6 +1481,7 @@ function grouped(){
   return g;
 }
 function renderCalendar(){
+  window.ESINavigation?.writeContext('calendar',{month:window.ESINavigation.monthKey(currentDate),search:searchTerm});
   document.getElementById('monthLabel').textContent=labelMonth(currentDate);
   const grid=document.getElementById('monthGrid');grid.innerHTML='';const g=grouped(),start=startOfCalendar(currentDate),end=endOfCalendar(currentDate),today=isoDate(new Date());
   let d=new Date(start);

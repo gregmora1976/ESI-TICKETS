@@ -191,7 +191,7 @@
               <div class="ticket-tab-row">
                 <button class="tab" id="tab-enlevement" type="button">BON SORTIE</button>
                 <button class="tab" id="tab-avis-arrivee" type="button">RECEPTION</button>
-                <button class="tab" id="tab-mise-en-caisse" type="button">COLISAGE</button>
+                <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="tab" id="tab-mise-en-caisse" type="button">COLISAGE</button>
               </div>
             </div>
           </div>
@@ -199,7 +199,7 @@
             <a class="btn secondary" id="esiScanPacking" href="/operateur" style="display:none;text-decoration:none;text-align:center">SCAN PACKING</a>
             <a class="btn secondary" href="/gestion-packing" style="text-decoration:none;text-align:center">GESTION PACKING</a>
             <button class="btn primary" id="openTools" type="button">OUTILS</button>
-            <button class="btn secondary" id="openManager" type="button">GESTION TICKETS</button>
+            <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="btn secondary" id="openManager" type="button">GESTION TICKETS</button>
             <a class="btn secondary" id="openCaisserie" href="/caisserie" style="display:none;text-decoration:none;text-align:center">CAISSERIE</a>
             <button class="btn secondary" id="planningCaisserie" type="button">GESTION RECEPTION</button>
             {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'DEMANDEUR') %}
@@ -575,6 +575,7 @@ function showSuccess(message){
   clearTimeout(showSuccess.timer);
   showSuccess.timer = setTimeout(()=>els.successBox.classList.remove('show'), 4200);
 }
+function saveDemandeurContext(){window.ESINavigation?.writeContext('list',{module:state.currentModule,search:state.doneSearch,circuit:caisseCircuit()});}
 function activateModule(module){
   state.currentModule = module;
   const isCaisse = module === 'caisse';
@@ -602,6 +603,7 @@ function activateModule(module){
   if(mainLayout) mainLayout.classList.toggle('single-column', !showTracking);
 
   els.successBox.classList.remove('show');
+  saveDemandeurContext();
 }
 function moduleKeyFromTicketModule(module){
   if(module === 'Fiche de caisse') return 'caisse';
@@ -855,7 +857,7 @@ document.getElementById("packing-article-picker").onclick = async () => {
 };
 function caisseCircuit(){return document.querySelector('input[name="circuitCaisse"]:checked')?.value || 'MUSEE';}
 function updateCaisseCircuit(){const deco=caisseCircuit()==='DECO';document.getElementById('caisse-numero-field').style.display=deco?'none':'';document.getElementById('caisse-numero').disabled=deco;document.getElementById('decoNumberHint').hidden=!deco;document.getElementById('decoDimsHint').hidden=!deco;for(const [id,label,interieur] of [['longueur','Longueur','Longueur intérieure'],['largeur','Largeur','Largeur intérieure'],['hauteur','Hauteur','Hauteur intérieure']]){document.getElementById('caisse-'+id+'-label').textContent=deco?interieur:label;}}
-document.querySelectorAll('input[name="circuitCaisse"]').forEach(el=>el.addEventListener('change',()=>{updateCaisseCircuit();renderDoneTickets();}));
+document.querySelectorAll('input[name="circuitCaisse"]').forEach(el=>el.addEventListener('change',()=>{updateCaisseCircuit();saveDemandeurContext();renderDoneTickets();}));
 async function sendCaisse(){
   const dossier = document.getElementById('caisse-dossier').value.trim();
   const circuit = caisseCircuit();
@@ -1918,6 +1920,10 @@ function openDoneTicketDetails(ticket){
 }
 function closeDoneTicketDetails(){
   const modal = document.getElementById('doneModal');
+  if(!modal.classList.contains('show')) return;
+  state.directTicketId='';
+  state.directTicketOpened=true;
+  window.ESINavigation?.clearParam('ticket');
   clearInterval(esiChatState.timer);esiChatState.ticket=null;
   modal.classList.remove('show');
   modal.setAttribute('aria-hidden', 'true');
@@ -2329,15 +2335,15 @@ document.getElementById('avisArticleClearAll').addEventListener('click', ()=>{ s
 document.getElementById('addSelectedAvisArticles').addEventListener('click', addSelectedArticlesToAvis);
 document.getElementById('openTools').addEventListener('click',()=>document.getElementById('esiToolsDialog').showModal());
 document.getElementById('closeTools').addEventListener('click',()=>document.getElementById('esiToolsDialog').close());
-document.getElementById('openDevisCaisses').addEventListener('click',()=>window.open('/devis-caisses/','_blank'));
-document.getElementById('openCatalogueCaisses').addEventListener('click', () => window.open('/catalogue-caisses', '_blank'));
-document.getElementById('openCatalogueMethodologies').addEventListener('click', () => window.open('/catalogue-methodologies', '_blank'));
-document.getElementById('openManager').addEventListener('click', ()=>window.open(esiAuthEnabled ? '/gestionnaire' : '/login','_blank'));
+document.getElementById('openDevisCaisses').addEventListener('click',()=>window.location.assign('/devis-caisses/'));
+document.getElementById('openCatalogueCaisses').addEventListener('click', () => window.location.assign('/catalogue-caisses'));
+document.getElementById('openCatalogueMethodologies').addEventListener('click', () => window.location.assign('/catalogue-methodologies'));
+document.getElementById('openManager').addEventListener('click', ()=>window.location.assign(esiAuthEnabled ? '/gestionnaire' : '/login'));
 document.getElementById('planningCaisserie').addEventListener('click', () => {
-  window.open('/gestion-reception', '_blank');
+  window.location.assign('/gestion-reception');
 });
 document.getElementById('refreshDone').addEventListener('click', renderDoneTickets);
-document.getElementById('doneSearch').addEventListener('input', e=>{state.doneSearch=e.target.value;renderDoneTickets();});
+document.getElementById('doneSearch').addEventListener('input', e=>{state.doneSearch=e.target.value;saveDemandeurContext();renderDoneTickets();});
 document.getElementById('avis-projet').addEventListener('input', syncAvisItemDefaults);
 document.getElementById('avis-dossier').addEventListener('input', ()=>{
   syncAvisItemDefaults();
@@ -2365,7 +2371,15 @@ setupDrop('dropEnlevement','dropInnerEnlevement',els.fileInputEnlevement,state.f
 setupDrop('dropAvisArrivee','dropInnerAvisArrivee',els.fileInputAvisArrivee,state.filesAvisArrivee);
 addAvisItemRow();
 
-activateModule('caisse');
+const savedDemandeurContext=window.ESINavigation?.readContext('list')||{};
+if (!state.directTicketId) {
+  state.doneSearch=typeof savedDemandeurContext.search==='string'?savedDemandeurContext.search:'';
+  document.getElementById('doneSearch').value=state.doneSearch;
+  if(savedDemandeurContext.circuit==='DECO')document.querySelector('input[name="circuitCaisse"][value="DECO"]').checked=true;
+  updateCaisseCircuit();
+}
+const initialModule=!state.directTicketId&&['caisse','devis','aller-voir','enlevement','avis-arrivee'].includes(savedDemandeurContext.module)?savedDemandeurContext.module:'caisse';
+activateModule(initialModule);
 renderAllFiles();
 loadAllReferentiels();
 refreshReferenceAutocompleteBindings();

@@ -1,0 +1,53 @@
+/* Barre transversale ESI : isolée des styles propres à chaque module. */
+html[data-esi-shell] { --esi-shell-height: 48px; }
+html[data-esi-shell] body { padding-top: var(--esi-shell-height) !important; }
+html[data-esi-shell] #esi-shell {
+  position: fixed !important; inset: 0 0 auto 0 !important; z-index: 40;
+  display: flex !important; align-items: center; gap: 8px; flex-wrap: wrap;
+  min-height: 48px; padding: 5px 12px; box-sizing: border-box;
+  background: #12324d !important; color: #fff !important;
+  border: 0 !important; border-bottom: 2px solid #c82b36 !important;
+  border-radius: 0 !important; font: 600 13px/1.2 Arial, Helvetica, sans-serif;
+  box-shadow: 0 2px 6px #0f172a18;
+}
+html[data-esi-shell] #esi-shell .esi-shell-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+html[data-esi-shell] #esi-shell .esi-shell-role { margin-left: auto; color: #fff; white-space: nowrap; }
+html[data-esi-shell] #esi-shell a, html[data-esi-shell] #esi-shell button {
+  display: inline-flex !important; align-items: center; justify-content: center;
+  font: 700 13px/1.2 Arial, Helvetica, sans-serif !important;
+  min-height: 34px; padding: 7px 12px !important; margin: 0 !important; width: auto !important;
+  border: 1px solid transparent !important; border-radius: 7px !important;
+  text-decoration: none !important; white-space: nowrap; cursor: pointer;
+  box-shadow: none !important;
+}
+html[data-esi-shell] #esi-shell .esi-shell-home { background: #fff !important; color: #12324d !important; }
+html[data-esi-shell] #esi-shell .esi-shell-back { background: #e5f4e9 !important; color: #28633e !important; }
+html[data-esi-shell] #esi-shell .esi-shell-expired { background: #fff3d2 !important; color: #854d0e !important; }
+html[data-esi-shell] #esi-shell .esi-shell-exit { background: #fce8e8 !important; color: #963c3c !important; }
+html[data-esi-shell] #esi-shell a:focus-visible, html[data-esi-shell] #esi-shell button:focus-visible {
+  outline: 2px solid #facc15 !important; outline-offset: 2px;
+}
+html[data-esi-shell] #esi-shell-logout { display: flex; padding: 0 !important; margin: 0 !important; }
+html[data-esi-shell] #esiLogout,
+html[data-esi-shell] #caisserieLogout,
+html[data-esi-shell] #logout,
+html[data-esi-shell] form[action="/logout"]:not(#esi-shell-logout) { display: none !important; }
+/* Les bandeaux déjà sticky restent sous la navigation. Les modales restent au-dessus. */
+html[data-esi-shell][data-esi-page="/articles"] body .wrap {
+  height: calc(100dvh - 36px - var(--esi-shell-height));
+  min-height: 0;
+}
+html[data-esi-shell] .esi-shell-error { width: min(94vw, 680px); margin: 40px auto; padding: 24px; font-family: Arial, sans-serif; color: #12324d; }
+@media (max-width: 520px) {
+  html[data-esi-shell] #esi-shell { padding: 5px 8px; gap: 5px; }
+  html[data-esi-shell] #esi-shell .esi-shell-role { display: none; }
+  html[data-esi-shell] #esi-shell-logout { margin-left: auto !important; }
+  html[data-esi-shell] #esi-shell a, html[data-esi-shell] #esi-shell button { padding: 7px 9px !important; font-size: 12px !important; min-height: 36px; }
+}
+@media (max-height: 550px) {
+  html[data-esi-shell][data-esi-page="/articles"] body .wrap { height: auto; }
+}
+@media print {
+  html[data-esi-shell] #esi-shell { display: none !important; }
+  html[data-esi-shell] body { padding-top: 0 !important; }
+}

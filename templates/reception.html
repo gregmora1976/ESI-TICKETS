@@ -648,9 +648,11 @@ body{
 </div>
 
 <script>
-let currentDate = new Date();
+const packingNavContext=window.ESINavigation?.readContext('calendar')||{};
+let currentDate = window.ESINavigation?.month(packingNavContext.month)||new Date();
 let tickets = [];
-let searchTerm = '';
+let searchTerm = typeof packingNavContext.search==='string'?packingNavContext.search:'';
+document.getElementById('searchInput').value=searchTerm;
 let currentModalTicket = null;
 let currentBlAnalysis = null;
 
@@ -1216,6 +1218,7 @@ async function loadTickets(){
   renderCalendar();
 }
 function renderCalendar(){
+  window.ESINavigation?.writeContext('calendar',{month:window.ESINavigation.monthKey(currentDate),search:searchTerm});
   const grid = document.getElementById('monthGrid');
   const monthLabel = document.getElementById('monthLabel');
   monthLabel.textContent = labelMonth(currentDate);

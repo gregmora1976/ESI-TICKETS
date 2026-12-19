@@ -17254,6 +17254,10 @@ def esi_block_outline_theme(response):
     return response
 
 
+# Navigation fonctionnelle commune, limitée aux écrans authentifiés.
+from esi_navigation import register_navigation
+register_navigation(app)
+
 if __name__ == '__main__':
       app.run(host='127.0.0.1', port=5050, debug=False)
 

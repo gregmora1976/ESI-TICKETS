@@ -142,7 +142,7 @@ def register_security(app, db_request, load_ticket):
             return forbidden()
         if role == 'OPERATEUR':
             if path == '/demandeur' or path == '/': return redirect('/operateur')
-            if not (path == '/constats' or path.startswith('/constats/')) and path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe'):
+            if not (path == '/constats' or path.startswith('/constats/')) and path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe', '/api/esi/me'):
                 return forbidden()
         if path.startswith(('/cleaner','/api/cleaner')) and role != 'ADMIN':
             return forbidden()

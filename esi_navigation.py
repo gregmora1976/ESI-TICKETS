@@ -1,0 +1,170 @@
+"""Navigation ESI commune, sans modification des règles ou données métier."""
+from hashlib import sha256
+from html import escape
+import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from flask import g, request, session
+
+HOME = {"OPERATEUR": "/operateur", "CAISSERIE": "/caisserie", "AGENT_PYMO": "/agent-pymo"}
+LABELS = {"ADMIN": "Administrateur", "GESTIONNAIRE": "Gestionnaire",
+          "DEMANDEUR": "Demandeur", "OPERATEUR": "Opérateur",
+          "CAISSERIE": "Caisserie", "AGENT_PYMO": "Agent PYMO"}
+# Seules des destinations HTML internes connues peuvent être proposées en retour.
+COMMON = ("/demandeur", "/gestionnaire", "/gestion-reception", "/reception",
+          "/articles", "/gestion-packing", "/mise-en-caisse", "/bon-sortie",
+          "/operateur", "/aller-voir", "/catalogue-caisses",
+          "/catalogue-methodologies", "/devis-caisses", "/constats",
+          "/agent-pymo", "/caisserie", "/administrateur", "/admin",
+          "/reporting", "/cleaner", "/packing/historique", "/changer-mot-de-passe")
+QUERY_KEYS = {"ticket", "esi_id", "dossier", "source", "ref", "esi", "q",
+              "page", "client", "target_esi", "titre", "nouveau", "caisse"}
+
+
+def home_for(role):
+    # La page de lancement des profils bureau est volontairement inchangée.
+    return HOME.get(role, "/demandeur")
+
+
+def inside(path, prefix):
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def permitted_page(path, role):
+    if (path.endswith("/pdf") or path.startswith("/api/") or "/api/" in path
+            or path.startswith("/static/") or "/assets/" in path
+            or path.startswith("/devis-caisses/admin") and role != "ADMIN"):
+        return False
+    if role == "OPERATEUR":
+        return any(inside(path, p) for p in ("/operateur", "/constats", "/packing/historique"))
+    if role == "CAISSERIE":
+        return inside(path, "/caisserie") or inside(path, "/constats/espace-client")
+    if role == "AGENT_PYMO":
+        return (inside(path, "/agent-pymo") or inside(path, "/constats")) and not inside(path, "/constats/espace-client")
+    if role not in ("ADMIN", "GESTIONNAIRE", "DEMANDEUR"):
+        return False
+    if role != "ADMIN" and any(inside(path, p) for p in ("/administrateur", "/admin", "/reporting", "/cleaner", "/caisserie")):
+        return False
+    if role == "DEMANDEUR" and any(inside(path, p) for p in ("/gestionnaire", "/mise-en-caisse")):
+        return False
+    return any(inside(path, p) for p in COMMON)
+
+
+def fallback_for(path, role):
+    # Un retour direct fonctionne également après ouverture depuis un favori ou un QR.
+    if inside(path, "/caisserie") and path != "/caisserie":
+        return "/caisserie"
+    if inside(path, "/agent-pymo") and path != "/agent-pymo":
+        return "/agent-pymo"
+    if inside(path, "/reporting") and path != "/reporting":
+        return "/reporting"
+    if inside(path, "/admin") or path.startswith("/administrateur/"):
+        return "/administrateur"
+    if path == "/reception" or path == "/articles":
+        return "/gestion-reception"
+    if path == "/aller-voir" and role in ("ADMIN", "GESTIONNAIRE"):
+        return "/gestionnaire"
+    if path == "/packing/historique":
+        return "/operateur" if role == "OPERATEUR" else "/gestion-packing"
+    if inside(path, "/constats") and path != "/constats":
+        return "/constats/espace-client" if role == "CAISSERIE" else "/constats"
+    return home_for(role)
+
+
+def contextual_back(path, role, referrer, host):
+    """Referrer same-host, HTML interne, jamais une URL libre ou un endpoint d'écriture."""
+    if referrer and len(referrer) <= 8192:
+        try:
+            u = urlsplit(referrer)
+            if (u.scheme in ("http", "https") and u.netloc.lower() == host.lower()
+                    and u.path != path and u.path.startswith("/")
+                    and not u.path.startswith("//") and "\\" not in u.path
+                    and not any(ord(c) < 32 for c in u.path)
+                    and permitted_page(u.path, role)):
+                query = urlencode([(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                                   if k in QUERY_KEYS and len(v) <= 500])
+                return u.path + ("?" + query if query else "")
+        except (ValueError, UnicodeError):
+            pass
+    fallback = fallback_for(path, role)
+    return fallback if fallback != path and permitted_page(fallback, role) else home_for(role)
+
+
+def shell_html(role, path, csrf, referrer, host):
+    home = home_for(role)
+    back = contextual_back(path, role, referrer, host)
+    # Identifiant opaque par session : pas de nom, mail ni jeton dans le stockage des filtres.
+    context = sha256(csrf.encode("utf-8")).hexdigest()[:20]
+    back_link = "" if path == home else (
+        '<a class="esi-shell-back" href="' + escape(back, quote=True) + '">‹ Retour</a>')
+    return (
+        '<nav id="esi-shell" aria-label="Navigation ESI" data-context="' + context + '">'
+        '<div class="esi-shell-links"><a class="esi-shell-home" href="' + escape(home, quote=True)
+        + '" aria-label="Accueil ESI">⌂ Accueil</a>' + back_link + '</div>'
+        '<span class="esi-shell-role">' + escape(LABELS[role]) + '</span>'
+        '<form id="esi-shell-logout" method="post" action="/logout">'
+        '<input type="hidden" name="csrf" value="' + escape(csrf, quote=True) + '">'
+        '<button type="submit" class="esi-shell-exit">Déconnexion</button></form></nav>')
+
+
+def inject_shell(body, nav, path):
+    if 'id="esi-shell"' in body or not re.search(r"<html\b", body, re.I):
+        return body
+    body = re.sub(r"<html\b", '<html data-esi-shell="1" data-esi-page="' + escape(path, quote=True) + '"',
+                  body, count=1, flags=re.I)
+    assets = ('<link rel="stylesheet" href="/static/esi-shell.css?v=1">'
+              '<script src="/static/esi-shell.js?v=1"></script>')
+    head = re.search(r"</head\s*>", body, re.I)
+    if head:
+        body = body[:head.start()] + assets + body[head.start():]
+    else:
+        # Certaines pages d'administration historiques ont un head/body implicite.
+        candidate = re.search(r"<body\b[^>]*>", body, re.I) or re.search(r"<div\b[^>]*>", body, re.I)
+        if not candidate:
+            return body
+        body = body[:candidate.start()] + assets + body[candidate.start():]
+    tag = re.search(r"<body\b[^>]*>", body, re.I)
+    if tag:
+        return body[:tag.end()] + nav + body[tag.end():]
+    candidate = re.search(r"<div\b[^>]*>", body, re.I)
+    if candidate:
+        return body[:candidate.start()] + "<body>" + nav + body[candidate.start():]
+    return body
+
+
+def register_navigation(app):
+    @app.after_request
+    def add_esi_shell(response):
+        path = request.path
+        user = getattr(g, "esi_user", None) or {}
+        role = user.get("profil")
+        csrf = session.get("esi_csrf", "")
+        # Les pages de connexion, QR publics, documents, aperçu client et scanner
+        # ont une navigation spécifique. Ne pas injecter d'identité sur ces pages.
+        if (role not in LABELS or not csrf or path == "/operateur"
+                or inside(path, "/client-pymo") or path.startswith(("/article/", "/pre-packing/", "/colis/"))
+                or request.method not in ("GET", "HEAD")
+                or response.status_code not in (200, 403, 404) or response.mimetype != "text/html"
+                or response.direct_passthrough or response.is_streamed
+                or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
+            return response
+        # Ne modifier que les écrans métier internes. En cas de refus d'accès HTML,
+        # rendre un retour utile sans dévoiler d'information métier.
+        if response.status_code in (403, 404):
+            if path.startswith(("/api/", "/static/")) or "/api/" in path:
+                return response
+            title = "Accès non autorisé" if response.status_code == 403 else "Page introuvable"
+            body = ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+                    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                    '<title>' + title + '</title></head><body><main class="esi-shell-error"><h1>'
+                    + title + '</h1><p>Revenez à votre accueil ESI ou utilisez le bouton Retour.</p></main></body></html>')
+        else:
+            if not permitted_page(path, role):
+                return response
+            body = response.get_data(as_text=True)
+        rendered = inject_shell(body, shell_html(role, path, csrf, request.referrer, request.host), path)
+        if rendered != body or response.status_code in (403, 404):
+            response.set_data(rendered)
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers.pop("ETag", None)
+        return response

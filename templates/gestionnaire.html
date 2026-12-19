@@ -138,7 +138,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
           {% if caisserie %}<a class="btn primary" href="/caisserie">Retour atelier</a><button class="btn primary" id="caisseriePlanningBtn" type="button">Planning demandes</button><a class="btn secondary" id="caisserieBack" href="/demandeur" hidden>Retour ESI-TICKETS</a><button class="btn secondary" id="caisserieLogout" type="button" hidden>Déconnexion</button>{% endif %}
           <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="toggleReferentielsBtn" type="button">Référentiels</button>
           <button {% if caisserie %}style="display:none"{% endif %} class="btn secondary" id="openDemandeur" type="button">Ouvrir le portail demandeur</button>
-          <button {% if caisserie %}style="display:none"{% endif %} class="btn primary" id="exportExcel" type="button">Exporter Excel</button>
+          <button {% if caisserie or not (g.esi_user and g.esi_user.profil == "ADMIN") %}style="display:none"{% endif %} class="btn primary" id="exportExcel" type="button">Exporter Excel</button>
         </div>
       </section>
 
@@ -184,13 +184,14 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
               <div class="section-title" style="margin-bottom:6px">Détail ticket</div>
               <h2 id="detailTitle">Sélectionne un ticket</h2>
             </div>
-            <span class="badge status-created" id="detailStatus">Aucun</span>
+            <div class="actions"><span class="badge status-created" id="detailStatus">Aucun</span><button class="btn secondary" id="closeTicketDetail" type="button" hidden style="display:none">Fermer</button></div>
           </div>
           <div style="height:12px"></div>
           <div class="detail-badges" id="detailBadges"></div><div id="esiChatManagerHost"></div>
           <div class="info-grid" id="detailGrid">
             <div class="info"><div class="k">Info</div><div class="v">Clique sur une ligne du tableau pour voir le détail.</div></div>
           </div>
+          <div id="ticketDetailOperations" style="display:none">
           <div style="height:14px"></div>
 
           <div>
@@ -235,6 +236,7 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
               <button class="btn primary" id="statusDone" type="button">Terminé</button>
               <button class="btn secondary" id="statusCancel" type="button">Annulé</button>
             </div>
+          </div>
           </div>
         </section>
       </div>
@@ -697,12 +699,23 @@ function renderTable(){
     row.innerHTML = rowHtml;
     const firstCell=row.querySelector('div');
     if(firstCell) firstCell.insertAdjacentHTML('beforeend', ` <span title="Messages non lus">${esiChatBadge(ticket.id)}</span>`);
-    row.addEventListener('click', async ()=>{state.selectedTicketId=ticket.id; state.editMode=false; renderTable(); await renderDetail();});
+    row.addEventListener('click', async ()=>{await selectTicketForNavigation(ticket.id);});
     els.ticketTableBody.appendChild(row);
   });
 }
+function setManagerEdit(value){state.editMode=value;window.ESINavigation?.markDirty('manager-edit',value);}
+async function selectTicketForNavigation(id){
+  if(state.editMode&&id===state.selectedTicketId)return false;
+  if(state.editMode&&!confirm('Des modifications sont en cours. Les abandonner ?'))return false;
+  window.ESINavigation?.clearParam('ticket');
+  window.__ticketFromUrlApplied=true;
+  state.selectedTicketId=id;setManagerEdit(false);renderTable();await renderDetail();return true;
+}
+document.getElementById('closeTicketDetail').addEventListener('click',()=>selectTicketForNavigation(null));
 async function renderDetail(){
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
+  const closeDetail=document.getElementById('closeTicketDetail');closeDetail.hidden=!ticket;closeDetail.style.display=ticket?'':'none';
+  document.getElementById('ticketDetailOperations').style.display=ticket?'':'none';
   if(!ticket){
     document.getElementById('esiChatManagerHost').innerHTML='';
     els.detailTitle.textContent='Sélectionne un ticket';
@@ -735,7 +748,7 @@ async function renderDetail(){
    avBtn.style.display=ticket.module==='Demande Aller voir'?'inline-block':'none';
    avPdf.style.display='none';
    if(ticket.module==='Demande Aller voir'){const currentId=ticket.id;fetch('/api/aller-voir/'+encodeURIComponent(currentId)+'/etat').then(r=>r.ok?r.json():null).then(data=>{if(data&&data.pdf&&state.selectedTicketId===currentId)avPdf.style.display='inline-block';}).catch(()=>{});}
-   avBtn.onclick=()=>window.open('/aller-voir?ticket='+encodeURIComponent(ticket.id),'_blank');
+   avBtn.onclick=()=>window.location.assign('/aller-voir?ticket='+encodeURIComponent(ticket.id));
    avPdf.href='/api/aller-voir/'+encodeURIComponent(ticket.id)+'/pdf';
    els.detailStatus.textContent=ticket.status||'Demande créée';
   els.detailStatus.className=`badge ${badgeClass(ticket.status||'Demande créée')}`;updateStatusButtons(ticket.status||'Demande créée');
@@ -1002,13 +1015,13 @@ async function uploadManagerFiles(files){
 function startEditTicket(){
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
   if(!ticket){showNotice('Sélectionne un ticket.');return;}
-  state.editMode = true;
+  setManagerEdit(true);
   renderDetail();
   setTimeout(applyEditAutocompletes, 50);
 }
 
 function cancelEditTicket(){
-  state.editMode = false;
+  setManagerEdit(false);
   renderDetail();
 }
 
@@ -1053,7 +1066,7 @@ async function saveEditedTicket(){
     return;
   }
 
-  state.editMode = false;
+  setManagerEdit(false);
   await refreshTickets();
   showNotice('Ticket modifié');
 }
@@ -1074,7 +1087,9 @@ async function deleteSelectedTicket(){
       return;
     }
     state.selectedTicketId = null;
-    state.editMode = false;
+    setManagerEdit(false);
+    window.ESINavigation?.clearParam('ticket');
+    window.__ticketFromUrlApplied=true;
     await refreshTickets();
     showNotice(`Ticket ${ticket.id} supprimé définitivement`);
   }catch(e){
@@ -1440,7 +1455,7 @@ referentielsModal.addEventListener('click', (e)=>{
 document.addEventListener('keydown', (e)=>{
   if(e.key === 'Escape') closeReferentielsModal();
 });
-document.getElementById('openDemandeur').addEventListener('click',()=>window.open('/demandeur','_blank'));
+document.getElementById('openDemandeur').addEventListener('click',()=>window.location.assign('/demandeur'));
 function renderCaisseriePlanning(){
   const panel=document.getElementById('caisseriePlanningRows');if(!panel)return;
   const month=document.getElementById('caisserieMonth').value;
@@ -1449,7 +1464,7 @@ function renderCaisseriePlanning(){
   visible.sort((a,b)=>(a.dateFabrication||'9999').localeCompare(b.dateFabrication||'9999')||String(a.dateEmballage||'').localeCompare(String(b.dateEmballage||'')));
   panel.replaceChildren();
   if(!visible.length){panel.textContent='Aucune fabrication à afficher.';return;}
-  for(const t of visible){const line=document.createElement('button');line.type='button';line.className='btn secondary';line.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;white-space:normal';line.textContent=[t.dateFabrication?formatDateSimpleFR(t.dateFabrication):'À planifier',t.ref?packingReference(t.dossier,t.ref):t.id+' — N° à attribuer',t.expo||t.preteur||'','Dim. int. (cm) : '+(t.dimensions||'-'),t.etatFabrication||'À planifier','Mise à dispo : '+formatDateSimpleFR(t.dateEmballage)].join('  ·  ');line.onclick=()=>{state.selectedTicketId=t.id;state.editMode=false;renderTable();renderDetail();document.getElementById('detailTitle').scrollIntoView({behavior:'smooth'});};panel.append(line);}
+  for(const t of visible){const line=document.createElement('button');line.type='button';line.className='btn secondary';line.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;white-space:normal';line.textContent=[t.dateFabrication?formatDateSimpleFR(t.dateFabrication):'À planifier',t.ref?packingReference(t.dossier,t.ref):t.id+' — N° à attribuer',t.expo||t.preteur||'','Dim. int. (cm) : '+(t.dimensions||'-'),t.etatFabrication||'À planifier','Mise à dispo : '+formatDateSimpleFR(t.dateEmballage)].join('  ·  ');line.onclick=async()=>{if(await selectTicketForNavigation(t.id))document.getElementById('detailTitle').scrollIntoView({behavior:'smooth'});};panel.append(line);}
 }
 if(document.getElementById('caisseriePlanningBtn')){
   fetch('/api/esi/me').then(r=>r.json()).then(u=>{const back=document.getElementById('caisserieBack'),quit=document.getElementById('caisserieLogout');back.hidden=u.profil==='CAISSERIE';back.style.display=back.hidden?'none':'';quit.hidden=!u.enabled;quit.style.display=quit.hidden?'none':'';quit.onclick=()=>{const f=document.createElement('form');f.method='POST';f.action='/logout';const i=document.createElement('input');i.type='hidden';i.name='csrf';i.value=u.csrf;f.append(i);document.body.append(f);f.submit();};}).catch(()=>{});
@@ -1459,11 +1474,22 @@ if(document.getElementById('caisseriePlanningBtn')){
   document.getElementById('caisseriePlanningBtn').onclick=()=>{const p=document.getElementById('caisseriePlanning');p.hidden=!p.hidden;renderCaisseriePlanning();if(!p.hidden)p.scrollIntoView({behavior:'smooth'});};
 }
 document.getElementById('exportExcel').addEventListener('click',()=>window.open('/api/export/excel','_blank'));
-els.searchInput.addEventListener('input',e=>{state.searchTerm=e.target.value;renderTable();});
+function saveManagerContext(){window.ESINavigation?.writeContext('list',{search:state.searchTerm,module:state.currentFilter,status:state.currentStatusFilter});}
+const savedManagerContext=window.ESINavigation?.readContext('list')||{};
+if(!new URLSearchParams(location.search).has('ticket')){
+  if(typeof savedManagerContext.search==='string')state.searchTerm=savedManagerContext.search;
+  if([...els.pillBtns].some(b=>b.dataset.filter===savedManagerContext.module&&b.style.display!=='none'))state.currentFilter=savedManagerContext.module;
+  if([...els.statusPillBtns].some(b=>b.dataset.statusFilter===savedManagerContext.status))state.currentStatusFilter=savedManagerContext.status;
+  els.searchInput.value=state.searchTerm;
+  els.pillBtns.forEach(b=>b.classList.toggle('active',b.dataset.filter===state.currentFilter));
+  els.statusPillBtns.forEach(b=>b.classList.toggle('active',b.dataset.statusFilter===state.currentStatusFilter));
+}
+els.searchInput.addEventListener('input',e=>{state.searchTerm=e.target.value;saveManagerContext();renderTable();});
 els.pillBtns.forEach(btn=>btn.addEventListener('click',()=>{
   els.pillBtns.forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   state.currentFilter=btn.dataset.filter;
+  saveManagerContext();
   renderTable();
   updateCounts();
 }));
@@ -1471,6 +1497,7 @@ els.statusPillBtns.forEach(btn=>btn.addEventListener('click',()=>{
   els.statusPillBtns.forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   state.currentStatusFilter=btn.dataset.statusFilter;
+  saveManagerContext();
   renderTable();
 }));
 document.getElementById('statusProgress').addEventListener('click',()=>updateSelectedTicketStatus('En cours'));

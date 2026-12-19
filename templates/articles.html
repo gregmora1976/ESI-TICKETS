@@ -210,6 +210,11 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
 <script>
 const q=document.getElementById('q'),typeFilter=document.getElementById('typeFilter'),body=document.getElementById('body'),empty=document.getElementById('empty'),info=document.getElementById('info');
 let currentRows=[];
+const articlesNav=window.ESINavigation?.readContext('list')||{};
+if(typeof articlesNav.search==='string')q.value=articlesNav.search;
+if([...typeFilter.options].some(o=>o.value===articlesNav.type))typeFilter.value=articlesNav.type;
+const articleScroll=document.querySelector('.tablewrap');
+function saveArticlesContext(){window.ESINavigation?.writeContext('list',{search:q.value,type:typeFilter.value,sortKey:articleSortState.key,sortDirection:articleSortState.direction,scrollTop:articleScroll.scrollTop,scrollLeft:articleScroll.scrollLeft});}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function articleType(a){const c=String((a&&a.categorie_metier)||'').trim().toUpperCase();if(['ARTICLE','PRE-PACKING','PACKING'].includes(c))return c;return String((a&&a.type_objet)||'PRODUIT').trim().toUpperCase()==='CONTENANT'?'PRE-PACKING':'ARTICLE'}
 function prePackingTypeLabel(v){return String(v||'').trim()==='Caisse bois'?'Packing bois':String(v||'').trim()}
@@ -262,6 +267,7 @@ function dossierAuto(a){
 const articleSortHeaders=[...document.querySelectorAll('.tablewrap thead th[data-sort]')];
 const articleSortCollator=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
 let articleSortState={key:'esi',direction:-1};
+if(articleSortHeaders.some(h=>h.dataset.sort===articlesNav.sortKey)&&[1,-1].includes(articlesNav.sortDirection))articleSortState={key:articlesNav.sortKey,direction:articlesNav.sortDirection};
 
 function sortText(value){
   const v=String(value??'').trim();
@@ -340,10 +346,15 @@ for(const th of articleSortHeaders){
     const key=th.dataset.sort;
     articleSortState={key,direction:articleSortState.key===key?-articleSortState.direction:1};
     applyArticleSort();
+    saveArticlesContext();
   });
 }
+let navScrollTimer;
+articleScroll.addEventListener('scroll',()=>{clearTimeout(navScrollTimer);navScrollTimer=setTimeout(saveArticlesContext,150);},{passive:true});
+window.addEventListener('pagehide',saveArticlesContext);
 
 async function load(){
+  saveArticlesContext();
   info.textContent='Recherche…';
   try{
     let url='/api/articles?q='+encodeURIComponent(q.value.trim())+'&limit=500';
@@ -578,7 +589,7 @@ function resetArticlePhotoDraft(){
   if(articleDetailState.previewUrl){try{URL.revokeObjectURL(articleDetailState.previewUrl)}catch(e){}}
   articleDetailState.photoFile=null;articleDetailState.removePhoto=false;articleDetailState.previewUrl='';
 }
-function closeArticleModal(){resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
+function closeArticleModal(){if(!document.getElementById('articleModalBackdrop').classList.contains('open'))return;window.ESINavigation?.clearParam('esi_id');resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
 function articlePhotoUrl(a){
   const raw=a&&typeof a.raw_json==='object'&&a.raw_json?a.raw_json:{};
   return String(a.photo_url||a.photo||raw.photo_url||raw.photo||raw.image_url||'').trim();
@@ -864,7 +875,7 @@ document.getElementById('articleModalClose').onclick=closeArticleModal;document.
 // Chargement direct de la Base Articles.
 // Les Packings historiques ne sont plus resynchronisés à chaque ouverture :
 // le bouton « Synchroniser l’existant » reste disponible pour cette opération ponctuelle.
-load();
+load().then(()=>{articleScroll.scrollTop=Math.max(0,Number(articlesNav.scrollTop)||0);articleScroll.scrollLeft=Math.max(0,Number(articlesNav.scrollLeft)||0);});
 const initialPackingId=new URLSearchParams(location.search).get('esi_id');if(initialPackingId&&/^ESI-?\d+$/i.test(initialPackingId))openArticleDetail(initialPackingId);
 </script>
 </body>
