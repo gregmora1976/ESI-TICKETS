@@ -120,6 +120,46 @@ class NavAuthMatrix(unittest.TestCase):
         self.assertEqual(self.check('AGENT_PYMO','/agent-pymo/api/articles',user_required=True)[1],403)
 
 
+class NavTrelloResponseTests(unittest.TestCase):
+    """Exécute le vrai after_request avec des requêtes/réponses fictives, sans Trello."""
+    def run_response(self, role='ADMIN', path='/agent-pymo/trello', method='POST', status=200, mimetype='text/html', csrf='fixture', streamed=False):
+        import ast
+        from pathlib import Path
+        from types import SimpleNamespace
+        tree = ast.parse(Path(__file__).with_name('esi_navigation.py').read_text())
+        tree.body = [node for node in tree.body if not (isinstance(node, ast.ImportFrom) and node.module == 'flask')]
+        req = SimpleNamespace(path=path, method=method, referrer='https://audit.local/agent-pymo', host='audit.local')
+        env = dict(request=req, g=SimpleNamespace(esi_user={'profil':role} if role else None), session={'esi_csrf':csrf})
+        exec(compile(tree,'esi_navigation.py','exec'),env)
+        class App:
+            def after_request(self,handler): self.handler=handler; return handler
+        class Response:
+            def __init__(self):
+                self.status_code=status; self.mimetype=mimetype; self.direct_passthrough=False; self.is_streamed=streamed
+                self.headers={}; self.data='<html><head></head><body><main>Résultat fictif Trello</main></body></html>'
+            def get_data(self,as_text=False): return self.data
+            def set_data(self,text): self.data=text
+        app=App(); env['register_navigation'](app)
+        return app.handler(Response())
+
+    def test_diagnostic_result_success_and_error(self):
+        for status in (200,503):
+            with self.subTest(status=status):
+                r=self.run_response(status=status)
+                self.assertEqual(r.status_code,status)
+                self.assertIn('id="esi-shell"',r.data)
+                self.assertIn('Résultat fictif Trello',r.data)
+                self.assertIn('href="/agent-pymo"',r.data)
+                self.assertEqual(r.headers.get('Cache-Control'),'private, no-store')
+
+    def test_post_restriction_not_broadened(self):
+        for params in ({'role':'AGENT_PYMO'},{'role':None},{'csrf':''},{'path':'/agent-pymo/action/colisage'},{'status':403},{'mimetype':'application/json'},{'streamed':True}):
+            with self.subTest(params=params): self.assertNotIn('id="esi-shell"',self.run_response(**params).data)
+
+    def test_get_remains_supported(self):
+        self.assertIn('id="esi-shell"',self.run_response(method='GET').data)
+
+
 @unittest.skipUnless(Flask, "Flask non disponible dans cet environnement")
 class NavFlaskTests(unittest.TestCase):
     def setUp(self):

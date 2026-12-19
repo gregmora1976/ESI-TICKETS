@@ -139,13 +139,18 @@ def register_navigation(app):
         user = getattr(g, "esi_user", None) or {}
         role = user.get("profil")
         csrf = session.get("esi_csrf", "")
+        # Le diagnostic Trello est une lecture seule qui renvoie directement une
+        # page HTML après POST. Conserver la barre même si Trello est indisponible.
+        trello_result = (role == "ADMIN" and path == "/agent-pymo/trello"
+                         and request.method == "POST" and response.status_code in (200, 503))
         # Les pages de connexion, QR publics, documents, aperçu client et scanner
         # ont une navigation spécifique. Ne pas injecter d'identité sur ces pages.
         if (role not in LABELS or not csrf or path == "/operateur"
                 or inside(path, "/client-pymo") or path.startswith(("/article/", "/pre-packing/", "/colis/"))
-                or request.method not in ("GET", "HEAD")
-                or response.status_code not in (200, 403, 404) or response.mimetype != "text/html"
-                or (response.status_code == 200 and (response.direct_passthrough or response.is_streamed))
+                or (request.method not in ("GET", "HEAD") and not trello_result)
+                or (response.status_code not in (200, 403, 404) and not trello_result)
+                or response.mimetype != "text/html"
+                or (response.status_code in (200, 503) and (response.direct_passthrough or response.is_streamed))
                 or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
             return response
         # Ne modifier que les écrans métier internes. En cas de refus d'accès HTML,
