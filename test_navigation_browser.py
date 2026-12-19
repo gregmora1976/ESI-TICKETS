@@ -69,14 +69,18 @@ def browser_checks():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         for role,width,height,paths in SCENARIOS:
-            ctx=browser.new_context(viewport={'width':width,'height':height});page=ctx.new_page();expired=[False]
+            ctx=browser.new_context(viewport={'width':width,'height':height});page=ctx.new_page();expired=[False];logout_requests=[]
             def intercept(route):
                 request=route.request;u=urlsplit(request.url);path=u.path
                 if u.hostname!='audit.local':return route.abort()
                 if path.startswith('/static/'):
                     file=next((base/path.lstrip('/') for base in (ROOT,BASE,ORIGINAL) if (base/path.lstrip('/')).is_file()),None)
                     return route.fulfill(path=file,content_type=guess_type(str(file))[0] or 'application/octet-stream') if file else route.fulfill(status=404,body='fixture')
-                if path=='/logout':return route.fulfill(status=302,headers={'Location':'/login'})
+                if path=='/logout':
+                    logout_requests.append((request.method,request.post_data or ''))
+                    # Interception locale : vérifier le POST. La vraie redirection et
+                    # l'effacement de session font l'objet d'un test Flask distinct.
+                    return route.fulfill(content_type='text/html',body='<html><h1>Déconnexion fictive</h1></html>')
                 if path=='/login':return route.fulfill(content_type='text/html',body='<html><h1>Connexion fictive</h1></html>')
                 if path in TEMPLATES:return route.fulfill(content_type='text/html',body=render(role,path,request.headers.get('referer','')))
                 if '/api/' in path:
@@ -100,10 +104,16 @@ def browser_checks():
                 # Mesure du débordement de la page : diagnostic, pas de fausse validation des tableaux larges.
                 overflow=page.evaluate('document.documentElement.scrollWidth - innerWidth')
                 if overflow>2:layout_notes.append((role,path,width,overflow))
-                nav.locator('.esi-shell-home').click();page.wait_for_url('**'+NAV['home_for'](role))
+                if path!=NAV['home_for'](role):
+                    back=nav.locator('.esi-shell-back');target=back.get_attribute('href');back.click();page.wait_for_url('**'+target)
+                if urlsplit(page.url).path!='/operateur':
+                    page.locator('#esi-shell .esi-shell-home').click();page.wait_for_url('**'+NAV['home_for'](role))
+                print(f'OK navigation {role} {width} {path}',flush=True)
             if role!='OPERATEUR':
                 expired[0]=True;page.evaluate("fetch('/api/esi/me').then(r=>r.status)");page.locator('#esi-shell-expired').wait_for(state='visible')
-                page.locator('#esi-shell-logout button').click();page.wait_for_url('**/login')
+                page.locator('#esi-shell-logout button').click();page.wait_for_url('**/logout',timeout=8000)
+                assert logout_requests and logout_requests[-1][0]=='POST' and 'csrf=fixture-' in logout_requests[-1][1],(role,logout_requests)
+                assert page.get_by_text('Déconnexion fictive').is_visible()
             ctx.close()
         browser.close()
     print(f'{count} pages naviguées sur Chromium (six profils, trois formats). Débordements relevés : {layout_notes}',flush=True)

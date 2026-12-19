@@ -159,5 +159,26 @@ class NavFlaskTests(unittest.TestCase):
         self.assertIn(b'id="esi-shell"', r.data)
 
 
+@unittest.skipUnless(Flask, "Flask non disponible dans cet environnement")
+class NavLogoutFlaskTests(unittest.TestCase):
+    def test_real_logout(self):
+        from unittest.mock import patch
+        import esi_auth
+        app=Flask(__name__)
+        with patch.object(esi_auth,'AUTH_ENABLED',True), patch.dict('os.environ',{'ESI_SESSION_SECRET':'test-fixture-no-production-secret-0000'}):
+            esi_auth.register_security(app,lambda *a,**kw:[],lambda *_:None)
+            register_navigation(app)
+            client=app.test_client()
+            with client.session_transaction() as s:
+                s['esi_uid']='fixture';s['esi_csrf']='fixture-csrf'
+            denied=client.post('/logout',data={'csrf':'wrong'})
+            self.assertEqual(denied.status_code,403)
+            with client.session_transaction() as s:self.assertEqual(s['esi_uid'],'fixture')
+            done=client.post('/logout',data={'csrf':'fixture-csrf'})
+            self.assertEqual(done.status_code,302)
+            self.assertEqual(done.headers['Location'],'/login')
+            with client.session_transaction() as s:self.assertNotIn('esi_uid',s);self.assertNotIn('esi_csrf',s)
+
+
 if __name__ == "__main__":
     unittest.main()
