@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import quote
 import json, hmac, secrets, uuid, re
-from flask import Blueprint, abort, current_app, g, jsonify, render_template, redirect, request, session, url_for
+from flask import Blueprint, abort, current_app, g, jsonify, render_template, redirect, request, session, url_for, flash, get_flashed_messages
 from pymo_scope import clean, is_pymo, norm, first, obj, matches_ticket, ticket_summary, agenda_key, valid_date
 
 bp = Blueprint('agent_pymo', __name__, url_prefix='/agent-pymo')
@@ -24,6 +24,8 @@ def error(msg, status=400): return jsonify(ok=False,error=msg),status
 
 @bp.before_request
 def guard():
+    # Le webhook seul est protégé par signature, et non par session/CSRF.
+    if request.endpoint=='agent_pymo.trello_webhook' and request.method in ('HEAD','POST'): return None
     if not getattr(g,'esi_user',None) or user().get('profil') not in ROLES: abort(403)
     if request.method not in ('GET','HEAD','OPTIONS'):
         supplied=request.headers.get('X-ESI-CSRF') or request.form.get('csrf') or ''
@@ -124,7 +126,8 @@ def home():
     except Exception:
         current_app.logger.exception('Actions Agent PYMO indisponibles')
         tasks=[]; tasks_error=True
-    return page(view='home',arrivals=arrivals,pickups=pickups,recent=recent,tasks=tasks,planning_error=planning_error,tasks_error=tasks_error)
+    from pymo_trello_workflow import enabled as trello_enabled
+    return page(view='home',arrivals=arrivals,pickups=pickups,recent=recent,tasks=tasks,planning_error=planning_error,tasks_error=tasks_error,trello_work_enabled=trello_enabled())
 
 @bp.route('/trello', methods=['GET', 'POST'])
 def trello_diagnostic():
@@ -146,6 +149,108 @@ def trello_diagnostic():
             message='Diagnostic Trello indisponible. Réessayez dans quelques instants.'
             status=503
     return page(view='trello',trello_config=config,trello_preview=preview,trello_error=message),status
+
+def trello_role():
+    if user().get('profil') not in ('ADMIN','AGENT_PYMO'): abort(403)
+    from pymo_trello_workflow import enabled
+    if not enabled(): abort(403)
+
+@bp.get('/trello/demandes')
+def trello_work():
+    trello_role()
+    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook
+    cards=[]; load_error=False; overflow=False; hook_state=None
+    try:
+        common='select=*&'+board_filter()
+        cards=db('GET',TABLE,common+'&status=in.(a_faire,en_cours)&order=priority.desc,due_at.asc.nullslast,ticket_no.asc&limit=501',timeout=6) or []
+        overflow=len(cards)>500;cards=cards[:500]
+        cards.extend(db('GET',TABLE,common+'&status=eq.termine&order=updated_at.desc&limit=50',timeout=6) or [])
+        if user().get('profil')=='ADMIN':
+            hooks=db('GET',HOOK_TABLE,'select=registration_state,registration_error,callback_url&limit=10',timeout=6) or []
+            from pymo_trello_workflow import callback_url
+            try:hook_state=next((x for x in hooks if x.get('callback_url')==callback_url()),None)
+            except Exception:hook_state=None
+    except Exception:
+        load_error=True
+    selected=clean(request.args.get('tab'))
+    if selected not in STATUS_LABEL:selected='a_faire'
+    counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
+    return page(view='trello_work',trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
+
+@bp.get('/trello/demandes/nouvelles')
+def trello_new():
+    trello_role()
+    from pymo_trello_workflow import TABLE,board_filter
+    try:
+        after=max(0,min(int(request.args.get('after','0')),2**63-1))
+        found=db('GET',TABLE,'select=ticket_no&'+board_filter()+'&status=eq.a_faire&ticket_no=gt.'+str(after)+'&limit=1',timeout=6) or []
+        return jsonify(new=bool(found))
+    except Exception:return jsonify(new=False),503
+
+@bp.post('/trello/demandes/importer')
+def trello_import():
+    trello_role()
+    from pymo_trello_workflow import Gateway,ingest,TrelloError
+    try:
+        _,records,errors=Gateway().read_active();ingest(db,records)
+        flash(f'{len(records)} demande(s) lue(s), nouveaux tickets créés sans doublon.'+(' Attention : lecture partielle, '+str(len(errors))+' colonne(s) à vérifier.' if errors else ''),'warning' if errors else 'ok')
+    except TrelloError as e:flash(str(e),'warning')
+    except Exception:flash('Import non confirmé. Vérifiez la migration Supabase.','warning')
+    return redirect(url_for('agent_pymo.trello_work',tab=request.form.get('tab','a_faire')))
+
+@bp.post('/trello/demandes/<card_id>/agir')
+def trello_act(card_id):
+    trello_role()
+    from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError
+    action=clean(request.form.get('action')); tab=clean(request.form.get('tab'))
+    try:
+        if not get_entry(db,card_id):
+            flash('Demande inconnue.','warning');return redirect(url_for('agent_pymo.trello_work',tab=tab))
+        revision=int(request.form.get('revision','-1'))
+        if action=='qualify':
+            qualified(db,card_id,clean(request.form.get('kind')),revision);flash('Type de demande enregistré.','ok')
+        elif action=='advance':
+            row=transition(db,card_id,clean(request.form.get('status')),revision,fullname())
+            ok=sync_entry(db,card_id)
+            flash('Statut ESI enregistré et carte Trello actualisée.' if ok else 'Statut ESI enregistré. Trello reste à resynchroniser.','ok' if ok else 'warning')
+        elif action=='retry':
+            ok=sync_entry(db,card_id);flash('Carte Trello resynchronisée.' if ok else 'Trello non confirmé. Réessayez.','ok' if ok else 'warning')
+        else:abort(400)
+    except (ValueError,TrelloError) as e:flash(str(e) if isinstance(e,TrelloError) else 'Données invalides.','warning')
+    except Exception:flash('Action non confirmée. Actualisez pour vérifier le statut ESI.','warning')
+    return redirect(url_for('agent_pymo.trello_work',tab=tab))
+
+@bp.post('/trello/webhook/installer')
+def trello_install_hook():
+    trello_role()
+    if user().get('profil')!='ADMIN':abort(403)
+    from pymo_trello_workflow import prepare_registration,perform_registration,TrelloError
+    try:
+        from threading import Thread
+        fn=ns()['supabase_rest_request']
+        claim=prepare_registration(fn)
+        if claim:
+            Thread(target=perform_registration,args=(fn,claim),daemon=True).start()
+            flash('Installation lancée. Actualisez cette page dans quelques secondes pour vérifier le statut.','ok')
+        else:flash('Un webhook a déjà été enregistré pour PYMO.','ok')
+    except TrelloError as e:flash(str(e),'warning')
+    except Exception:flash('Installation non confirmée. Vérifiez les paramètres et la table de suivi.','warning')
+    return redirect(url_for('agent_pymo.trello_work'))
+
+@bp.route('/trello/webhook',methods=['HEAD','POST'])
+def trello_webhook():
+    from pymo_trello_workflow import enabled,verify_hook,webhook_event
+    if request.method=='HEAD':return '',200
+    if not enabled():return '',200
+    if request.content_length is not None and request.content_length>262144:return '',413
+    body=request.stream.read(262145)
+    if len(body)>262144:return '',413
+    if not verify_hook(body,request.headers.get('X-Trello-Webhook','')):return '',403
+    try:
+        data=json.loads(body);webhook_event(db,data)
+    except (ValueError,TypeError):return '',400
+    except Exception:return '',503  # Trello pourra réessayer; aucune clé ou réponse brute journalisée.
+    return '',200
 
 @bp.get('/avis/<ticket_id>')
 def detail(ticket_id):
@@ -558,4 +663,6 @@ def arrival_validate(ticket_id):
 
 def register_agent_pymo(app, namespace):
     app.extensions['agent_pymo_ns']=namespace
+    from trello_pymo import due_label
+    app.add_template_filter(due_label,'trello_due')
     app.register_blueprint(bp)

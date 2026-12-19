@@ -72,6 +72,9 @@ def register_security(app, db_request, load_ticket):
     def auth_before_request():
         if not AUTH_ENABLED: return None
         path = request.path
+        # Webhook Trello: route unique, authentifiée par signature HMAC dans le blueprint.
+        if path == '/agent-pymo/trello/webhook' and request.method in ('HEAD','POST'):
+            return None
         if path.startswith('/static/') or path in ('/login','/logout','/healthz','/initialiser-admin','/premiere-connexion','/demander-acces'):
             return None
         # Les QR codes existants portent une signature verifiee par la route.

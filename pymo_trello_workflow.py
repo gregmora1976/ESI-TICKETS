@@ -1,0 +1,232 @@
+"""Demandes Trello PYMO. Le statut métier est exclusivement piloté par ESI.
+Pas de création physique de réception/sortie, pas de modification des stocks.
+"""
+import base64, hashlib, hmac, json, os, re, time
+from datetime import datetime, timezone, timedelta
+from urllib.parse import quote, urlsplit, urlencode
+from urllib.request import Request
+from urllib.error import HTTPError, URLError
+from trello_pymo import (ReadOnlyTrello, TrelloError, API, MAX_BODY, ACTIVE, EXCLUDED,
+                         valid_id, safe_board_id, normalized, brief, project_card, rows)
+
+TABLE='esi_pymo_trello_demands'
+HOOK_TABLE='esi_pymo_trello_webhooks'
+KINDS=('À qualifier','Manutention','Inventaire','Constat','Réception','Enlèvement','Emballage','Déballage','Colisage','Réétiquetage','Autre')
+TRANSITIONS={'a_faire':'en_cours','en_cours':'termine'}
+STATUS_LABEL={'a_faire':'À faire','en_cours':'En cours','termine':'Terminé'}
+NEXT_LIST={'en_cours':'manutentions en cours','termine':'manutentions terminees'}
+
+def enabled(env=None):
+    return str((os.environ if env is None else env).get('TRELLO_ENABLED','false')).strip().lower()=='true'
+
+def callback_url(env=None):
+    env=os.environ if env is None else env
+    url=str(env.get('TRELLO_WEBHOOK_URL','')).strip()
+    u=urlsplit(url)
+    if u.scheme!='https' or not u.hostname or u.username or u.password or u.query or u.fragment or u.path!='/agent-pymo/trello/webhook':
+        raise TrelloError('TRELLO_WEBHOOK_URL doit être une URL HTTPS exacte vers /agent-pymo/trello/webhook.')
+    return url
+
+def verify_hook(body, signature, env=None):
+    env=os.environ if env is None else env
+    secret=str(env.get('TRELLO_API_SECRET','')).strip()
+    if not secret or not isinstance(signature,str) or not re.fullmatch(r'[A-Za-z0-9+/]{27}=',signature):return False
+    try: callback=callback_url(env)
+    except TrelloError:return False
+    value=base64.b64encode(hmac.new(secret.encode(),body+callback.encode(),hashlib.sha1).digest()).decode('ascii')
+    return hmac.compare_digest(value,signature)
+
+def board_key():
+    value=str(os.environ.get('TRELLO_BOARD_ID','')).strip()
+    if not safe_board_id(value):raise TrelloError('Identifiant du tableau PYMO manquant ou invalide.')
+    return value
+
+def board_filter():return 'board_key=eq.'+board_key()
+
+def utcnow():return datetime.now(timezone.utc).isoformat()
+def safe_due(value):
+    if not isinstance(value,str):return None
+    try:
+        d=datetime.fromisoformat(value.replace('Z','+00:00'))
+        return d.isoformat() if d.tzinfo else None
+    except (ValueError,OverflowError):return None
+
+def classify(list_name,title,desc):
+    n=normalized(list_name)
+    if n=='avis d arrivee':return 'Réception'
+    if n=='depart enlevement client fournisseur dhl':return 'Enlèvement'
+    if n=='etiquettes a changer':return 'Réétiquetage'
+    words=normalized(title+' '+desc).split()
+    tags=[]
+    for key,label in [('inventaire','Inventaire'),('constat','Constat'),('colisage','Colisage'),('emballage','Emballage'),('deballage','Déballage'),('etiquette','Réétiquetage'),('manutention','Manutention')]:
+        if key in words or key+'s' in words:tags.append(label)
+    return tags[0] if len(tags)==1 else 'À qualifier'
+
+def record(card,col,board,key):
+    if not valid_id(card.get('id')) or card.get('idBoard')!=board or card.get('idList')!=col.get('id') or card.get('closed') is not False:return None
+    display=project_card(card)
+    title=brief(card.get('name'),240) or '(Sans titre)'
+    desc=brief(card.get('desc'),4000)
+    labels=display['labels']; labs=set(normalized(x) for x in labels)
+    return dict(card_id=card['id'],board_id=board,board_key=key,title=title,description=desc,kind=classify(col['name'],title,desc),source_list=brief(col['name'],160),source_list_id=col['id'],observed_list_id=col['id'],card_url=display['url'],references_detected=display['references'],labels=labels,priority=2 if 'urgent' in labs else 1 if 'important' in labs else 0,due_at=safe_due(card.get('due')),attachment_count=display['attachments'])
+
+class Gateway(ReadOnlyTrello):
+    """Écrit uniquement un idList vérifié ou enregistre un webhook explicite."""
+    def context(self):
+        b=self._get('/boards/'+self.board_id,{'fields':'name,closed,shortLink'})
+        if not isinstance(b,dict) or not valid_id(b.get('id')) or b.get('closed') is not False or normalized(b.get('name'))!='pymo' or (self.board_id.lower()!=b['id'].lower() and self.board_id!=b.get('shortLink')):raise TrelloError('Tableau PYMO non confirmé.')
+        bid=b['id']; allcols=rows(self._get('/boards/'+bid+'/lists',{'filter':'open','fields':'name,closed,idBoard'}))
+        cols=[c for c in allcols if c.get('closed') is False and valid_id(c.get('id')) and c.get('idBoard')==bid]
+        return bid,cols
+    def _write(self,method,path,params):
+        # Path construit exclusivement par move/register. Pas de token dans URL, ni redirection.
+        url=API+path+('?' + urlencode(params) if method=='POST' else '')
+        req=Request(url,method=method,data=b'' if method=='POST' else json.dumps(params).encode(),headers={'Authorization':self._auth,'Content-Type':'application/json','Accept':'application/json'})
+        try:
+            with self._opener.open(req,timeout=5) as response:
+                data=response.read(MAX_BODY+1)
+                if len(data)>MAX_BODY:raise TrelloError('Réponse Trello trop volumineuse.')
+                return json.loads(data)
+        except HTTPError as exc:
+            code=exc.code;exc.close()
+            raise TrelloError(f'Trello a refusé la mise à jour (HTTP {code}).') from None
+        except (URLError,TimeoutError,OSError,ValueError):raise TrelloError('Mise à jour Trello non confirmée. Réessayez.') from None
+    def read_active(self):
+        bid,cols=self.context(); out=[];errors=[];known=set()
+        for col in cols:
+            name=normalized(col.get('name'))
+            if name not in ACTIVE:continue
+            if name in known:errors.append('Colonne en double : '+brief(col['name'],120));continue
+            known.add(name)
+            try:
+                cards=rows(self._get('/lists/'+col['id']+'/cards'))
+                if len(cards)>200:raise TrelloError('Plus de 200 cartes, import de cette colonne suspendu.')
+                for card in cards:
+                    item=record(card,col,bid,self.board_id)
+                    if item:out.append(item)
+            except TrelloError as e:errors.append(brief(col['name'],100)+' : '+str(e))
+        unique={x['card_id']:x for x in out}
+        return bid,list(unique.values()),errors
+    def read_one(self,card_id,model_id):
+        if not valid_id(card_id) or not valid_id(model_id):return None,None
+        bid,cols=self.context()
+        if bid!=model_id:return None,None
+        card=self._get('/cards/'+card_id,{'fields':'id,name,desc,idBoard,idList,closed,shortLink,labels,due,badges'})
+        if not isinstance(card,dict) or card.get('id')!=card_id or card.get('idBoard')!=bid:return None,None
+        col=next((x for x in cols if x['id']==card.get('idList')),None)
+        if not col or card.get('closed') is not False:return card,None
+        return card,record(card,col,bid,self.board_id) if normalized(col.get('name')) in ACTIVE else None
+    def move(self,entry):
+        bid,cols=self.context();cid=entry['card_id']
+        if bid!=entry['board_id'] or not valid_id(cid):raise TrelloError('Demande hors tableau PYMO.')
+        if entry['status']=='a_faire': targets=[c for c in cols if c['id']==entry['source_list_id'] and normalized(c.get('name')) in ACTIVE]
+        else: targets=[c for c in cols if normalized(c.get('name'))==NEXT_LIST.get(entry['status'])]
+        if len(targets)!=1:raise TrelloError('Colonne Trello de destination introuvable ou ambiguë.')
+        target=targets[0]['id']; actual=self._get('/cards/'+cid,{'fields':'id,idBoard,idList,closed'})
+        if not isinstance(actual,dict) or actual.get('id')!=cid or actual.get('idBoard')!=bid or actual.get('closed') is not False:raise TrelloError('Carte absente, archivée ou hors tableau. Statut ESI conservé.')
+        if actual.get('idList')!=target:
+            result=self._write('PUT','/cards/'+cid,{'idList':target})
+            if not isinstance(result,dict) or result.get('id')!=cid or result.get('idList')!=target:raise TrelloError('Déplacement Trello non confirmé.')
+        return target
+    def register(self,bid,url):
+        actual,_=self.context()
+        if actual!=bid or url!=callback_url():raise TrelloError('Configuration du webhook invalide.')
+        value=self._write('POST','/webhooks/',{'idModel':bid,'callbackURL':url,'description':'ESI-TICKETS PYMO'})
+        if not isinstance(value,dict) or not valid_id(value.get('id')) or value.get('idModel')!=bid or value.get('callbackURL')!=url:raise TrelloError('Création du webhook non confirmée.')
+        return value['id']
+
+def get_entry(db,cid):
+    if not valid_id(cid):return None
+    found=db('GET',TABLE,'select=*&card_id=eq.'+cid+'&'+board_filter()+'&limit=1',timeout=6) or []
+    return found[0] if found else None
+
+def ingest(db,records):
+    if records:db('POST','rpc/esi_pymo_trello_intake','',{'p_cards':records},timeout=10)
+
+def patch(db,cid,query,payload):
+    return db('PATCH',TABLE,'card_id=eq.'+cid+'&'+board_filter()+'&'+query,payload,prefer='return=representation',timeout=6) or []
+
+def transition(db,cid,expected,revision,agent):
+    if expected not in TRANSITIONS:raise TrelloError('Transition non autorisée.')
+    row=get_entry(db,cid)
+    if not row or row.get('status')!=expected or row.get('revision')!=revision:raise TrelloError('Cette demande a déjà changé. Actualisez la page.')
+    if row.get('sync_state')=='sending':raise TrelloError('Synchronisation en cours. Réessayez dans quelques instants.')
+    target=TRANSITIONS[expected]
+    result=patch(db,cid,f'status=eq.{expected}&revision=eq.{revision}&sync_state=neq.sending',{'status':target,'revision':revision+1,'agent_name':agent[:150],'updated_at':utcnow(),'sync_state':'pending','sync_error':''})
+    if not result:raise TrelloError('Cette demande a déjà changé. Actualisez la page.')
+    return result[0]
+
+def sync_entry(db,cid,gateway_factory=Gateway):
+    row=get_entry(db,cid)
+    if not row:raise TrelloError('Demande inconnue.')
+    state=row.get('sync_state'); revision=row['revision']
+    if state=='sending':
+        started=safe_due(row.get('sync_started_at'))
+        if not started or datetime.fromisoformat(started)>datetime.now(timezone.utc)-timedelta(minutes=2):raise TrelloError('Synchronisation déjà en cours.')
+        condition='sync_state=eq.sending&sync_started_at=eq.'+quote(row['sync_started_at'],safe='')
+    else:condition='sync_state=eq.'+state
+    stamp=utcnow()
+    claimed=patch(db,cid,f'revision=eq.{revision}&'+condition,{'sync_state':'sending','sync_started_at':stamp})
+    if not claimed:raise TrelloError('Demande modifiée par un autre agent.')
+    query=f'revision=eq.{revision}&sync_state=eq.sending&sync_started_at=eq.'+quote(stamp,safe='')
+    try:
+        target=gateway_factory().move(claimed[0])
+    except Exception:
+        patch(db,cid,query,{'sync_state':'error','sync_error':'Trello non confirmé. Réessayer.'})
+        return False
+    result=patch(db,cid,query,{'sync_state':'synced','synced_list_id':target,'observed_list_id':target,'sync_error':''})
+    return bool(result)
+
+def qualified(db,cid,new_kind,revision):
+    if new_kind not in KINDS:raise TrelloError('Type de demande invalide.')
+    changed=patch(db,cid,'revision=eq.'+str(revision)+'&status=neq.termine&sync_state=neq.sending',{'kind':new_kind,'revision':revision+1,'updated_at':utcnow()})
+    if not changed:raise TrelloError('Demande modifiée ou terminée. Actualisez.')
+
+def get_hook(db,bid):
+    return (db('GET',HOOK_TABLE,'select=*&board_id=eq.'+bid+'&limit=1',timeout=6) or [None])[0]
+
+def prepare_registration(db):
+    """Claim durable; registration itself runs after the browser response.
+    Trello's callback HEAD must not wait behind the same single Gunicorn worker.
+    """
+    if not str(os.environ.get('TRELLO_API_SECRET','')).strip():raise TrelloError('TRELLO_API_SECRET manquant.')
+    url=callback_url();bid,_=Gateway().context();old=get_hook(db,bid);stamp=utcnow()
+    if old:
+        if old.get('callback_url')!=url:raise TrelloError('Un webhook existe avec une autre URL. Contactez l’administrateur.')
+        if old.get('registration_state')=='active':return None
+        started=safe_due(old.get('registration_started_at'))
+        if old.get('registration_state')=='pending' and started and datetime.fromisoformat(started)>datetime.now(timezone.utc)-timedelta(minutes=2):raise TrelloError('Installation déjà en cours. Actualisez dans quelques instants.')
+        query='board_id=eq.'+bid+'&registration_state=eq.'+old['registration_state']+'&registration_started_at=eq.'+quote(old['registration_started_at'],safe='')
+        claim=db('PATCH',HOOK_TABLE,query,{'registration_state':'pending','registration_started_at':stamp,'registration_error':''},prefer='return=representation',timeout=6) or []
+    else:
+        claim=db('POST',HOOK_TABLE,'on_conflict=board_id',[{'board_id':bid,'callback_url':url,'registration_started_at':stamp}],prefer='resolution=ignore-duplicates,return=representation',timeout=6) or []
+    if not claim:raise TrelloError('Installation déjà en cours. Actualisez.')
+    return bid,url,stamp
+
+def perform_registration(db,claim):
+    bid,url,stamp=claim
+    query='board_id=eq.'+bid+'&registration_state=eq.pending&registration_started_at=eq.'+quote(stamp,safe='')
+    try:
+        hid=Gateway().register(bid,url)
+        db('PATCH',HOOK_TABLE,query,{'webhook_id':hid,'registration_state':'active','registered_at':utcnow(),'registration_error':''},timeout=6)
+    except Exception:
+        try:db('PATCH',HOOK_TABLE,query,{'registration_state':'error','registration_error':'Installation du webhook non confirmée. Vérifiez URL/API et réessayez.'},timeout=6)
+        except Exception:pass
+
+def webhook_event(db,data,gateway_factory=Gateway):
+    # Aucun changement de statut ESI issu du webhook, même pour updateCard.idList.
+    if not isinstance(data,dict):return
+    action=data.get('action') or {}; model=data.get('model') or {}
+    if not isinstance(action,dict) or not isinstance(model,dict):return
+    if action.get('type') not in ('createCard','copyCard','updateCard','addLabelToCard','removeLabelFromCard','addAttachmentToCard','deleteAttachmentFromCard'):return
+    details=action.get('data') or {}; raw=details.get('card') or {} if isinstance(details,dict) else {}
+    cid=raw.get('id') if isinstance(raw,dict) else None;bid=model.get('id')
+    if not valid_id(cid) or not valid_id(bid):return
+    hook=get_hook(db,bid)
+    if not hook or hook.get('registration_state')!='active':return
+    card,item=gateway_factory().read_one(cid,bid)
+    if item:ingest(db,[item])
+    elif card:
+        entry=get_entry(db,cid)
+        if entry and entry.get('board_id')==bid and valid_id(card.get('idList')):
+            patch(db,cid,'board_id=eq.'+bid,{'observed_list_id':card['idList'],'last_seen_at':utcnow()})

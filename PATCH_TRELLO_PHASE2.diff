@@ -1,0 +1,184 @@
+--- a/agent_pymo.py
++++ b/agent_pymo.py
+@@ -3,7 +3,7 @@
+ from zoneinfo import ZoneInfo
+ from urllib.parse import quote
+ import json, hmac, secrets, uuid, re
+-from flask import Blueprint, abort, current_app, g, jsonify, render_template, redirect, request, session, url_for
++from flask import Blueprint, abort, current_app, g, jsonify, render_template, redirect, request, session, url_for, flash, get_flashed_messages
+ from pymo_scope import clean, is_pymo, norm, first, obj, matches_ticket, ticket_summary, agenda_key, valid_date
+ 
+ bp = Blueprint('agent_pymo', __name__, url_prefix='/agent-pymo')
+@@ -24,6 +24,8 @@
+ 
+ @bp.before_request
+ def guard():
++    # Le webhook seul est protégé par signature, et non par session/CSRF.
++    if request.endpoint=='agent_pymo.trello_webhook' and request.method in ('HEAD','POST'): return None
+     if not getattr(g,'esi_user',None) or user().get('profil') not in ROLES: abort(403)
+     if request.method not in ('GET','HEAD','OPTIONS'):
+         supplied=request.headers.get('X-ESI-CSRF') or request.form.get('csrf') or ''
+@@ -124,7 +126,8 @@
+     except Exception:
+         current_app.logger.exception('Actions Agent PYMO indisponibles')
+         tasks=[]; tasks_error=True
+-    return page(view='home',arrivals=arrivals,pickups=pickups,recent=recent,tasks=tasks,planning_error=planning_error,tasks_error=tasks_error)
++    from pymo_trello_workflow import enabled as trello_enabled
++    return page(view='home',arrivals=arrivals,pickups=pickups,recent=recent,tasks=tasks,planning_error=planning_error,tasks_error=tasks_error,trello_work_enabled=trello_enabled())
+ 
+ @bp.route('/trello', methods=['GET', 'POST'])
+ def trello_diagnostic():
+@@ -147,6 +150,108 @@
+             status=503
+     return page(view='trello',trello_config=config,trello_preview=preview,trello_error=message),status
+ 
++def trello_role():
++    if user().get('profil') not in ('ADMIN','AGENT_PYMO'): abort(403)
++    from pymo_trello_workflow import enabled
++    if not enabled(): abort(403)
++
++@bp.get('/trello/demandes')
++def trello_work():
++    trello_role()
++    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook
++    cards=[]; load_error=False; overflow=False; hook_state=None
++    try:
++        common='select=*&'+board_filter()
++        cards=db('GET',TABLE,common+'&status=in.(a_faire,en_cours)&order=priority.desc,due_at.asc.nullslast,ticket_no.asc&limit=501',timeout=6) or []
++        overflow=len(cards)>500;cards=cards[:500]
++        cards.extend(db('GET',TABLE,common+'&status=eq.termine&order=updated_at.desc&limit=50',timeout=6) or [])
++        if user().get('profil')=='ADMIN':
++            hooks=db('GET',HOOK_TABLE,'select=registration_state,registration_error,callback_url&limit=10',timeout=6) or []
++            from pymo_trello_workflow import callback_url
++            try:hook_state=next((x for x in hooks if x.get('callback_url')==callback_url()),None)
++            except Exception:hook_state=None
++    except Exception:
++        load_error=True
++    selected=clean(request.args.get('tab'))
++    if selected not in STATUS_LABEL:selected='a_faire'
++    counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
++    return page(view='trello_work',trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
++
++@bp.get('/trello/demandes/nouvelles')
++def trello_new():
++    trello_role()
++    from pymo_trello_workflow import TABLE,board_filter
++    try:
++        after=max(0,min(int(request.args.get('after','0')),2**63-1))
++        found=db('GET',TABLE,'select=ticket_no&'+board_filter()+'&status=eq.a_faire&ticket_no=gt.'+str(after)+'&limit=1',timeout=6) or []
++        return jsonify(new=bool(found))
++    except Exception:return jsonify(new=False),503
++
++@bp.post('/trello/demandes/importer')
++def trello_import():
++    trello_role()
++    from pymo_trello_workflow import Gateway,ingest,TrelloError
++    try:
++        _,records,errors=Gateway().read_active();ingest(db,records)
++        flash(f'{len(records)} demande(s) lue(s), nouveaux tickets créés sans doublon.'+(' Attention : lecture partielle, '+str(len(errors))+' colonne(s) à vérifier.' if errors else ''),'warning' if errors else 'ok')
++    except TrelloError as e:flash(str(e),'warning')
++    except Exception:flash('Import non confirmé. Vérifiez la migration Supabase.','warning')
++    return redirect(url_for('agent_pymo.trello_work',tab=request.form.get('tab','a_faire')))
++
++@bp.post('/trello/demandes/<card_id>/agir')
++def trello_act(card_id):
++    trello_role()
++    from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError
++    action=clean(request.form.get('action')); tab=clean(request.form.get('tab'))
++    try:
++        if not get_entry(db,card_id):
++            flash('Demande inconnue.','warning');return redirect(url_for('agent_pymo.trello_work',tab=tab))
++        revision=int(request.form.get('revision','-1'))
++        if action=='qualify':
++            qualified(db,card_id,clean(request.form.get('kind')),revision);flash('Type de demande enregistré.','ok')
++        elif action=='advance':
++            row=transition(db,card_id,clean(request.form.get('status')),revision,fullname())
++            ok=sync_entry(db,card_id)
++            flash('Statut ESI enregistré et carte Trello actualisée.' if ok else 'Statut ESI enregistré. Trello reste à resynchroniser.','ok' if ok else 'warning')
++        elif action=='retry':
++            ok=sync_entry(db,card_id);flash('Carte Trello resynchronisée.' if ok else 'Trello non confirmé. Réessayez.','ok' if ok else 'warning')
++        else:abort(400)
++    except (ValueError,TrelloError) as e:flash(str(e) if isinstance(e,TrelloError) else 'Données invalides.','warning')
++    except Exception:flash('Action non confirmée. Actualisez pour vérifier le statut ESI.','warning')
++    return redirect(url_for('agent_pymo.trello_work',tab=tab))
++
++@bp.post('/trello/webhook/installer')
++def trello_install_hook():
++    trello_role()
++    if user().get('profil')!='ADMIN':abort(403)
++    from pymo_trello_workflow import prepare_registration,perform_registration,TrelloError
++    try:
++        from threading import Thread
++        fn=ns()['supabase_rest_request']
++        claim=prepare_registration(fn)
++        if claim:
++            Thread(target=perform_registration,args=(fn,claim),daemon=True).start()
++            flash('Installation lancée. Actualisez cette page dans quelques secondes pour vérifier le statut.','ok')
++        else:flash('Un webhook a déjà été enregistré pour PYMO.','ok')
++    except TrelloError as e:flash(str(e),'warning')
++    except Exception:flash('Installation non confirmée. Vérifiez les paramètres et la table de suivi.','warning')
++    return redirect(url_for('agent_pymo.trello_work'))
++
++@bp.route('/trello/webhook',methods=['HEAD','POST'])
++def trello_webhook():
++    from pymo_trello_workflow import enabled,verify_hook,webhook_event
++    if request.method=='HEAD':return '',200
++    if not enabled():return '',200
++    if request.content_length is not None and request.content_length>262144:return '',413
++    body=request.stream.read(262145)
++    if len(body)>262144:return '',413
++    if not verify_hook(body,request.headers.get('X-Trello-Webhook','')):return '',403
++    try:
++        data=json.loads(body);webhook_event(db,data)
++    except (ValueError,TypeError):return '',400
++    except Exception:return '',503  # Trello pourra réessayer; aucune clé ou réponse brute journalisée.
++    return '',200
++
+ @bp.get('/avis/<ticket_id>')
+ def detail(ticket_id):
+     t=ns()['load_ticket'](ticket_id)
+@@ -558,4 +663,6 @@
+ 
+ def register_agent_pymo(app, namespace):
+     app.extensions['agent_pymo_ns']=namespace
++    from trello_pymo import due_label
++    app.add_template_filter(due_label,'trello_due')
+     app.register_blueprint(bp)
+--- a/esi_auth.py
++++ b/esi_auth.py
+@@ -72,6 +72,9 @@
+     def auth_before_request():
+         if not AUTH_ENABLED: return None
+         path = request.path
++        # Webhook Trello: route unique, authentifiée par signature HMAC dans le blueprint.
++        if path == '/agent-pymo/trello/webhook' and request.method in ('HEAD','POST'):
++            return None
+         if path.startswith('/static/') or path in ('/login','/logout','/healthz','/initialiser-admin','/premiere-connexion','/demander-acces'):
+             return None
+         # Les QR codes existants portent une signature verifiee par la route.
+--- a/templates/agent_pymo.html
++++ b/templates/agent_pymo.html
+@@ -1,5 +1,5 @@
+ <!doctype html>
+-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ESI TICKETS — Agent PYMO</title><link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=reception-4"></head>
++<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ESI TICKETS — Agent PYMO</title><link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=reception-4"><link rel="stylesheet" href="/static/pymo-trello-work.css?v=2"></head>
+ <body class="pymo-{{view}}"><main class="wrap">
+ <header class="hero"><img src="/static/logo.png" alt="ESI Fine Art"><div><div class="eyebrow">ESI TICKETS</div><h1>Espace PYMO</h1></div><div class="user"><span class="role">{{'ADMINISTRATEUR' if g.esi_user.profil=='ADMIN' else g.esi_user.profil|replace('_',' ')}}</span><strong>{{user_name}}</strong></div><a class="quiet home-link" href="/agent-pymo">Accueil</a>{% if g.esi_user.profil=='ADMIN' %}<a class="quiet" href="/administrateur">Administration</a>{% elif g.esi_user.profil in ('DEMANDEUR','GESTIONNAIRE') %}<a class="quiet" href="/demandeur">Retour au menu</a>{% endif %}<form action="/logout" method="post"><input type="hidden" name="csrf" value="{{csrf}}"><button class="quiet">Déconnexion</button></form></header>
+ {% macro date_label(value) %}{% if value %}{{value[8:10]}}/{{value[5:7]}}/{{value[:4]}}{% else %}Non planifié{% endif %}{% endmacro %}
+@@ -7,6 +7,7 @@
+ <div class="events">{% for e in events %}<a class="event" href="{{url_for('agent_pymo.arrival_receive',ticket_id=e.id) if e.kind=='arrival' else url_for('agent_pymo.detail',ticket_id=e.id)}}"><div class="event-date"><strong>{{date_label(e.date)}}</strong><span>{{e.heure or '—'}}</span></div><div class="event-body"><strong>Dossier {{e.dossier or 'à préciser'}}</strong><span>{{e.project or e.ref or e.id}}</span><small>{{e.id}}{% if e.total %} · {{e.total}} article(s){% if e.received %} · {{e.received}} réceptionné(s){% endif %}{% endif %}</small></div><span class="badge {{'late' if e.label=='En retard' else 'now' if e.label=='Aujourd’hui' else ''}}">{{e.label}}</span><span class="chevron" aria-hidden="true">›</span></a>{% else %}<p class="empty">{{empty}}</p>{% endfor %}</div>
+ {% endmacro %}
+ {% if view=='home' %}
++{% if trello_work_enabled and g.esi_user.profil in ('ADMIN','AGENT_PYMO') %}<a class="pymo-trello-entry" href="{{url_for('agent_pymo.trello_work')}}"><span class="trello-entry-icon" aria-hidden="true">☷</span><span><strong>Demandes PYMO</strong><small>Traiter les demandes transmises par Trello</small></span><span aria-hidden="true">›</span></a>{% endif %}
+ {% if g.esi_user.profil=='ADMIN' %}<div class="section-title"><h2>Intégration Trello PYMO</h2><a class="quiet" href="{{url_for('agent_pymo.trello_diagnostic')}}">Diagnostic Trello</a></div><p class="hint">Lecture seule — aucun ticket créé, aucune carte déplacée.</p>{% endif %}
+ <div class="section-title"><h2>Mouvements à venir</h2><a class="quiet" href="/agent-pymo">Actualiser</a></div>
+ {% if planning_error %}<p class="alert">Planning indisponible. Actualisez la page — les avis n’ont pas pu être chargés.</p>{% endif %}
+@@ -21,6 +22,8 @@
+ <a class="tile" href="/agent-pymo/articles"><span class="tile-icon slate" aria-hidden="true">▤</span><strong>Base articles / Stockage</strong><small>Rechercher un élément</small></a>
+ </div>
+ <h2>Actions planifiées</h2><div class="agenda"><section class="panel"><div class="panel-head"><div><h3>Emballage, déballage et colisage</h3><p>Suivi partagé des interventions</p></div></div>{% if tasks_error %}<p class="alert">Les actions sont indisponibles. Vérifiez la migration ou actualisez.</p>{% endif %}<div class="tasks">{% for t in tasks %}<div class="task"><div><strong>{{t.action}} · {{t.dossier}}</strong><span>{{date_label(t.date_prevue)}} · {{t.updated_by_nom or t.agent_nom}}</span>{% if t.esi_ids %}<small>{{t.esi_ids|length}} élément(s) · {{t.esi_ids|join(", ")}}</small>{% endif %}{% if t.notes %}<small>{{t.notes}}</small>{% endif %}</div><span class="badge">{{t.statut}}</span>{% if t.statut in ['À faire','En cours'] %}<button class="task-next" data-id="{{t.id}}" data-status="{{t.statut}}">{{'Prendre en charge' if t.statut=='À faire' else 'Terminer'}}</button>{% endif %}</div>{% else %}<p class="empty">Aucune intervention planifiée.</p>{% endfor %}</div></section><section class="panel"><div class="panel-head"><div><h3>Bons de sortie et colisages ESI</h3><p>Tickets non terminés</p></div></div>{{event_list(recent,'Aucun ticket en attente.')}}</section></div>
++{% elif view=='trello_work' %}
++{% include 'agent_pymo_trello_work.html' %}
+ {% elif view=='trello' %}
+ {% include 'agent_pymo_trello.html' %}
+ {% elif view in ['arrival_queue','arrival_receive'] %}
