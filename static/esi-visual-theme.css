@@ -516,3 +516,179 @@
     }
   }
 }
+
+/* === ESI AUDIT PHASE 3A — PYMO visual family, screen only ===
+ * Scope: explicit authenticated page paths from esi_navigation.py.
+ * No general change to body, table, grid, calendar, scanner, PDF or Trello.
+ * Keep status and priority colours, sticky headers, scroll and selection rules.
+ */
+@media screen {
+  html[data-esi-shell]:is([data-esi-page="/accueil"],[data-esi-page="/demandeur"],[data-esi-page="/gestionnaire"],[data-esi-page="/administrateur"],[data-esi-page="/gestion-reception"],[data-esi-page="/reception"],[data-esi-page="/gestion-packing"],[data-esi-page="/articles"],[data-esi-page="/bon-sortie"],[data-esi-page="/mise-en-caisse"],[data-esi-page="/aller-voir"],[data-esi-page="/constats"],[data-esi-page="/constats/espace-client"],[data-esi-page="/packing/historique"],[data-esi-page="/catalogue-caisses"],[data-esi-page="/catalogue-methodologies"],[data-esi-page="/cleaner"],[data-esi-page="/caisserie"],[data-esi-page="/caisserie/demandes"],[data-esi-page="/caisserie/planning"],[data-esi-page="/caisserie/devis"],[data-esi-page="/caisserie/modeles-caisses"],[data-esi-page="/caisserie/superviseur"],[data-esi-page="/reporting"],[data-esi-page="/reporting/stockage"],[data-esi-page="/reporting/scans-caisses"],[data-esi-page="/devis-caisses/"],[data-esi-page="/devis-caisses/admin"]) {
+    --esi-v2-ink: #172e43;
+    --esi-v2-muted: #526b80;
+    --esi-v2-accent: #075884;
+    --esi-v2-line: #d9e3eb;
+    --esi-v2-soft: #e6f4fc;
+    --esi-v2-card-radius: 13px;
+    --esi-v2-shadow: 0 3px 12px #163c5808;
+  }
+
+  /* Hub: white cards, readable title, no invented state/priority. */
+  html[data-esi-shell][data-esi-page="/accueil"] .home-header {
+    background: #fff; border: 1px solid var(--esi-v2-line); border-radius: 18px !important;
+    box-shadow: var(--esi-v2-shadow);
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-section {
+    border-color: var(--esi-v2-line);
+    border-radius: var(--esi-v2-card-radius);
+    box-shadow: var(--esi-v2-shadow);
+    padding: 18px;
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-section h2 {
+    font-size: 19px; line-height: 1.3; color: var(--esi-v2-accent);
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-action {
+    border-color: var(--esi-v2-line); border-radius: 12px;
+    background: #fff; padding: 14px 16px; gap: 6px;
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-action.primary {
+    background: var(--esi-v2-accent); border-color: var(--esi-v2-accent); color: #fff;
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-action strong {font-size: 17px; line-height: 1.3;}
+  html[data-esi-shell][data-esi-page="/accueil"] .home-action span {font-size: 13px; line-height: 1.4;}
+  html[data-esi-shell][data-esi-page="/accueil"] .home-row {
+    border: 1px solid var(--esi-v2-line); border-radius: 13px;
+    margin: 0 0 10px; padding: 13px 15px; background: #fff;
+  }
+  html[data-esi-shell][data-esi-page="/accueil"] .home-row > div:first-child > strong {color: var(--esi-v2-accent); font-size: 16px;}
+  html[data-esi-shell][data-esi-page="/accueil"] .home-row small {font-size: 13px; color: var(--esi-v2-muted);}
+  html[data-esi-shell][data-esi-page="/accueil"] .home-detail {min-height: 44px; align-content: center;}
+  html[data-esi-shell][data-esi-page="/accueil"] .home-filter :is(input,select) {min-height: 48px;}
+
+  /* Work forms and ticket follow-up. No changes inside article tables, imports,
+     drag/drop, dialogs, chat, reference selectors or the actual request form logic. */
+  html[data-esi-shell]:is([data-esi-page="/demandeur"],[data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .content > .top-actions,
+  html[data-esi-shell]:is([data-esi-page="/demandeur"],[data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .content > .layout > .card,
+  html[data-esi-shell][data-esi-page="/demandeur"] #mainLayout > div > form.card,
+  html[data-esi-shell][data-esi-page="/demandeur"] #ticketTrackingPanel {
+    border-radius: 16px !important; border-color: var(--esi-v2-line);
+    box-shadow: var(--esi-v2-shadow);
+  }
+  html[data-esi-shell]:is([data-esi-page="/demandeur"],[data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .content > .top-actions .section-title,
+  html[data-esi-shell]:is([data-esi-page="/demandeur"],[data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .content > .layout > .card > .section-title,
+  html[data-esi-shell][data-esi-page="/demandeur"] #mainLayout > div > form.card > .section-title {
+    font-size: 16px; color: var(--esi-v2-accent); letter-spacing: normal;
+    line-height: 1.3; font-weight: 700;
+  }
+  html[data-esi-shell][data-esi-page="/demandeur"] .ticket-tabs .tab,
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) :is(#moduleFilters,#statusFilters) .pill {
+    border-radius: 12px !important; border: 1px solid var(--esi-v2-line);
+    min-height: 44px; box-shadow: none; line-height: 1.3;
+    white-space: normal; max-width: 100%; overflow-wrap: anywhere;
+  }
+  html[data-esi-shell][data-esi-page="/demandeur"] .ticket-tabs .tab.active,
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) :is(#moduleFilters,#statusFilters) .pill.active {
+    background: var(--esi-v2-soft) !important; color: var(--esi-v2-accent) !important;
+    border-color: var(--esi-v2-accent) !important; box-shadow: inset 0 0 0 1px var(--esi-v2-accent);
+  }
+  html[data-esi-shell][data-esi-page="/demandeur"] #doneList .ticket-item {
+    border-radius: var(--esi-v2-card-radius) !important;
+    padding: 13px; gap: 7px;
+    overflow-wrap: anywhere; min-width: 0;
+  }
+  html[data-esi-shell][data-esi-page="/demandeur"] #doneList .done-title {font-size: 17px; line-height: 1.35; color: var(--esi-v2-ink);}
+  html[data-esi-shell][data-esi-page="/demandeur"] #doneList .done-line {font-size: 13px; line-height: 1.4;}
+  html[data-esi-shell][data-esi-page="/demandeur"] #doneList .badge {font-size: 12px; border-radius: 7px;}
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .quick-card {
+    border-radius: 12px !important; box-shadow: none;
+  }
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .quick-card .k {
+    font-size: 12px; letter-spacing: normal; text-transform: none; line-height: 1.3;
+  }
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .quick-card .v {font-size: 22px;}
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) #ticketTableBody .ticket-row {
+    line-height: 1.35;
+  }
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) #ticketTableBody .ticket-row .badge {border-radius: 7px;}
+  html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) #detailGrid .info {
+    border-radius: 13px !important; border-color: var(--esi-v2-line);
+  }
+
+  /* Calendar: list/card style only. No rule on days, grid, cells or calendar overflow. */
+  html[data-esi-shell][data-esi-page="/gestion-reception"] .pending-title {font-size: 15px; line-height: 1.3;}
+  html[data-esi-shell][data-esi-page="/gestion-reception"] .pending-ticket {border-radius: 12px !important; line-height: 1.3;}
+  html[data-esi-shell][data-esi-page="/gestion-reception"] .day-list-ticket {
+    border-radius: 13px !important; padding: 14px 16px;
+  }
+  html[data-esi-shell][data-esi-page="/gestion-reception"] .day-list-ticket-title {font-size: 16px; line-height: 1.3;}
+  html[data-esi-shell][data-esi-page="/gestion-reception"] .day-list-ticket-meta {font-size: 13px; line-height: 1.35;}
+  html[data-esi-shell][data-esi-page="/reception"] .stat-card {border-radius: 13px !important; box-shadow: var(--esi-v2-shadow);}
+  html[data-esi-shell][data-esi-page="/gestion-packing"] main > .panel {border-radius: 16px !important; border-color: var(--esi-v2-line);}
+  html[data-esi-shell][data-esi-page="/gestion-packing"] .metrics > .metric {border-radius: 12px !important; box-shadow: var(--esi-v2-shadow);}
+  html[data-esi-shell][data-esi-page="/gestion-packing"] .metrics > .metric > strong {font-size: 22px;}
+
+  /* Excel-like Articles: paint only, strictly NO size, spacing or layout changes.
+     Do not target table, thead, th, td, scroll wrapper, sort buttons or row states. */
+  html[data-esi-shell][data-esi-page="/articles"] .wrap > .card > .head {border-bottom-color: var(--esi-v2-line);}
+  html[data-esi-shell][data-esi-page="/articles"] .article-modal .identity-section-title {color: var(--esi-v2-accent);}
+  html[data-esi-shell][data-esi-page="/articles"] .article-modal .identity-section {border-color: var(--esi-v2-line); box-shadow: var(--esi-v2-shadow);}
+
+  /* Other compatible work screens: neutral panels only, leave specific widgets intact. */
+  html[data-esi-shell][data-esi-page="/bon-sortie"] .wrap .panel,
+  html[data-esi-shell][data-esi-page="/mise-en-caisse"] .content > .layout > .card:not(.qr-card),
+  html[data-esi-shell][data-esi-page="/aller-voir"] .main .panel,
+  html[data-esi-shell][data-esi-page="/cleaner"] .page > .section,
+  html[data-esi-shell]:is([data-esi-page="/caisserie"],[data-esi-page="/caisserie/planning"],[data-esi-page="/caisserie/devis"],[data-esi-page="/caisserie/modeles-caisses"],[data-esi-page="/caisserie/superviseur"]) main.container .panel,
+  html[data-esi-shell][data-esi-page="/administrateur"] main.hero .body > .card {
+    border-radius: 16px !important; border-color: var(--esi-v2-line); box-shadow: var(--esi-v2-shadow);
+  }
+  html[data-esi-shell][data-esi-page="/bon-sortie"] .panel-title,
+  html[data-esi-shell][data-esi-page="/mise-en-caisse"] .content > .layout > .card:not(.qr-card) > .section-title,
+  html[data-esi-shell][data-esi-page="/cleaner"] .page > .section > .section-title {
+    color: var(--esi-v2-accent); font-size: 16px; line-height: 1.3; letter-spacing: normal;
+  }
+  html[data-esi-shell][data-esi-page="/aller-voir"] .main .visit {border-radius: 13px !important; border-color: var(--esi-v2-line);}
+  html[data-esi-shell][data-esi-page="/constats"] .report,
+  html[data-esi-shell][data-esi-page="/constats/espace-client"] .report {
+    border-radius: 13px !important;
+  }
+  html[data-esi-shell][data-esi-page="/packing/historique"] .event {border-radius: 13px;}
+  html[data-esi-shell]:is([data-esi-page="/catalogue-caisses"],[data-esi-page="/catalogue-methodologies"]) .cards > .card {
+    border-radius: 13px !important; border-color: var(--esi-v2-line); box-shadow: var(--esi-v2-shadow);
+  }
+  html[data-esi-shell]:is([data-esi-page="/reporting"],[data-esi-page="/reporting/stockage"],[data-esi-page="/reporting/scans-caisses"]) main > section.card {
+    border-radius: 16px !important; border-color: var(--esi-v2-line);
+  }
+  html[data-esi-shell][data-esi-page="/devis-caisses/admin"] main > .panel,
+  html[data-esi-shell][data-esi-page="/devis-caisses/admin"] main > #workspace > .panel {
+    border-radius: 16px !important; border-color: var(--esi-v2-line);
+  }
+
+  /* Devis: harmoniser uniquement l'accueil des typologies, hors calculs,
+     fenêtres de fabrication, couleurs par typologie et mode expert. */
+  html[data-esi-shell][data-esi-page="/devis-caisses/"] .content > :is(.top-actions,#home,#expert) {
+    border-radius: 16px !important; border-color: var(--esi-v2-line);
+    box-shadow: var(--esi-v2-shadow);
+  }
+  html[data-esi-shell][data-esi-page="/devis-caisses/"] .content > :is(#home,#expert) > .section-title {
+    font-size: 16px; color: var(--esi-v2-accent); letter-spacing: normal;
+    line-height: 1.3;
+  }
+
+  /* Touch targets outside dense data grids, confined to high-level actions. */
+  @media (pointer: coarse), (max-width: 900px) {
+    html[data-esi-shell][data-esi-page="/accueil"] .home-action {min-height: 88px;}
+    html[data-esi-shell][data-esi-page="/demandeur"] .ticket-tabs .tab,
+    html[data-esi-shell][data-esi-page="/demandeur"] .catalogue-shortcuts > .btn,
+    html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) :is(#moduleFilters,#statusFilters) .pill,
+    html[data-esi-shell]:is([data-esi-page="/gestionnaire"],[data-esi-page="/caisserie/demandes"]) .top-actions .actions > .btn {
+      min-height: 48px;
+    }
+  }
+  @media (max-width: 520px) {
+    html[data-esi-shell][data-esi-page="/accueil"] .home-section {padding: 14px;}
+    html[data-esi-shell][data-esi-page="/accueil"] .home-row {padding: 12px; gap: 10px;}
+    html[data-esi-shell][data-esi-page="/demandeur"] #doneList .done-title {font-size: 16px;}
+  }
+}
+/* === END ESI AUDIT PHASE 3A === */
