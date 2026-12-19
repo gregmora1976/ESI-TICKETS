@@ -11,19 +11,19 @@ LABELS = {"ADMIN": "Administrateur", "GESTIONNAIRE": "Gestionnaire",
           "DEMANDEUR": "Demandeur", "OPERATEUR": "Opérateur",
           "CAISSERIE": "Caisserie", "AGENT_PYMO": "Agent PYMO"}
 # Seules des destinations HTML internes connues peuvent être proposées en retour.
-COMMON = ("/demandeur", "/gestionnaire", "/gestion-reception", "/reception",
+COMMON = ("/accueil", "/demandeur", "/gestionnaire", "/gestion-reception", "/reception",
           "/articles", "/gestion-packing", "/mise-en-caisse", "/bon-sortie",
           "/operateur", "/aller-voir", "/catalogue-caisses",
           "/catalogue-methodologies", "/devis-caisses", "/constats",
           "/agent-pymo", "/caisserie", "/administrateur", "/admin",
           "/reporting", "/cleaner", "/packing/historique", "/changer-mot-de-passe")
 QUERY_KEYS = {"ticket", "esi_id", "dossier", "source", "ref", "esi", "q",
-              "page", "client", "target_esi", "titre", "nouveau", "caisse"}
+              "page", "client", "target_esi", "titre", "nouveau", "caisse", "module"}
 
 
 def home_for(role):
-    # La page de lancement des profils bureau est volontairement inchangée.
-    return HOME.get(role, "/demandeur")
+    # Les profils terrain conservent leur accueil dédié.
+    return HOME.get(role, "/accueil")
 
 
 def inside(path, prefix):
