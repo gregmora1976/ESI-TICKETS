@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accueil ESI TICKETS</title><link rel="icon" href="/static/logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#18324a;font-family:Arial,sans-serif}
+.home-wrap{max-width:1220px;margin:auto;padding:22px 24px 48px;display:grid;gap:22px}
+.home-header{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.home-header img{width:98px;height:66px;object-fit:contain}
+.home-header h1{font-size:clamp(23px,3vw,34px);margin:0 0 5px}.home-header p{margin:0;color:#52677b}
+.home-section{background:#fff;border:1px solid #d5e0e9;border-radius:16px;padding:20px;min-width:0}
+.home-section h2{font-size:20px;margin:0 0 14px}.home-section h3{margin:0 0 7px;font-size:16px}.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-action{display:flex;flex-direction:column;justify-content:center;min-height:88px;padding:15px 16px;border:1px solid #c6d5e0;background:#f8fafc;border-radius:12px;text-decoration:none;color:#18324a;gap:5px}
+.home-action strong{font-size:16px}.home-action span{font-size:13px;color:#52677b;line-height:1.35}.home-action.primary{background:#075985;border-color:#075985;color:white}.home-action.primary span{color:#e2f2fb}
+.home-action:hover,.home-action:focus-visible{outline:2px solid #0284c7;outline-offset:2px}.home-inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.home-inline a,.home-detail{color:#075985;font-weight:700;text-decoration:underline;padding:9px 0;display:inline-block}
+.home-filter{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;align-items:end}.home-filter label{display:grid;gap:5px;font-weight:700;font-size:13px;flex:1;min-width:160px}.home-filter input,.home-filter select{min-height:44px;padding:9px;border:1px solid #aebdca;border-radius:8px;font:inherit;background:white;color:#18324a}
+.home-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(105px,.75fr) minmax(80px,.5fr);align-items:center;gap:12px;padding:13px 0;border-top:1px solid #dfe7ed;font-size:14px;overflow-wrap:anywhere}.home-row[hidden]{display:none}.home-row small{display:block;color:#52677b;margin-top:5px}.home-status{font-weight:700}.home-muted{color:#52677b;font-size:13px;line-height:1.4}.home-error{background:#fff4e5;color:#793900;padding:12px;border-radius:8px}
+@media(max-width:850px){.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-wrap{padding:16px}.home-section{padding:16px}}
+@media(max-width:520px){.home-grid{grid-template-columns:1fr}.home-row{grid-template-columns:1fr 1fr}.home-row .home-detail{justify-self:end}.home-wrap{padding:12px}.home-header{gap:12px}.home-header img{width:72px;height:52px}}
+</style></head>
+<body><main class="home-wrap"><header class="home-header"><img src="/static/logo.png" alt="ESI"><div><h1>Bonjour{% if user.prenom %} {{user.prenom}}{% endif %}</h1><p>{% if role == 'DEMANDEUR' %}Vos demandes et outils métier{% elif role == 'GESTIONNAIRE' %}Votre espace de traitement{% else %}Administration et pilotage{% endif %}</p></div></header>
+{% macro action(title, description, href, primary=false) %}<a class="home-action{% if primary %} primary{% endif %}" href="{{href}}"><strong>{{title}}</strong><span>{{description}}</span></a>{% endmacro %}
+{% if role == "ADMIN" %}
+<section class="home-section"><h2>Administration</h2><div class="home-grid">
+{{action("Utilisateurs et accès","Comptes, profils et demandes d’accès","/administrateur",true)}}
+{{action("Reporting","Indicateurs et exports","/reporting",true)}}
+{{action("Journal d’activité","Suivre les actions de gestion des comptes","/admin/journal")}}
+{{action("Cleaner","Préparer les documents et imports","/cleaner")}}
+{{action("Caisserie","Suivre la fabrication interne","/caisserie")}}
+{{action("Gestion des tickets","Accéder à la file de traitement","/gestionnaire")}}
+</div></section>
+{% elif role == "GESTIONNAIRE" %}
+<section class="home-section"><h2>À traiter</h2><div class="home-grid">
+{{action("Gestion des tickets","Fiches Packing, devis, visites","/gestionnaire",true)}}
+{{action("Gestion réception","Avis d’arrivée, réceptions et sorties","/gestion-reception",true)}}
+{{action("Gestion Packing","Suivi des caisses et planning","/gestion-packing",true)}}
+{{action("Devis caisse","Chiffrage et mode expert","/devis-caisses/")}}
+{{action("Colisage","Associer articles et emballages","/mise-en-caisse")}}
+{{action("Nouvelle demande","Accéder aux formulaires","/demandeur")}}
+</div></section>
+{% else %}
+<section class="home-section"><h2>Créer une demande</h2><div class="home-grid">
+{{action("Caisse","Caisse musée ou déco","/demandeur?module=caisse",true)}}
+{{action("Devis","Demande de chiffrage","/demandeur?module=devis",true)}}
+{{action("Aller voir","Demande de visite technique","/demandeur?module=aller-voir",true)}}
+{{action("Réception","Créer un avis d’arrivée","/demandeur?module=avis-arrivee")}}
+{{action("Bon de sortie","Préparer une demande d’enlèvement","/demandeur?module=enlevement")}}
+{{action("Portail demandeur","Accéder au suivi historique","/demandeur")}}
+</div></section>
+{% endif %}
+{% if role != "ADMIN" %}
+<section class="home-section" aria-labelledby="home-list-title"><h2 id="home-list-title">{% if role == "DEMANDEUR" %}Mes demandes récentes{% else %}Demandes à traiter récentes{% endif %}</h2>
+<p class="home-muted">Au maximum {{limit}} demandes{% if role == "DEMANDEUR" %} créées avec votre compte. Les anciennes demandes sans auteur ne sont pas incluses{% else %} actives hors caisse Déco{% endif %}. La recherche ci-dessous porte sur cette liste.</p>
+{% if error %}<p class="home-error" role="alert">Impossible de charger le suivi pour le moment. <a href="/accueil">Réessayer</a>.</p>
+{% elif not tickets %}<p>Aucune demande dans cette vue.</p>
+{% else %}
+<div class="home-filter"><label>Rechercher dans la liste<input id="home-query" type="search" placeholder="N° dossier, ticket, référence, client"></label><label>Statut<select id="home-status"><option value="">Tous</option>{% for s in tickets|map(attribute='status')|unique|sort %}<option value="{{s}}">{{s or 'Non renseigné'}}</option>{% endfor %}</select></label></div>
+<p class="home-muted" id="home-visible" aria-live="polite">{{tickets|length}} demande(s) affichée(s)</p>
+<div id="home-rows">{% for t in tickets %}<article class="home-row" data-status="{{t.status}}">
+<div><strong>{{t.id}}</strong><small>{{'Caisse Déco' if t.circuit == 'DECO' else t.module}} · {{t.created_at}}</small></div>
+<div>{{t.dossier or 'Dossier non renseigné'}}{% if t.ref %} / {{t.ref}}{% endif %}<small>{{t.preteur}}</small></div>
+<div class="home-status">{{t.status or 'Non renseigné'}}</div>
+{% if t.detail %}<a class="home-detail" href="{{url_for('gestionnaire' if role == 'GESTIONNAIRE' else 'demandeur',ticket=t.id)}}">Ouvrir</a>{% elif t.module in ("Avis d’arrivée","Avis d'arrivée","Demande d’enlèvement","Demande d'enlèvement") %}<a class="home-detail" href="/gestion-reception">Planning</a>{% else %}<span></span>{% endif %}</article>{% endfor %}</div>
+{% endif %}
+</section>
+{% endif %}
+<section class="home-section"><h2>Accès métier et outils</h2><div class="home-grid">
+{{action("Base Articles","Rechercher une œuvre ou un emballage","/articles")}}
+{% if role != "GESTIONNAIRE" %}{{action("Gestion réception","Consulter les avis et le planning","/gestion-reception")}}{{action("Gestion Packing","Consulter les caisses et le planning","/gestion-packing")}}{% endif %}
+{{action("Constats","Consulter et créer un constat","/constats")}}
+{% if role != "GESTIONNAIRE" %}{{action("Devis caisse","Calculer un chiffrage","/devis-caisses/")}}{% endif %}
+{{action("Espace Agent PYMO","Accéder à l’espace dédié","/agent-pymo")}}
+{% if role in ("DEMANDEUR","ADMIN") %}{{action("Espace Client PYMO","Consulter l’aperçu client","/client-pymo")}}{% endif %}
+{{action("Scan Packing","Scanner ou rechercher une référence","/operateur")}}
+{% if role == "ADMIN" %}{{action("Nouvelle demande","Accéder au portail demandeur","/demandeur")}}{% endif %}
+</div><div class="home-inline"><a href="/catalogue-caisses">Catalogue caisses</a><a href="/catalogue-methodologies">Catalogue méthodologies</a></div></section>
+</main><script>
+(()=>{const q=document.getElementById('home-query'),s=document.getElementById('home-status');if(!q||!s)return;const rows=[...document.querySelectorAll('#home-rows .home-row')];const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();function filter(){let n=0;for(const row of rows){row.hidden=!(norm(row.textContent).includes(norm(q.value))&&(!s.value||row.dataset.status===s.value));if(!row.hidden)n++;}document.getElementById('home-visible').textContent=n+' demande(s) affichée(s)';}q.addEventListener('input',filter);s.addEventListener('change',filter);})();
+</script></body></html>
