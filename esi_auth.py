@@ -26,6 +26,10 @@ def register_security(app, db_request, load_ticket):
         app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True,
                           SESSION_COOKIE_SAMESITE='Lax', PERMANENT_SESSION_LIFETIME=__import__('datetime').timedelta(hours=10))
 
+    if AUTH_ENABLED:
+        from esi_accueil import register_accueil
+        register_accueil(app, db_request)
+
     def find_user(email):
         email = (email or '').strip().lower()
         if not email or len(email) > 254: return None
@@ -59,9 +63,9 @@ def register_security(app, db_request, load_ticket):
         return session['esi_csrf']
 
     def safe_next(value):
-        value = str(value or '/demandeur')
+        value = str(value or '/accueil')
         parsed = urlsplit(value)
-        return value if value.startswith('/') and not value.startswith('//') and '\\' not in value and not any(ord(c) < 32 for c in value) and not parsed.netloc and not parsed.scheme else '/demandeur'
+        return value if value.startswith('/') and not value.startswith('//') and '\\' not in value and not any(ord(c) < 32 for c in value) and not parsed.netloc and not parsed.scheme else '/accueil'
 
     def forbidden():
         if is_esi_api(request.path):
@@ -110,12 +114,14 @@ def register_security(app, db_request, load_ticket):
             if not origin and (not referer or urlsplit(referer).netloc != request.host):
                 return jsonify({'error':'Requête non autorisée'}),403
         role = user['profil']
+        if path == '/' and role in ('DEMANDEUR', 'GESTIONNAIRE', 'ADMIN'):
+            return redirect('/accueil')
         if (path == '/caisserie' or path.startswith(('/caisserie/', '/api/caisserie/'))) and role not in ('ADMIN', 'CAISSERIE'):
             return forbidden()
         if role == 'CAISSERIE':
             if request.method in ('GET','HEAD','OPTIONS') and (path == '/constats/espace-client' or path.startswith('/constats/espace-client/')):
                 return None
-            if path in ('/', '/demandeur'):
+            if path in ('/', '/demandeur', '/accueil'):
                 return redirect('/caisserie')
             read = request.method in ('GET', 'HEAD', 'OPTIONS')
             allowed_pages = ('/caisserie', '/changer-mot-de-passe', '/api/esi/me', '/api/status', '/api/ticket-messages/activity')
@@ -133,7 +139,7 @@ def register_security(app, db_request, load_ticket):
                 return forbidden()
         if role == 'AGENT_PYMO':
             # Aucun accès générique aux tickets, articles, prix ou écrans de gestion.
-            if path in ('/', '/demandeur'):
+            if path in ('/', '/demandeur', '/accueil'):
                 return redirect('/agent-pymo')
             if path in ('/agent-pymo', '/changer-mot-de-passe', '/api/esi/me') or path.startswith('/agent-pymo/'):
                 return None
@@ -147,7 +153,7 @@ def register_security(app, db_request, load_ticket):
                     return None
             return forbidden()
         if role == 'OPERATEUR':
-            if path == '/demandeur' or path == '/': return redirect('/operateur')
+            if path in ('/', '/demandeur', '/accueil'): return redirect('/operateur')
             if not (path == '/constats' or path.startswith('/constats/')) and path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe', '/api/esi/me'):
                 return forbidden()
         if path.startswith(('/cleaner','/api/cleaner')) and role != 'ADMIN':
