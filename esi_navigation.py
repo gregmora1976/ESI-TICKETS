@@ -145,7 +145,7 @@ def register_navigation(app):
                 or inside(path, "/client-pymo") or path.startswith(("/article/", "/pre-packing/", "/colis/"))
                 or request.method not in ("GET", "HEAD")
                 or response.status_code not in (200, 403, 404) or response.mimetype != "text/html"
-                or response.direct_passthrough or response.is_streamed
+                or (response.status_code == 200 and (response.direct_passthrough or response.is_streamed))
                 or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
             return response
         # Ne modifier que les écrans métier internes. En cas de refus d'accès HTML,
