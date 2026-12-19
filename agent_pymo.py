@@ -158,7 +158,7 @@ def trello_role():
 @bp.get('/trello/demandes')
 def trello_work():
     trello_role()
-    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook
+    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook, write_enabled
     cards=[]; load_error=False; overflow=False; hook_state=None
     try:
         common='select=*&'+board_filter()
@@ -175,7 +175,7 @@ def trello_work():
     selected=clean(request.args.get('tab'))
     if selected not in STATUS_LABEL:selected='a_faire'
     counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
-    return page(view='trello_work',trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
+    return page(view='trello_work',trello_write_enabled=write_enabled(),trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
 
 @bp.get('/trello/demandes/nouvelles')
 def trello_new():
@@ -201,7 +201,7 @@ def trello_import():
 @bp.post('/trello/demandes/<card_id>/agir')
 def trello_act(card_id):
     trello_role()
-    from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError
+    from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError,write_enabled
     action=clean(request.form.get('action')); tab=clean(request.form.get('tab'))
     try:
         if not get_entry(db,card_id):
@@ -211,8 +211,11 @@ def trello_act(card_id):
             qualified(db,card_id,clean(request.form.get('kind')),revision);flash('Type de demande enregistré.','ok')
         elif action=='advance':
             row=transition(db,card_id,clean(request.form.get('status')),revision,fullname())
-            ok=sync_entry(db,card_id)
-            flash('Statut ESI enregistré et carte Trello actualisée.' if ok else 'Statut ESI enregistré. Trello reste à resynchroniser.','ok' if ok else 'warning')
+            if write_enabled():
+                ok=sync_entry(db,card_id)
+                flash('Statut ESI enregistré et carte Trello actualisée.' if ok else 'Statut ESI enregistré. Trello reste à resynchroniser.','ok' if ok else 'warning')
+            else:
+                flash('Statut ESI enregistré. Tableau Trello inchangé.','ok')
         elif action=='retry':
             ok=sync_entry(db,card_id);flash('Carte Trello resynchronisée.' if ok else 'Trello non confirmé. Réessayez.','ok' if ok else 'warning')
         else:abort(400)

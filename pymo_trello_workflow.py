@@ -19,6 +19,14 @@ NEXT_LIST={'en_cours':'manutentions en cours','termine':'manutentions terminees'
 def enabled(env=None):
     return str((os.environ if env is None else env).get('TRELLO_ENABLED','false')).strip().lower()=='true'
 
+def write_enabled(env=None):
+    env = os.environ if env is None else env
+    return enabled(env) and str(env.get("TRELLO_WRITE_ENABLED", "false")).strip().lower() == "true"
+
+def require_write():
+    if not write_enabled():
+        raise TrelloError("Écriture Trello désactivée. Aucun changement sur le tableau client.")
+
 def callback_url(env=None):
     env=os.environ if env is None else env
     url=str(env.get('TRELLO_WEBHOOK_URL','')).strip()
@@ -79,6 +87,7 @@ class Gateway(ReadOnlyTrello):
         cols=[c for c in allcols if c.get('closed') is False and valid_id(c.get('id')) and c.get('idBoard')==bid]
         return bid,cols
     def _write(self,method,path,params):
+        require_write()
         # Path construit exclusivement par move/register. Pas de token dans URL, ni redirection.
         url=API+path+('?' + urlencode(params) if method=='POST' else '')
         req=Request(url,method=method,data=b'' if method=='POST' else json.dumps(params).encode(),headers={'Authorization':self._auth,'Content-Type':'application/json','Accept':'application/json'})
@@ -117,6 +126,7 @@ class Gateway(ReadOnlyTrello):
         if not col or card.get('closed') is not False:return card,None
         return card,record(card,col,bid,self.board_id) if normalized(col.get('name')) in ACTIVE else None
     def move(self,entry):
+        require_write()
         bid,cols=self.context();cid=entry['card_id']
         if bid!=entry['board_id'] or not valid_id(cid):raise TrelloError('Demande hors tableau PYMO.')
         if entry['status']=='a_faire': targets=[c for c in cols if c['id']==entry['source_list_id'] and normalized(c.get('name')) in ACTIVE]
@@ -129,6 +139,7 @@ class Gateway(ReadOnlyTrello):
             if not isinstance(result,dict) or result.get('id')!=cid or result.get('idList')!=target:raise TrelloError('Déplacement Trello non confirmé.')
         return target
     def register(self,bid,url):
+        require_write()
         actual,_=self.context()
         if actual!=bid or url!=callback_url():raise TrelloError('Configuration du webhook invalide.')
         value=self._write('POST','/webhooks/',{'idModel':bid,'callbackURL':url,'description':'ESI-TICKETS PYMO'})
@@ -152,11 +163,12 @@ def transition(db,cid,expected,revision,agent):
     if not row or row.get('status')!=expected or row.get('revision')!=revision:raise TrelloError('Cette demande a déjà changé. Actualisez la page.')
     if row.get('sync_state')=='sending':raise TrelloError('Synchronisation en cours. Réessayez dans quelques instants.')
     target=TRANSITIONS[expected]
-    result=patch(db,cid,f'status=eq.{expected}&revision=eq.{revision}&sync_state=neq.sending',{'status':target,'revision':revision+1,'agent_name':agent[:150],'updated_at':utcnow(),'sync_state':'pending','sync_error':''})
+    result=patch(db,cid,f'status=eq.{expected}&revision=eq.{revision}&sync_state=neq.sending',{'status':target,'revision':revision+1,'agent_name':agent[:150],'updated_at':utcnow(),'sync_state':'pending' if write_enabled() else 'none','sync_error':''})
     if not result:raise TrelloError('Cette demande a déjà changé. Actualisez la page.')
     return result[0]
 
 def sync_entry(db,cid,gateway_factory=Gateway):
+    require_write()
     row=get_entry(db,cid)
     if not row:raise TrelloError('Demande inconnue.')
     state=row.get('sync_state'); revision=row['revision']
@@ -189,6 +201,7 @@ def prepare_registration(db):
     """Claim durable; registration itself runs after the browser response.
     Trello's callback HEAD must not wait behind the same single Gunicorn worker.
     """
+    require_write()
     if not str(os.environ.get('TRELLO_API_SECRET','')).strip():raise TrelloError('TRELLO_API_SECRET manquant.')
     url=callback_url();bid,_=Gateway().context();old=get_hook(db,bid);stamp=utcnow()
     if old:

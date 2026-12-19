@@ -5,7 +5,7 @@ from pymo_trello_workflow import (Gateway, TrelloError, classify, record, verify
     transition, sync_entry, qualified, webhook_event, ingest, get_entry, TABLE, HOOK_TABLE)
 from test_trello_pymo import MockOpener, board, column, card, B,L1,L2,L3,L4,C,ENV
 
-TEST_ENV=dict(ENV,TRELLO_WEBHOOK_URL='https://example.test/agent-pymo/trello/webhook',TRELLO_API_SECRET='example-secret')
+TEST_ENV=dict(ENV,TRELLO_ENABLED='true',TRELLO_WRITE_ENABLED='true',TRELLO_WEBHOOK_URL='https://example.test/agent-pymo/trello/webhook',TRELLO_API_SECRET='example-secret')
 
 class FakeDB:
     def __init__(self):self.entry=None;self.calls=[];self.hook={'board_id':B,'registration_state':'active'}
@@ -34,6 +34,17 @@ class WorkTests(unittest.TestCase):
     def setUp(self):
         self.patcher=mockpatch.dict(os.environ,TEST_ENV,clear=True);self.patcher.start();self.addCleanup(self.patcher.stop)
         self.db=FakeDB();self.item=record(card(desc='Inventaire',name='USA_999901 : Inventaire',labels=[{'name':'URGENT'},{'name':'IMPORTANT'}]),column(L1,'Manutentions : à faire'),B,'abcdefgh');ingest(self.db,[self.item])
+    def test_read_only_transition_and_write_guards(self):
+        with mockpatch.dict(os.environ, {'TRELLO_WRITE_ENABLED':'false'}):
+            r=transition(self.db,C,'a_faire',0,'Agent')
+            self.assertEqual(r['sync_state'],'none')
+            self.assertEqual(r['status'],'en_cours')
+            opener=MockOpener([])
+            g=Gateway(TEST_ENV,opener)
+            for call in (lambda: g.move(r),lambda: g.register(B,callback_url()),lambda: g._write('PUT','/cards/'+C,{}),lambda: sync_entry(self.db,C)):
+                with self.assertRaises(TrelloError):call()
+            self.assertEqual(opener.requests,[])
+            self.assertEqual(self.db.entry['status'],'en_cours')
     def test_records_are_qualified_and_urgent(self):
         self.assertEqual(self.item['priority'],2);self.assertEqual(self.item['kind'],'Inventaire');self.assertEqual(self.item['board_key'],'abcdefgh')
         self.assertEqual(classify("Avis d'arrivée",'Nouvelle carte',''),'Réception');self.assertEqual(classify('Manutentions : à faire','constat et emballage',''),'À qualifier')
