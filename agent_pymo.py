@@ -126,6 +126,27 @@ def home():
         tasks=[]; tasks_error=True
     return page(view='home',arrivals=arrivals,pickups=pickups,recent=recent,tasks=tasks,planning_error=planning_error,tasks_error=tasks_error)
 
+@bp.route('/trello', methods=['GET', 'POST'])
+def trello_diagnostic():
+    # Diagnostic réservé à l'administration. Le garde du blueprint impose aussi le CSRF.
+    if user().get('profil') != 'ADMIN': abort(403)
+    from trello_pymo import configuration, ReadOnlyTrello, TrelloError
+    config=configuration()
+    preview=None
+    message=''
+    status=200
+    if request.method=='POST':
+        try:
+            preview=ReadOnlyTrello().preview()
+        except TrelloError as exc:
+            message=str(exc)
+            status=503
+        except Exception:
+            # Ne jamais enregistrer une exception susceptible de contenir des secrets.
+            message='Diagnostic Trello indisponible. Réessayez dans quelques instants.'
+            status=503
+    return page(view='trello',trello_config=config,trello_preview=preview,trello_error=message),status
+
 @bp.get('/avis/<ticket_id>')
 def detail(ticket_id):
     t=ns()['load_ticket'](ticket_id)
