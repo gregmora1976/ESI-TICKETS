@@ -2378,7 +2378,9 @@ if (!state.directTicketId) {
   if(savedDemandeurContext.circuit==='DECO')document.querySelector('input[name="circuitCaisse"][value="DECO"]').checked=true;
   updateCaisseCircuit();
 }
-const initialModule=!state.directTicketId&&['caisse','devis','aller-voir','enlevement','avis-arrivee'].includes(savedDemandeurContext.module)?savedDemandeurContext.module:'caisse';
+const validHomeModules=['caisse','devis','aller-voir','enlevement','avis-arrivee'];
+const requestedHomeModule=urlParams.get('module');
+const initialModule=!state.directTicketId && validHomeModules.includes(requestedHomeModule) ? requestedHomeModule : (!state.directTicketId && validHomeModules.includes(savedDemandeurContext.module) ? savedDemandeurContext.module : 'caisse');
 activateModule(initialModule);
 renderAllFiles();
 loadAllReferentiels();
