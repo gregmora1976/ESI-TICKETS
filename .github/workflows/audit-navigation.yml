@@ -1,0 +1,28 @@
+name: Recette navigation ESI (donnees fictives)
+on:
+  push:
+    branches: ['audit/phase-1-navigation']
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer les dependances de test
+        run: python -m pip install Flask playwright
+      - name: Tests navigation et sessions sans base
+        run: |
+          python -m unittest -v test_esi_navigation
+          node test_esi_shell.js
+          node test_navigation_races.js
+      - name: Installer Chromium de test
+        run: python -m playwright install --with-deps chromium
+      - name: Recette navigateur sur gabarits et donnees fictives
+        run: python test_navigation_browser.py

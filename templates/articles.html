@@ -584,12 +584,15 @@ function logisticsEditCard(label,field,value){return `<div class="logistics-card
 function receptionField(label,value){return `<div class="reception-field"><div class="reception-field-label">${esc(label)}</div><div class="reception-field-value">${esc(valueText(value))}</div></div>`}
 function fmtDate(v){if(!v)return '-';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('fr-FR')}
 
+let articleDetailGeneration=0, articleSaving=false;
 let articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};
 function resetArticlePhotoDraft(){
   if(articleDetailState.previewUrl){try{URL.revokeObjectURL(articleDetailState.previewUrl)}catch(e){}}
   articleDetailState.photoFile=null;articleDetailState.removePhoto=false;articleDetailState.previewUrl='';
 }
-function closeArticleModal(){if(!document.getElementById('articleModalBackdrop').classList.contains('open'))return;window.ESINavigation?.clearParam('esi_id');resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
+function setArticleEditing(value){articleDetailState.editing=value;window.ESINavigation?.markDirty('article-detail',value);}
+function mayLeaveArticleEdit(){return !articleSaving&&(!articleDetailState.editing||confirm('Des modifications sont en cours. Les abandonner ?'));}
+function closeArticleModal(){if(!document.getElementById('articleModalBackdrop').classList.contains('open')||!mayLeaveArticleEdit())return;articleDetailGeneration++;setArticleEditing(false);window.ESINavigation?.clearParam('esi_id');resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
 function articlePhotoUrl(a){
   const raw=a&&typeof a.raw_json==='object'&&a.raw_json?a.raw_json:{};
   return String(a.photo_url||a.photo||raw.photo_url||raw.photo||raw.image_url||'').trim();
@@ -790,17 +793,19 @@ function renderArticleDetail(d,editing=false){
   content.innerHTML=html;
 
   const editBtn=document.getElementById('articleEditBtn'),cancelBtn=document.getElementById('articleCancelEditBtn'),saveEditBtn=document.getElementById('articleSaveEditBtn');
-  if(editBtn)editBtn.onclick=()=>{resetArticlePhotoDraft();articleDetailState.editing=true;renderArticleDetail(articleDetailState.detail,true)};
-  if(cancelBtn)cancelBtn.onclick=()=>{resetArticlePhotoDraft();articleDetailState.editing=false;renderArticleDetail(articleDetailState.detail,false)};
+  if(editBtn)editBtn.onclick=()=>{resetArticlePhotoDraft();setArticleEditing(true);renderArticleDetail(articleDetailState.detail,true)};
+  if(cancelBtn)cancelBtn.onclick=()=>{if(!mayLeaveArticleEdit())return;resetArticlePhotoDraft();setArticleEditing(false);renderArticleDetail(articleDetailState.detail,false)};
   if(saveEditBtn)saveEditBtn.onclick=saveArticleDetailEdits;
   if(editing){setupArticlePhotoEditor(a);setupArticleMetricAutocalc();setupArticleDossierAutofill();}
   if(!isContainer)setupArticleColisEditor(a,dossier,editing);
   content.querySelectorAll('[data-related-esi]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();const related=link.dataset.relatedEsi;if(related)openArticleDetail(related)}));
 }
 async function saveArticleDetailEdits(){
+  if(articleSaving)return;
   const esi=articleDetailState.esi,detail=articleDetailState.detail||{},a=detail.article||{},btn=document.getElementById('articleSaveEditBtn');
   const changes={};document.querySelectorAll('[data-article-field]').forEach(el=>{changes[el.dataset.articleField]=el.value});
   const createMissing=!!changes.ref_caisse&&confirm('Si le Packing indiqué n’existe pas, souhaitez-vous le créer dans la Base Articles ?');
+  articleSaving=true;
   if(btn){btn.disabled=true;btn.textContent='Enregistrement…'}
   try{
     const r=await fetch('/api/articles/bulk-update',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:[esi],changes,create_missing_packing:createMissing})}),d=await apiJson(r);
@@ -813,14 +818,17 @@ async function saveArticleDetailEdits(){
     if(articleDetailState.photoFile){const fd=new FormData();fd.append('photo',articleDetailState.photoFile,articleDetailState.photoFile.name);const pr=await fetch('/api/articles/'+encodeURIComponent(esi)+'/photo',{method:'POST',body:fd}),pd=await apiJson(pr);if(!pr.ok)throw new Error(pd.error||'Impossible d’enregistrer la photo')}
     else if(articleDetailState.removePhoto){const pr=await fetch('/api/articles/'+encodeURIComponent(esi)+'/photo',{method:'DELETE'}),pd=await apiJson(pr);if(!pr.ok)throw new Error(pd.error||'Impossible de supprimer la photo')}
 
-    alert('Fiche article mise à jour.');resetArticlePhotoDraft();await load();await openArticleDetail(esi);
-  }catch(e){alert(e.message||'Impossible d’enregistrer les modifications.')}finally{if(btn){btn.disabled=false;btn.textContent='Enregistrer'}}
+    alert('Fiche article mise à jour.');resetArticlePhotoDraft();setArticleEditing(false);await load();articleSaving=false;await openArticleDetail(esi);
+  }catch(e){alert(e.message||'Impossible d’enregistrer les modifications.')}finally{articleSaving=false;if(btn){btn.disabled=false;btn.textContent='Enregistrer'}}
 }
 async function openArticleDetail(esi){
+  if(!mayLeaveArticleEdit())return;
+  const generation=++articleDetailGeneration;
+  setArticleEditing(false);
   const b=document.getElementById('articleModalBackdrop'),content=document.getElementById('articleModalBody');
   resetArticlePhotoDraft();articleDetailState={esi:String(esi||''),detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};
   document.getElementById('articleModalTitle').textContent="CARTE D'IDENTITÉ";document.getElementById('articleModalSub').textContent=`${esi} • Chargement…`;content.innerHTML='<div class="muted" style="padding:28px">Chargement…</div>';b.classList.add('open');b.setAttribute('aria-hidden','false');
-  try{const r=await fetch('/api/articles/'+encodeURIComponent(esi),{cache:'no-store'}),d=await apiJson(r);if(!r.ok)throw new Error(d.error||'Article introuvable');articleDetailState.detail=d;renderArticleDetail(d,false)}catch(e){content.innerHTML=`<div class="empty">${esc(e.message||'Impossible de charger l’article.')}</div>`}
+  try{const r=await fetch('/api/articles/'+encodeURIComponent(esi),{cache:'no-store'}),d=await apiJson(r);if(generation!==articleDetailGeneration)return;if(!r.ok)throw new Error(d.error||'Article introuvable');articleDetailState.detail=d;renderArticleDetail(d,false)}catch(e){if(generation!==articleDetailGeneration)return;content.innerHTML=`<div class="empty">${esc(e.message||'Impossible de charger l’article.')}</div>`}
 }
 
 function selectedEsiIds(){return [...document.querySelectorAll('.row-check:checked')].map(cb=>cb.dataset.esi).filter(Boolean)}

@@ -112,8 +112,8 @@ def inject_shell(body, nav, path):
         return body
     body = re.sub(r"<html\b", '<html data-esi-shell="1" data-esi-page="' + escape(path, quote=True) + '"',
                   body, count=1, flags=re.I)
-    assets = ('<link rel="stylesheet" href="/static/esi-shell.css?v=1">'
-              '<script src="/static/esi-shell.js?v=1"></script>')
+    assets = ('<link rel="stylesheet" href="/static/esi-shell.css?v=2">'
+              '<script src="/static/esi-shell.js?v=2"></script>')
     head = re.search(r"</head\s*>", body, re.I)
     if head:
         body = body[:head.start()] + assets + body[head.start():]

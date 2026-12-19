@@ -51,3 +51,6 @@ html[data-esi-shell] .esi-shell-error { width: min(94vw, 680px); margin: 40px au
   html[data-esi-shell] #esi-shell { display: none !important; }
   html[data-esi-shell] body { padding-top: 0 !important; }
 }
+
+/* Ne pas réafficher un instantané de session via le cache arrière/avant. */
+html[data-esi-restoring="1"] body { visibility: hidden !important; }

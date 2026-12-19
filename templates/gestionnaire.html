@@ -614,9 +614,11 @@ function filteredTickets(){
   return list;
 }
 async function refreshTickets(){
+  if(state.editMode)return;
   const res = await fetch('/api/tickets?circuit={{ "deco" if caisserie else "musee" }}');
   if(!res.ok){showNotice('Impossible de charger les tickets.');return;}
   const tickets = await res.json();
+  if(state.editMode)return;
   const allowedModules = new Set(['fiche de caisse','demande de devis','demande aller voir']);
   state.tickets = tickets.filter(t => allowedModules.has(String(t.module || '').toLowerCase().replace(/demandes/g,'demande').trim()));
 
@@ -631,6 +633,7 @@ async function refreshTickets(){
   }
 
   await esiChatActivity();
+  if(state.editMode)return;
   renderTable();
   if(typeof renderCaisseriePlanning==='function')renderCaisseriePlanning();
   await renderDetail();
@@ -703,8 +706,10 @@ function renderTable(){
     els.ticketTableBody.appendChild(row);
   });
 }
+let managerSaveInFlight=false;
 function setManagerEdit(value){state.editMode=value;window.ESINavigation?.markDirty('manager-edit',value);}
 async function selectTicketForNavigation(id){
+  if(managerSaveInFlight)return false;
   if(state.editMode&&id===state.selectedTicketId)return false;
   if(state.editMode&&!confirm('Des modifications sont en cours. Les abandonner ?'))return false;
   window.ESINavigation?.clearParam('ticket');
@@ -1021,11 +1026,13 @@ function startEditTicket(){
 }
 
 function cancelEditTicket(){
+  if(managerSaveInFlight)return;
   setManagerEdit(false);
   renderDetail();
 }
 
 async function saveEditedTicket(){
+  if(managerSaveInFlight)return;
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
   if(!ticket){showNotice('Sélectionne un ticket.');return;}
 
@@ -1054,6 +1061,10 @@ async function saveEditedTicket(){
   };
 
   if(ticket.circuitCaisse==='DECO'){payload.dateFabrication=getValue('edit-dateFabrication');if(!ticket.caisserieId)payload.etatFabrication=getValue('edit-etatFabrication');}
+  const saveButton=document.getElementById('saveTicketBtn');
+  managerSaveInFlight=true;
+  if(saveButton)saveButton.disabled=true;
+  try {
   const res = await fetch(`/api/tickets/${encodeURIComponent(ticket.id)}`, {
     method:'PUT',
     headers:{'Content-Type':'application/json'},
@@ -1069,6 +1080,8 @@ async function saveEditedTicket(){
   setManagerEdit(false);
   await refreshTickets();
   showNotice('Ticket modifié');
+  } catch(e) { showNotice(e.message||'Erreur modification ticket'); }
+  finally { managerSaveInFlight=false; if(saveButton)saveButton.disabled=false; }
 }
 
 

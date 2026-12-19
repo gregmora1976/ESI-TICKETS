@@ -12,6 +12,9 @@ ROLES = {'DEMANDEUR', 'GESTIONNAIRE', 'ADMIN', 'OPERATEUR', 'CAISSERIE', 'AGENT_
 AUTH_ENABLED = os.environ.get('ESI_AUTH_ENABLED', '0').strip() == '1'
 _LOGIN_TRIES = {}
 
+def is_esi_api(path):
+    return path.startswith(('/api/', '/agent-pymo/api/', '/devis-caisses/api/'))
+
 STYLE = '''<style>body{font-family:Arial,sans-serif;background:#eef5fb;color:#12324d;margin:0;display:grid;place-items:center;min-height:100vh}.card{background:white;border:1px solid #d9e7f1;border-radius:20px;padding:30px;width:min(92vw,460px);box-shadow:0 18px 55px #173c5c16}h1{margin:0 0 8px}p{color:#576c80}label{display:block;margin:14px 0 5px;font-weight:700}input,select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #bfcfdd;border-radius:10px;background:#eaf6ff;color:#12324d}input:focus,select:focus{outline:2px solid #7dd3fc;outline-offset:1px}button{background:#0284c7;border:0;color:white;border-radius:10px;padding:11px 15px;font-weight:bold;cursor:pointer;margin-top:18px}.error{color:#b91c1c}.top{display:flex;align-items:center;justify-content:space-between}.top a{color:#0369a1}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left;font-size:13px}.mini{padding:5px 8px;margin:0}.wide{width:min(94vw,1100px)}.muted{font-size:12px;color:#64748b}.esi-login-brand{display:flex;align-items:center;gap:16px;margin-bottom:20px}.esi-login-brand img{width:92px;height:70px;object-fit:contain;flex-shrink:0}.esi-login-brand h1{margin:0}.esi-login-brand p{margin-top:10px}@media(max-width:380px){.esi-login-brand{gap:9px}.esi-login-brand img{width:68px;height:54px}.esi-login-brand h1{font-size:25px}}</style>'''
 
 def register_security(app, db_request, load_ticket):
@@ -61,7 +64,7 @@ def register_security(app, db_request, load_ticket):
         return value if value.startswith('/') and not value.startswith('//') and '\\' not in value and not any(ord(c) < 32 for c in value) and not parsed.netloc and not parsed.scheme else '/demandeur'
 
     def forbidden():
-        if request.path.startswith('/api/'):
+        if is_esi_api(request.path):
             return jsonify({'ok':False,'error':'Accès non autorisé'}), 403
         abort(403)
 
@@ -82,16 +85,16 @@ def register_security(app, db_request, load_ticket):
             user = current_user()
         except Exception:
             app.logger.exception('Authentication database unavailable')
-            if path.startswith('/api/'):
+            if is_esi_api(path):
                 return jsonify({'error':'Service de connexion indisponible'}), 503
             return 'Service de connexion indisponible', 503
         g.esi_user = user
         if not user:
-            if path.startswith('/api/'):
+            if is_esi_api(path):
                 return jsonify({'ok':False,'error':'Connexion requise'}),401
             return redirect('/login?next=' + quote(request.full_path if request.query_string else path, safe=''))
         if user.get('changement_obligatoire') and path not in ('/changer-mot-de-passe','/logout'):
-            if path.startswith('/api/'):
+            if is_esi_api(path):
                 return jsonify({'ok':False,'error':'Changement de mot de passe obligatoire'}),403
             return redirect('/changer-mot-de-passe')
         if request.method not in ('GET','HEAD','OPTIONS'):

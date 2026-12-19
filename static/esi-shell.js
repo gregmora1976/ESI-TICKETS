@@ -61,18 +61,33 @@
     const originalFetch = window.fetch;
     window.fetch = function (...args) {
       return originalFetch.apply(this, args).then(response => {
-        if (response.status === 401) {
+        if (response.status === 401 || response.redirected) {
           try {
             const input = args[0];
             const url = new URL(typeof input === 'string' ? input : (input.url || String(input)), location.href);
-            if (url.origin === location.origin && (url.pathname.startsWith('/api/') ||
-                url.pathname.startsWith('/agent-pymo/api/') || url.pathname.startsWith('/devis-caisses/api/'))) showExpired();
+            if (url.origin !== location.origin) return response;
+            const api = ['/api/', '/agent-pymo/api/', '/devis-caisses/api/'].some(prefix => url.pathname.startsWith(prefix));
+            const target = response.redirected && response.url ? new URL(response.url, location.href) : null;
+            if ((response.status === 401 && api) || (target && target.origin === location.origin && target.pathname === '/login')) showExpired();
           } catch (_) {}
         }
         return response;
       });
     };
   }
+  // Une page restaurée depuis l'historique ne doit pas montrer les données
+  // de l'ancien compte : masquer l'instantané, puis revalider côté serveur.
+  window.addEventListener('pagehide', event => {
+    if (event.persisted && document.getElementById('esi-shell')) document.documentElement.setAttribute('data-esi-restoring', '1');
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && document.getElementById('esi-shell')) {
+      // Le départ a déjà été accepté ; ne pas bloquer cette revalidation.
+      dirty.clear();
+      if (attached) { window.removeEventListener('beforeunload', warn); attached = false; }
+      location.reload();
+    }
+  });
   function mount() {
     const nav = document.getElementById('esi-shell');
     if (!nav) return;

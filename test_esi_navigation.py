@@ -64,7 +64,7 @@ class NavPureTests(unittest.TestCase):
         self.assertNotIn("csrf<test", nav)
         html = inject_shell('<!doctype html><html lang="fr"><head></head><body><main>Test</main></body></html>', nav, "/articles")
         self.assertIn('<body><nav id="esi-shell"', html)
-        self.assertIn('/static/esi-shell.js?v=1', html)
+        self.assertIn('/static/esi-shell.js?v=2', html)
         self.assertEqual(inject_shell(html, nav, "/articles"), html)
 
     def test_implicit_body(self):
@@ -72,6 +72,52 @@ class NavPureTests(unittest.TestCase):
                             shell_html("ADMIN", "/admin/utilisateurs", "token", "", "audit.local"), "/admin/utilisateurs")
         self.assertIn('<body><nav id="esi-shell"', html)
         self.assertIn('<div class="card">Test</div>', html)
+
+
+class NavAuthMatrix(unittest.TestCase):
+    """Exécute le vrai garde d'authentification avec six identités fictives."""
+    @classmethod
+    def setUpClass(cls):
+        import ast
+        from pathlib import Path
+        tree = ast.parse(Path(__file__).with_name('esi_auth.py').read_text())
+        fn = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name=='auth_before_request')
+        fn.decorator_list=[]
+        api = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name=='is_esi_api')
+        cls.auth_code = compile(ast.fix_missing_locations(ast.Module(body=[api,fn],type_ignores=[])), 'esi_auth.py', 'exec')
+
+    def check(self, role, path, *, user_required=False):
+        from types import SimpleNamespace
+        from urllib.parse import quote, urlsplit
+        import re
+        user = {'profil':role,'email':'audit@example.invalid','id':'fixture','actif':True, 'changement_obligatoire':user_required} if role else None
+        req=SimpleNamespace(path=path,method='GET',query_string=b'',full_path=path,headers={},host='audit.local')
+        class Abort(Exception): pass
+        def abort(code): raise Abort(code)
+        env=dict(AUTH_ENABLED=True,request=req,g=SimpleNamespace(),current_user=lambda:user,forbidden=lambda:403,abort=abort,redirect=lambda url:('redirect',url),jsonify=lambda data:data,quote=quote,urlsplit=urlsplit,re=re)
+        exec(self.auth_code,env)
+        try: return env['auth_before_request']()
+        except Abort as exc: return exc.args[0]
+
+    def test_six_profile_homes(self):
+        for role in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','CAISSERIE','AGENT_PYMO'):
+            with self.subTest(role=role):
+                self.assertIsNone(self.check(role,home_for(role)))
+                self.assertIsNone(self.check(role,'/api/esi/me'))
+
+    def test_access_denied(self):
+        for role,path in (('DEMANDEUR','/gestionnaire'),('GESTIONNAIRE','/reporting'),('OPERATEUR','/articles'),('CAISSERIE','/gestionnaire'),('AGENT_PYMO','/articles')):
+            with self.subTest(role=role,path=path): self.assertEqual(self.check(role,path),403)
+
+    def test_expired_api_and_page(self):
+        for path in ('/api/tickets','/agent-pymo/api/articles','/devis-caisses/api/config'):
+            with self.subTest(path=path): self.assertEqual(self.check(None,path)[1],401)
+        self.assertEqual(self.check(None,'/articles')[0],'redirect')
+        self.assertIsNone(self.check(None,'/article/ESI-1')) # vérification de signature dans la route
+
+    def test_password_change_required(self):
+        self.assertEqual(self.check('DEMANDEUR','/articles',user_required=True),('redirect','/changer-mot-de-passe'))
+        self.assertEqual(self.check('AGENT_PYMO','/agent-pymo/api/articles',user_required=True)[1],403)
 
 
 @unittest.skipUnless(Flask, "Flask non disponible dans cet environnement")
