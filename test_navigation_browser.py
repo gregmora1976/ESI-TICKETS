@@ -80,7 +80,7 @@ def browser_checks():
                     logout_requests.append((request.method,request.post_data or ''))
                     # Interception locale : vérifier le POST. La vraie redirection et
                     # l'effacement de session font l'objet d'un test Flask distinct.
-                    return route.fulfill(content_type='text/html',body='<html><h1>Déconnexion fictive</h1></html>')
+                    return route.fulfill(content_type='text/html; charset=utf-8',body='<html><head><meta charset="utf-8"></head><body><main id="fixture-logout">Déconnexion fictive</main></body></html>')
                 if path=='/login':return route.fulfill(content_type='text/html',body='<html><h1>Connexion fictive</h1></html>')
                 if path in TEMPLATES:return route.fulfill(content_type='text/html',body=render(role,path,request.headers.get('referer','')))
                 if '/api/' in path:
@@ -113,7 +113,7 @@ def browser_checks():
                 expired[0]=True;page.evaluate("fetch('/api/esi/me').then(r=>r.status)");page.locator('#esi-shell-expired').wait_for(state='visible')
                 page.locator('#esi-shell-logout button').click();page.wait_for_url('**/logout',timeout=8000)
                 assert logout_requests and logout_requests[-1][0]=='POST' and 'csrf=fixture-' in logout_requests[-1][1],(role,logout_requests)
-                assert page.get_by_text('Déconnexion fictive').is_visible()
+                page.locator('#fixture-logout').wait_for(state='visible',timeout=8000)
             ctx.close()
         browser.close()
     print(f'{count} pages naviguées sur Chromium (six profils, trois formats). Débordements relevés : {layout_notes}',flush=True)
