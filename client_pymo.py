@@ -175,6 +175,33 @@ def _photo_view(photo):
 def home():
     return render_template("client_pymo.html", view="home")
 
+@bp.get("/demandes")
+def demandes():
+    from client_pymo_demands import list_demands, STATUS_LABEL
+    q, page = _page_args()
+    status = _text(request.args.get("statut"))
+    if status not in STATUS_LABEL:
+        status = "a_faire"
+    try:
+        records, has_next = list_demands(_db, status, q, page, _search_filter)
+        unavailable = False
+    except Exception:
+        records, has_next, unavailable = [], False, True
+    return render_template("client_pymo.html", view="demandes", records=records,
+                           statuses=STATUS_LABEL, status=status, q=q, page=page,
+                           has_next=has_next, unavailable=unavailable), 503 if unavailable else 200
+
+@bp.get("/demandes/<int:ticket_no>")
+def demande_detail(ticket_no):
+    from client_pymo_demands import get_demand
+    try:
+        demand = get_demand(_db, ticket_no)
+    except Exception:
+        abort(503)
+    if demand is None:
+        abort(404)
+    return render_template("client_pymo.html", view="demande", demand=demand)
+
 @bp.get("/articles")
 def articles():
     q, page = _page_args()
