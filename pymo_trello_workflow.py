@@ -1,4 +1,4 @@
-"""Demandes Trello PYMO. Le statut métier est exclusivement piloté par ESI.
+"""Demandes Trello PYMO. Réconciliation des colonnes depuis Trello et ESI.
 Pas de création physique de réception/sortie, pas de modification des stocks.
 """
 import base64, hashlib, hmac, json, os, re, time
@@ -15,6 +15,34 @@ KINDS=('À qualifier','Manutention','Inventaire','Constat','Réception','Enlève
 TRANSITIONS={'a_faire':'en_cours','en_cours':'termine'}
 STATUS_LABEL={'a_faire':'À faire','en_cours':'En cours','termine':'Terminé'}
 NEXT_LIST={'en_cours':'manutentions en cours','termine':'manutentions terminees'}
+COLUMN_KEYS={'manutentions a faire':'a_faire','manutentions en cours':'en_cours',
+    'manutentions terminees':'termine','etiquettes a changer':'etiquettes',
+    'depart enlevement client fournisseur dhl':'depart','avis d arrivee':'arrivee'}
+PAGE_SIZE=100
+CARD_FIELDS='id,name,desc,idBoard,idList,closed,shortLink,labels,due,badges,pos,dateLastActivity'
+
+def column_key(name):
+    return COLUMN_KEYS.get(normalized(str(name or '').replace('’', "'")))
+
+def column_status(key):
+    return key if key in ('en_cours','termine') else 'a_faire'
+
+def reconcile_record(card,col,bid,key):
+    item=record(card,col,bid,key)
+    column=column_key(col.get('name'))
+    if not item or not column:return None
+    activity=safe_due(card.get('dateLastActivity'))
+    if not activity:raise TrelloError('Date d’activité Trello manquante : lot non importé.')
+    pos=card.get('pos')
+    if not isinstance(pos,(int,float)) or not __import__('math').isfinite(pos):pos=None
+    return dict(item,status=column_status(column),trello_column_key=column,
+                trello_activity_at=activity,trello_position=pos)
+
+def reconcile(db,records):
+    if records:
+        return db('POST','rpc/esi_pymo_trello_reconcile','',{'p_cards':records},timeout=10)
+    return 0
+
 
 def enabled(env=None):
     return str((os.environ if env is None else env).get('TRELLO_ENABLED','false')).strip().lower()=='true'
@@ -60,7 +88,7 @@ def safe_due(value):
     except (ValueError,OverflowError):return None
 
 def classify(list_name,title,desc):
-    n=normalized(list_name)
+    n=normalized(str(list_name or '').replace('’', "'"))
     if n=='avis d arrivee':return 'Réception'
     if n=='depart enlevement client fournisseur dhl':return 'Enlèvement'
     if n=='etiquettes a changer':return 'Réétiquetage'
@@ -116,27 +144,65 @@ class Gateway(ReadOnlyTrello):
             except TrelloError as e:errors.append(brief(col['name'],100)+' : '+str(e))
         unique={x['card_id']:x for x in out}
         return bid,list(unique.values()),errors
+    def read_page(self,before=None):
+        # Trello pagination by creation date; reject repeated/non-progressing pages.
+        if before is not None and not valid_id(before):raise TrelloError('Curseur Trello invalide.')
+        bid,cols=self.context()
+        recognized=[c for c in cols if column_key(c.get('name')) is not None]
+        keys=[column_key(c['name']) for c in recognized]
+        if len(keys)!=6 or len(set(keys))!=6:raise TrelloError('Les six colonnes PYMO doivent être présentes et uniques.')
+        by_id={c['id']:c for c in recognized}
+        params={'filter':'open','fields':CARD_FIELDS,'limit':str(PAGE_SIZE)}
+        if before:params['before']=before
+        raw=rows(self._get('/boards/'+bid+'/cards',params))
+        if len(raw)>PAGE_SIZE:raise TrelloError('Pagination Trello non confirmée.')
+        ids=[c.get('id') for c in raw]
+        if any(c.get('idBoard')!=bid or c.get('closed') is not False for c in raw):raise TrelloError('Carte hors tableau ou archivée dans la page : actualisez.')
+        if any(not valid_id(cid) for cid in ids) or len(set(ids))!=len(ids):
+            raise TrelloError('Page Trello invalide ou dupliquée.')
+        if before and any(cid.lower()>=before.lower() for cid in ids):
+            raise TrelloError('Le curseur Trello n’avance pas : import suspendu.')
+        items=[]
+        for card in raw:
+            col=by_id.get(card.get('idList'))
+            if col:
+                item=reconcile_record(card,col,bid,self.board_id)
+                if item:items.append(item)
+        cursor=min(ids,key=str.lower) if len(ids)==PAGE_SIZE else None
+        return bid,items,cursor,len(raw)
+
     def read_one(self,card_id,model_id):
         if not valid_id(card_id) or not valid_id(model_id):return None,None
         bid,cols=self.context()
         if bid!=model_id:return None,None
-        card=self._get('/cards/'+card_id,{'fields':'id,name,desc,idBoard,idList,closed,shortLink,labels,due,badges'})
+        card=self._get('/cards/'+card_id,{'fields':CARD_FIELDS})
         if not isinstance(card,dict) or card.get('id')!=card_id or card.get('idBoard')!=bid:return None,None
         col=next((x for x in cols if x['id']==card.get('idList')),None)
         if not col or card.get('closed') is not False:return card,None
-        return card,record(card,col,bid,self.board_id) if normalized(col.get('name')) in ACTIVE else None
+        return card,reconcile_record(card,col,bid,self.board_id) if column_key(col.get('name')) is not None else None
     def move(self,entry):
         require_write()
         bid,cols=self.context();cid=entry['card_id']
         if bid!=entry['board_id'] or not valid_id(cid):raise TrelloError('Demande hors tableau PYMO.')
-        if entry['status']=='a_faire': targets=[c for c in cols if c['id']==entry['source_list_id'] and normalized(c.get('name')) in ACTIVE]
+        key=entry.get('trello_column_key')
+        if key in COLUMN_KEYS.values():
+            targets=[c for c in cols if column_key(c.get('name'))==key]
+        elif entry['status']=='a_faire': targets=[c for c in cols if c['id']==entry['source_list_id'] and normalized(c.get('name')) in ACTIVE]
         else: targets=[c for c in cols if normalized(c.get('name'))==NEXT_LIST.get(entry['status'])]
         if len(targets)!=1:raise TrelloError('Colonne Trello de destination introuvable ou ambiguë.')
-        target=targets[0]['id']; actual=self._get('/cards/'+cid,{'fields':'id,idBoard,idList,closed'})
+        target=targets[0]['id']; actual=self._get('/cards/'+cid,{'fields':'id,idBoard,idList,closed,dateLastActivity,pos'})
         if not isinstance(actual,dict) or actual.get('id')!=cid or actual.get('idBoard')!=bid or actual.get('closed') is not False:raise TrelloError('Carte absente, archivée ou hors tableau. Statut ESI conservé.')
         if actual.get('idList')!=target:
+            baseline=entry.get('synced_list_id') or entry.get('source_list_id')
+            if key and actual.get('idList')!=baseline:
+                raise TrelloError('Carte déplacée dans Trello depuis la dernière synchronisation.')
             result=self._write('PUT','/cards/'+cid,{'idList':target})
             if not isinstance(result,dict) or result.get('id')!=cid or result.get('idList')!=target:raise TrelloError('Déplacement Trello non confirmé.')
+            actual=result
+        self.last_move_activity=safe_due(actual.get('dateLastActivity'))
+        pos=actual.get('pos')
+        self.last_move_position=pos if isinstance(pos,(int,float)) and __import__('math').isfinite(pos) else None
+        if key and not self.last_move_activity:raise TrelloError('Date de modification Trello non confirmée.')
         return target
     def register(self,bid,url):
         require_write()
@@ -167,6 +233,41 @@ def transition(db,cid,expected,revision,agent):
     if not result:raise TrelloError('Cette demande a déjà changé. Actualisez la page.')
     return result[0]
 
+def move_column(db,cid,expected,revision,target,agent):
+    require_write()
+    if target not in COLUMN_KEYS.values():raise TrelloError('Colonne de destination invalide.')
+    row=get_entry(db,cid)
+    if not row or row.get('status')!=expected or row.get('revision')!=revision:
+        raise TrelloError('Cette demande a déjà changé. Actualisez.')
+    current=row.get('trello_column_key')
+    if not current:raise TrelloError('Actualisez les demandes Trello avant de changer leur colonne.')
+    if current==target:raise TrelloError('La demande est déjà dans cette colonne.')
+    if row.get('sync_state') in ('sending','pending','error'):
+        raise TrelloError('Synchronisation précédente à résoudre avant un nouveau déplacement.')
+    if not valid_id(row.get('synced_list_id')):raise TrelloError('Colonne Trello actuelle non confirmée.')
+    result=patch(db,cid,f'status=eq.{expected}&revision=eq.{revision}&sync_state=eq.synced',
+        {'status':column_status(target),'trello_column_key':target,'revision':revision+1,
+         'agent_name':agent[:150],'updated_at':utcnow(),'sync_state':'pending','sync_error':''})
+    if not result:raise TrelloError('Cette demande a déjà changé. Actualisez.')
+    return result[0]
+
+def use_trello_status(db,cid,revision):
+    # Explicit resolution: re-read actual Trello column; no outgoing change.
+    row=get_entry(db,cid)
+    if not row or row.get('revision')!=revision or row.get('sync_state') not in ('pending','error'):
+        raise TrelloError('Demande modifiée. Actualisez.')
+    _,item=Gateway().read_one(cid,row['board_id'])
+    if not item:raise TrelloError('Carte non visible dans les six colonnes Trello.')
+    stamp=row.get('trello_activity_at')
+    guard='trello_activity_at='+('eq.'+quote(stamp,safe='') if stamp else 'is.null')
+    changed=patch(db,cid,f'revision=eq.{revision}&sync_state=eq.{row["sync_state"]}&'+guard,
+        {'status':item['status'],'trello_column_key':item['trello_column_key'],
+         'revision':revision+1,'agent_name':'Trello','updated_at':utcnow(),
+         'observed_list_id':item['observed_list_id'],'synced_list_id':item['observed_list_id'],
+         'trello_activity_at':item['trello_activity_at'],'trello_position':item['trello_position'],
+         'sync_state':'synced','sync_error':''})
+    if not changed:raise TrelloError('Demande modifiée. Actualisez.')
+
 def sync_entry(db,cid,gateway_factory=Gateway):
     require_write()
     row=get_entry(db,cid)
@@ -182,11 +283,17 @@ def sync_entry(db,cid,gateway_factory=Gateway):
     if not claimed:raise TrelloError('Demande modifiée par un autre agent.')
     query=f'revision=eq.{revision}&sync_state=eq.sending&sync_started_at=eq.'+quote(stamp,safe='')
     try:
-        target=gateway_factory().move(claimed[0])
-    except Exception:
-        patch(db,cid,query,{'sync_state':'error','sync_error':'Trello non confirmé. Réessayer.'})
+        gateway=gateway_factory();target=gateway.move(claimed[0])
+    except Exception as exc:
+        message=str(exc) if isinstance(exc,TrelloError) else 'Trello non confirmé. Réessayer.'
+        patch(db,cid,query,{'sync_state':'error','sync_error':message})
         return False
-    result=patch(db,cid,query,{'sync_state':'synced','synced_list_id':target,'observed_list_id':target,'sync_error':''})
+    payload={'sync_state':'synced','synced_list_id':target,'observed_list_id':target,'sync_error':''}
+    activity=getattr(gateway,'last_move_activity',None)
+    if activity:
+        payload['trello_activity_at']=activity
+        payload['trello_position']=getattr(gateway,'last_move_position',None)
+    result=patch(db,cid,query,payload)
     return bool(result)
 
 def qualified(db,cid,new_kind,revision):
@@ -227,7 +334,7 @@ def perform_registration(db,claim):
         except Exception:pass
 
 def webhook_event(db,data,gateway_factory=Gateway):
-    # Aucun changement de statut ESI issu du webhook, même pour updateCard.idList.
+    # Webhook signé : relire l’état courant de la carte, jamais les données fournies seules.
     if not isinstance(data,dict):return
     action=data.get('action') or {}; model=data.get('model') or {}
     if not isinstance(action,dict) or not isinstance(model,dict):return
@@ -238,7 +345,7 @@ def webhook_event(db,data,gateway_factory=Gateway):
     hook=get_hook(db,bid)
     if not hook or hook.get('registration_state')!='active':return
     card,item=gateway_factory().read_one(cid,bid)
-    if item:ingest(db,[item])
+    if item:reconcile(db,[item])
     elif card:
         entry=get_entry(db,cid)
         if entry and entry.get('board_id')==bid and valid_id(card.get('idList')):
