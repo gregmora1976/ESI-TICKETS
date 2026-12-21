@@ -1,30 +1,35 @@
 <section class="tw-work" aria-label="Demandes PYMO">
-  <div class="tw-toolbar"><div><h2>Demandes PYMO</h2><p>Demandes du client · {% if not trello_can_manage %}Consultation uniquement{% else %}Statuts pilotés dans ESI{% if not trello_write_enabled %} · Trello en lecture seule{% endif %}{% endif %}</p></div>{% if trello_can_manage %}<form method="post" action="{{url_for('agent_pymo.trello_import')}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="tab" value="{{trello_tab}}"><button type="submit" class="quiet tw-refresh">↻ Actualiser les demandes</button></form>{% else %}<a class="quiet tw-refresh" href="{{url_for('agent_pymo.trello_work',tab=trello_tab)}}">↻ Actualiser la consultation</a>{% endif %}</div>
-  {% for category,message in trello_messages %}<p role="status" class="tw-feedback {{'tw-error' if category=='warning' else 'tw-ok'}}">{{message}}</p>{% endfor %}
+  <div class="tw-toolbar"><div><h2>Demandes PYMO</h2><p>Demandes du client · {% if not trello_can_manage %}Consultation uniquement{% else %}Statuts synchronisés entre ESI et Trello{% if not trello_write_enabled %} · Trello en lecture seule{% endif %}{% endif %}</p></div>{% if trello_can_manage %}<form method="post" data-tw-import action="{{url_for('agent_pymo.trello_import')}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="tab" value="{{trello_tab}}"><button type="submit" class="quiet tw-refresh">↻ Synchroniser toutes les demandes</button></form>{% else %}<a class="quiet tw-refresh" href="{{url_for('agent_pymo.trello_work',tab=trello_tab)}}">↻ Actualiser la consultation</a>{% endif %}</div>
+  <p id="tw-import-progress" role="status" hidden></p>{% for category,message in trello_messages %}<p role="status" class="tw-feedback {{'tw-error' if category=='warning' else 'tw-ok'}}">{{message}}</p>{% endfor %}
   {% if trello_load_error %}<p class="tw-feedback tw-error" role="alert">Demandes indisponibles. Vérifiez la migration Supabase et actualisez.</p>{% endif %}
   {% if trello_overflow %}<p class="tw-feedback tw-error">Plus de 500 demandes ouvertes : la liste est limitée aux 500 premières.</p>{% endif %}
   <div class="tw-view-switch" hidden id="tw-view-switch" role="group" aria-label="Mode d’affichage">
     <button type="button" class="quiet" data-tw-view="list" aria-pressed="true">Liste</button>
     <button type="button" class="quiet" data-tw-view="board" aria-pressed="false">Colonnes</button>
   </div>
-  <p id="tw-board-hint" class="tw-board-hint" hidden>{% if trello_can_manage %}Touchez une carte pour ouvrir sa fiche. Glissez la poignée vers le statut suivant.{% else %}Touchez une carte pour consulter sa fiche.{% endif %} Historique limité aux 50 dernières demandes terminées.</p>
-  <nav class="tw-tabs" aria-label="Statut des demandes">{% for code, label in trello_status.items() %}<a class="tw-tab {{'active' if trello_tab==code else ''}}" href="{{url_for('agent_pymo.trello_work',tab=code)}}" {% if trello_tab==code %}aria-current="page"{% endif %}><span>{{label}}</span><strong>{{trello_counts[code]}}{% if code=='termine' and trello_counts[code]==50 %}+{% endif %}</strong></a>{% endfor %}</nav>
+  <p id="tw-board-hint" class="tw-board-hint" hidden>{% if trello_can_manage %}Touchez une carte pour ouvrir sa fiche. Glissez la poignée vers une colonne pour modifier le statut.{% else %}Touchez une carte pour consulter sa fiche.{% endif %} Historique : 50 demandes terminées par page.</p>
+  <nav class="tw-tabs" aria-label="Statut des demandes">{% for code, label in trello_status.items() %}<a class="tw-tab {{'active' if trello_tab==code else ''}}" href="{{url_for('agent_pymo.trello_work',tab=code)}}" {% if trello_tab==code %}aria-current="page"{% endif %}><span>{{label}}</span><strong>{{trello_counts[code]}}</strong></a>{% endfor %}</nav>
   <a class="tw-new-alert quiet" id="tw-new-alert" href="{{url_for('agent_pymo.trello_work',tab='a_faire')}}" hidden>De nouvelles demandes sont disponibles — afficher</a>
   <label class="tw-search">Rechercher<input id="tw-query" type="search" placeholder="Référence, demande, type…" autocomplete="off"></label>
   <div class="tw-board" id="tw-board" hidden aria-label="Tableau des demandes PYMO">
     {% for code,label in [('a_faire','Manutentions · À faire'),('en_cours','Manutentions · En cours'),('termine','Manutentions · Terminées'),('etiquettes','Étiquettes à changer'),('depart','Départ / Enlèvement client / fournisseur / DHL'),('arrivee','Avis d’arrivée')] %}
-    <section class="tw-column" data-tw-column="{{code}}" aria-label="{{label}}">
-      <header class="tw-column-head"><h3 title="{{label}}">{{"Départs / Enlèvements" if code=="depart" else label}}</h3><span data-tw-count aria-label="Nombre de demandes">0</span></header>
+    <section class="tw-column" data-tw-column="{{code}}" data-tw-total="{{trello_column_counts.get(code,0)}}" aria-label="{{label}}">
+      <header class="tw-column-head"><h3 title="{{label}}">{{"Départs / Enlèvements" if code=="depart" else label}}</h3><span data-tw-count aria-label="Nombre de demandes">{{trello_column_counts.get(code,0)}}</span></header>
       <div class="tw-column-cards"></div><p class="tw-column-empty">Aucune demande</p>
+      {% if code=='termine' and trello_counts.termine>50 %}<nav class="tw-history-pages" aria-label="Historique terminé">
+        {% if trello_history_page>1 %}<a class="quiet" href="{{url_for('agent_pymo.trello_work',tab=trello_tab,history_page=trello_history_page-1)}}" aria-label="Page précédente">‹</a>{% endif %}
+        <span>{{trello_history_page}} / {{(trello_counts.termine+49)//50}}</span>
+        {% if trello_history_page*50<trello_counts.termine %}<a class="quiet" href="{{url_for('agent_pymo.trello_work',tab=trello_tab,history_page=trello_history_page+1)}}" aria-label="Page suivante">›</a>{% endif %}
+      </nav>{% endif %}
     </section>
     {% endfor %}
   </div>
   <p id="tw-drag-status" role="status" class="tw-drag-status" hidden></p>
   <div class="tw-list" id="tw-list" data-tw-tab="{{trello_tab}}">
   {% for card in trello_cards %}
-    <article class="tw-ticket {{'urgent' if card.priority==2 else 'important' if card.priority==1 else ''}}" data-tw-status="{{card.status}}" data-tw-source="{{card.source_list}}" {% if card.status!=trello_tab %}hidden{% endif %} data-tw-search="{{[card.title,card.description,card.kind,card.references_detected|join(' '),'TR-PYMO-'~card.ticket_no]|join(' ')}}">
+    <article class="tw-ticket {{'urgent' if card.priority==2 else 'important' if card.priority==1 else ''}}" data-tw-status="{{card.status}}" data-tw-key="{{card.trello_column_key or ''}}" data-tw-source="{{card.source_list}}" {% if card.status!=trello_tab %}hidden{% endif %} data-tw-search="{{[card.title,card.description,card.kind,card.references_detected|join(' '),'TR-PYMO-'~card.ticket_no]|join(' ')}}">
       <div class="tw-content">
-        {% if trello_can_manage and card.status in ('a_faire','en_cours') and card.sync_state!='sending' %}<span class="tw-grip" aria-hidden="true" title="Glisser vers le statut suivant">⠿</span>{% endif %}
+        {% if trello_can_manage and trello_write_enabled and card.trello_column_key and card.sync_state=='synced' %}<span class="tw-grip" aria-hidden="true" title="Glisser vers une colonne">⠿</span>{% endif %}
         <button type="button" class="tw-card-preview" aria-haspopup="dialog">
           <span class="tw-preview-meta">
             {% if card.priority==2 %}<span class="tw-preview-priority">Urgent</span>{% elif card.priority==1 %}<span class="tw-preview-priority">Important</span>{% endif %}
@@ -44,7 +49,20 @@
           {% if trello_can_manage and card.kind in ('Réception','Constat','Emballage','Déballage','Colisage') and card.status!='termine' %}<p class="tw-note">La réalisation métier se fait dans le module ESI correspondant. Ce ticket de demande ne valide pas de mouvement physique.</p>{% if card.kind=='Réception' %}<a class="quiet" href="{{url_for('agent_pymo.arrival_queue')}}">Ouvrir Réception</a>{% elif card.kind=='Constat' %}<a class="quiet" href="{{url_for('agent_pymo.constat_receptions')}}">Ouvrir Constats</a>{% elif card.kind in ('Emballage','Déballage') %}<a class="quiet" href="{{url_for('agent_pymo.action_page',action='emballage')}}">Ouvrir Emballage</a>{% elif card.kind=='Colisage' %}<a class="quiet" href="{{url_for('agent_pymo.action_page',action='colisage')}}">Ouvrir Colisage</a>{% endif %}{% endif %}
         </details>
       </div>
-      <div class="tw-actions">{% if trello_can_manage and card.status!='termine' %}<form method="post" action="{{url_for('agent_pymo.trello_act',card_id=card.card_id)}}" data-tw-advance data-tw-complete="{{'1' if card.status=='en_cours' else '0'}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="advance"><input type="hidden" name="status" value="{{card.status}}"><input type="hidden" name="revision" value="{{card.revision}}"><input type="hidden" name="tab" value="{{trello_tab}}"><button class="primary tw-primary" type="submit" {{'disabled' if card.sync_state=='sending' else ''}}>{{'Prendre en charge' if card.status=='a_faire' else 'Terminer la demande'}}</button></form>{% elif card.status=='termine' %}<span class="tw-done">✓ Terminé</span>{% else %}<span class="tw-kind">{{trello_status[card.status]}}</span>{% endif %}
+      <div class="tw-actions">
+      {% if trello_can_manage and trello_write_enabled and card.trello_column_key and card.sync_state=='synced' %}
+        <form method="post" action="{{url_for('agent_pymo.trello_act',card_id=card.card_id)}}" data-tw-advance>
+          <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="move">
+          <input type="hidden" name="status" value="{{card.status}}"><input type="hidden" name="revision" value="{{card.revision}}"><input type="hidden" name="tab" value="{{trello_tab}}">
+          <label>Déplacer vers<select name="target_column" required>
+          {% for key,text in [('a_faire','À faire'),('en_cours','En cours'),('termine','Terminé'),('etiquettes','Étiquettes à changer'),('depart','Départs / Enlèvements'),('arrivee','Avis d’arrivée')] if key!=card.trello_column_key %}
+            <option value="{{key}}" {% if (card.status=='a_faire' and key=='en_cours') or (card.status=='en_cours' and key=='termine') or (card.status=='termine' and key=='en_cours') %}selected{% endif %}>{{text}}</option>
+          {% endfor %}</select></label><button class="primary tw-primary" type="submit">Changer de colonne</button>
+        </form>
+      {% elif card.status=='termine' %}<span class="tw-done">✓ Terminé</span>
+      {% else %}<span class="tw-kind">{{trello_status[card.status]}}</span>{% endif %}
+      {% if card.sync_state=='error' and card.sync_error %}<p class="tw-sync" role="status">{{card.sync_error}}</p>{% endif %}
+      {% if trello_can_manage and card.sync_state in ('pending','error') %}<form method="post" data-tw-use-trello action="{{url_for('agent_pymo.trello_act',card_id=card.card_id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="use_trello"><input type="hidden" name="revision" value="{{card.revision}}"><input type="hidden" name="tab" value="{{trello_tab}}"><button type="submit" class="quiet">Reprendre le statut Trello</button></form>{% endif %}
       {% if trello_can_manage and trello_write_enabled and (card.sync_state in ('error','pending','sending') or (card.observed_list_id!=(card.synced_list_id or card.source_list_id))) %}<form method="post" action="{{url_for('agent_pymo.trello_act',card_id=card.card_id)}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="retry"><input type="hidden" name="revision" value="{{card.revision}}"><input type="hidden" name="tab" value="{{trello_tab}}"><button type="submit" class="quiet tw-retry">Réessayer Trello</button></form>{% endif %}</div>
     </article>
   {% endfor %}{% if not trello_counts[trello_tab] %}<div id="tw-list-empty" class="tw-empty"><strong>Aucune demande {{'à faire' if trello_tab=='a_faire' else 'dans cet état'}}.</strong><p>Les nouvelles demandes apparaîtront ici après synchronisation.</p></div>{% endif %}
@@ -53,6 +71,11 @@
     <div class="tw-dialog-header"><h2 id="tw-dialog-title">Détail de la demande</h2><button type="button" class="quiet tw-dialog-close" aria-label="Fermer la fiche" autofocus>Fermer ×</button></div>
     <div class="tw-dialog-body"></div>
   </dialog>
+  {% if trello_tab=='termine' and trello_counts.termine>50 %}<nav class="tw-history-pages" id="tw-list-history" aria-label="Historique">
+  {% if trello_history_page>1 %}<a class="quiet" href="{{url_for('agent_pymo.trello_work',tab=trello_tab,history_page=trello_history_page-1)}}">Page précédente</a>{% endif %}
+  <span>Page {{trello_history_page}} / {{(trello_counts.termine+49)//50}}</span>
+  {% if trello_history_page*50<trello_counts.termine %}<a class="quiet" href="{{url_for('agent_pymo.trello_work',tab=trello_tab,history_page=trello_history_page+1)}}">Page suivante</a>{% endif %}
+  </nav>{% endif %}
   <p id="tw-no-match" class="tw-empty" hidden>Aucune demande correspondant à ta recherche.</p>
   {% if g.esi_user.profil=='ADMIN' %}<details class="tw-admin"><summary>Configuration administrateur</summary><p>Le diagnostic permet de vérifier les accès. Installez le webhook une seule fois après configuration de son URL dans Render.</p>{% if trello_hook_state %}<p>Réception automatique : <strong>{{ {'active':'Active','pending':'Installation en cours','error':'À vérifier'}.get(trello_hook_state.registration_state,'À vérifier') }}</strong> {{trello_hook_state.registration_error or ''}}</p>{% endif %}<div class="tw-admin-controls"><a class="quiet" href="{{url_for('agent_pymo.trello_diagnostic')}}">Diagnostic Trello</a>{% if trello_write_enabled %}<form method="post" action="{{url_for('agent_pymo.trello_install_hook')}}"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit" class="quiet">Activer les nouvelles demandes automatiques</button></form>{% else %}<p>Installation du webhook désactivée en lecture seule. Utilisez Actualiser les demandes.</p>{% endif %}</div></details>{% endif %}
 </section>
@@ -60,4 +83,4 @@
 (()=>{const alert=document.getElementById('tw-new-alert');const last={{trello_latest|tojson}};if(alert){setInterval(async()=>{if(document.hidden)return;try{const r=await fetch({{url_for('agent_pymo.trello_new')|tojson}}+'?after='+encodeURIComponent(last),{cache:'no-store'});if(r.ok && (await r.json()).new)alert.hidden=false;}catch(e){}},45000);}
 })();
 </script>
-<script src="/static/pymo-trello-kanban.js?v=2" defer></script>
+<script src="/static/pymo-trello-kanban.js?v=3" defer></script>
