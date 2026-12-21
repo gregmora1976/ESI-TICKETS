@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESI · Pierre Yovanovitch{% if view in ('articles','article') %} — Articles{% elif view in ('constats','constat') %} — Constats{% endif %}</title>
+  <title>ESI · Pierre Yovanovitch{% if view in ('articles','article') %} — Articles{% elif view in ('constats','constat') %} — Constats{% elif view in ('demandes','demande') %} — Demandes{% endif %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='client-pymo.css') }}">
 </head>
 <body class="client-pymo">
@@ -31,6 +31,7 @@
   {% if view != 'home' %}
   <nav class="client-nav" aria-label="Navigation espace client">
     <a class="btn" href="{{ url_for('client_pymo.home') }}">Accueil</a>
+    <a class="btn{% if view in ('demandes','demande') %} primary{% endif %}" href="{{ url_for('client_pymo.demandes') }}"{% if view in ('demandes','demande') %} aria-current="true"{% endif %}>Mes demandes</a>
     <a class="btn{% if view in ('constats','constat') %} primary{% endif %}" href="{{ url_for('client_pymo.constats') }}"{% if view in ('constats','constat') %} aria-current="true"{% endif %}>Constats d’état</a>
     <a class="btn{% if view in ('articles','article') %} primary{% endif %}" href="{{ url_for('client_pymo.articles') }}"{% if view in ('articles','article') %} aria-current="true"{% endif %}>Articles</a>
   </nav>
@@ -40,9 +41,19 @@
     {% if view == 'home' %}
       <div class="client-page-heading">
         <h2>Bienvenue dans votre espace client</h2>
-        <p>Consultez vos constats d’état et vos articles.</p>
+        <p>Suivez vos demandes, vos constats d’état et vos articles.</p>
       </div>
       <div class="client-home-grid">
+        <a class="card client-module" href="{{ url_for('client_pymo.demandes') }}">
+          <div class="client-module-icon demand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><rect x="8" y="2" width="8" height="5" rx="1"/><path d="m8 12 1.5 1.5L12 11M14 12h3m-9 5 1.5 1.5L12 16m2 1h3"/></svg>
+          </div>
+          <div class="module-copy">
+            <h3>Mes demandes</h3>
+            <p>Consulter vos demandes et suivre leur avancement auprès des équipes ESI.</p>
+            <span class="btn primary module-action">Consulter les demandes</span>
+          </div>
+        </a>
         <a class="card client-module" href="{{ url_for('client_pymo.constats') }}">
           <div class="client-module-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h3l1.5-2h5L16 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -64,6 +75,86 @@
           </div>
         </a>
       </div>
+    {% elif view == 'demandes' %}
+      <section class="card client-list client-demands">
+        <div class="client-section-head">
+          <div><h2>Mes demandes</h2><p>Suivez l’avancement de vos demandes.</p></div>
+          <a class="btn" href="{{ url_for('client_pymo.demandes', statut=status, q=q, page=page) }}">Actualiser</a>
+        </div>
+        <nav class="demand-tabs" aria-label="Statut des demandes">
+          {% for code,label in statuses.items() %}
+          <a class="demand-tab{% if status == code %} active{% endif %}" href="{{ url_for('client_pymo.demandes',statut=code,q=q) }}"{% if status == code %} aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+        <form class="client-search" action="{{ url_for('client_pymo.demandes') }}" method="get" role="search">
+          <input type="hidden" name="statut" value="{{ status }}">
+          <div class="search-field">
+            <label for="q">Rechercher une demande</label>
+            <input id="q" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Référence, titre, description…">
+          </div>
+          <button type="submit" class="btn primary">Rechercher</button>
+          {% if q %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status) }}">Effacer</a>{% endif %}
+        </form>
+        {% if unavailable %}
+          <div class="client-empty demand-unavailable" role="alert">Les demandes sont temporairement indisponibles. Veuillez actualiser la page.</div>
+        {% elif records %}
+          <div class="client-result-list">
+            {% for d in records %}
+            <a class="client-result demand-card{% if d.priority == 'Urgent' %} urgent{% elif d.priority == 'Important' %} important{% endif %}" href="{{ url_for('client_pymo.demande_detail', ticket_no=d.ticket_no) }}">
+              <div class="result-main">
+                <div class="demand-badges">
+                  <span class="result-ref">{{ d.reference }}</span>
+                  {% if d.kind %}<span class="demand-kind">{{ d.kind }}</span>{% endif %}
+                  {% if d.priority %}<span class="demand-priority">{{ d.priority }}</span>{% endif %}
+                </div>
+                <h3>{{ d.title }}</h3>
+                {% if d.references %}<div class="result-ref demand-refs">{{ d.references|join(' · ') }}</div>{% endif %}
+                <div class="result-meta">{{ d.due or 'Sans échéance' }}{% if d.attachment_count %} · {{ d.attachment_count }} document(s){% endif %}</div>
+              </div>
+              <span class="status-tag demand-status {{ d.status }}">{{ d.status_label }}</span>
+              <span class="result-arrow" aria-hidden="true">›</span>
+            </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="client-empty">{% if q %}Aucune demande trouvée pour cette recherche.{% else %}Aucune demande dans cet état.{% endif %}</div>
+        {% endif %}
+        {% if not unavailable %}
+        <div class="client-pagination">
+          <span>{{ records|length }} demande(s) sur cette page</span>
+          <div class="pagination-actions">
+            {% if page > 1 %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status,q=q,page=page-1) }}">‹ Précédent</a>{% endif %}
+            <span>Page {{ page }}</span>
+            {% if has_next %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status,q=q,page=page+1) }}">Suivant ›</a>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </section>
+    {% elif view == 'demande' %}
+      <section class="card client-detail client-demands">
+        <div class="client-section-head">
+          <div>
+            <div class="client-kicker">{{ demand.reference }}</div>
+            <h2>{{ demand.title }}</h2>
+          </div>
+          <div class="client-action-group">
+            <span class="status-tag demand-status {{ demand.status }}">{{ demand.status_label }}</span>
+            <a class="btn back" href="{{ url_for('client_pymo.demandes',statut=demand.status) }}">Retour aux demandes</a>
+          </div>
+        </div>
+        <dl class="facts-grid demand-facts">
+          <div><dt>Échéance</dt><dd>{{ demand.due or 'Non renseignée' }}</dd></div>
+          {% if demand.kind %}<div><dt>Type de demande</dt><dd>{{ demand.kind }}</dd></div>{% endif %}
+          {% if demand.priority %}<div><dt>Priorité</dt><dd>{{ demand.priority }}</dd></div>{% endif %}
+          {% if demand.references %}<div><dt>Références</dt><dd>{{ demand.references|join(' · ') }}</dd></div>{% endif %}
+          {% if demand.labels %}<div><dt>Étiquettes</dt><dd>{{ demand.labels|join(' · ') }}</dd></div>{% endif %}
+        </dl>
+        <h3>Description</h3>
+        <p class="report-observations demand-description">{{ demand.description or 'Aucune description renseignée.' }}</p>
+        {% if demand.attachment_count %}
+        <div class="report-target demand-documents"><strong>{{ demand.attachment_count }} document(s) associé(s)</strong><p>Les documents ne sont pas encore consultables dans cet espace.</p></div>
+        {% endif %}
+      </section>
     {% elif view in ('articles','constats') %}
       {% set is_articles = view == 'articles' %}
       {% set endpoint = 'client_pymo.articles' if is_articles else 'client_pymo.constats' %}
