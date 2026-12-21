@@ -128,6 +128,37 @@ class Gateway(ReadOnlyTrello):
             code=exc.code;exc.close()
             raise TrelloError(f'Trello a refusé la mise à jour (HTTP {code}).') from None
         except (URLError,TimeoutError,OSError,ValueError):raise TrelloError('Mise à jour Trello non confirmée. Réessayez.') from None
+    def _write_json(self,method,path,params):
+        require_write()
+        if method != 'POST' or path != '/cards':
+            raise TrelloError('Opération Trello non autorisée.')
+        req=Request(API+path,method=method,data=json.dumps(params).encode('utf-8'),headers={'Authorization':self._auth,'Content-Type':'application/json','Accept':'application/json'})
+        try:
+            with self._opener.open(req,timeout=8) as response:
+                data=response.read(MAX_BODY+1)
+                if len(data)>MAX_BODY:raise TrelloError('Réponse Trello trop volumineuse.')
+                return json.loads(data)
+        except (HTTPError,URLError,TimeoutError,OSError,ValueError):
+            raise TrelloError('Création Trello non confirmée.') from None
+    def upload_client_attachment(self,cid,bid,name,mime,data):
+        require_write()
+        if not valid_id(cid) or not valid_id(bid) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,160}',name) or mime not in ('application/pdf','image/jpeg','image/png') or not 0<len(data)<=5*1024*1024:
+            raise TrelloError('Pièce jointe invalide.')
+        current,item=self.read_one(cid,bid)
+        if not item:raise TrelloError('Carte PYMO non confirmée pour la pièce jointe.')
+        boundary='ESIPYMO'+__import__('uuid').uuid4().hex
+        body=(('--'+boundary+'\r\nContent-Disposition: form-data; name="file"; filename="'+name+'"\r\nContent-Type: '+mime+'\r\n\r\n').encode('ascii')+data+
+              ('\r\n--'+boundary+'--\r\n').encode('ascii'))
+        req=Request(API+'/cards/'+cid+'/attachments',method='POST',data=body,headers={'Authorization':self._auth,'Content-Type':'multipart/form-data; boundary='+boundary,'Accept':'application/json'})
+        try:
+            with self._opener.open(req,timeout=12) as response:
+                raw=response.read(MAX_BODY+1)
+                if len(raw)>MAX_BODY:raise TrelloError('Réponse Trello trop volumineuse.')
+                result=json.loads(raw)
+                if not isinstance(result,dict) or not valid_id(result.get('id')):raise TrelloError('Pièce jointe non confirmée.')
+                return result['id']
+        except (HTTPError,URLError,TimeoutError,OSError,ValueError):
+            raise TrelloError('Pièce jointe Trello non confirmée.') from None
     def read_active(self):
         bid,cols=self.context(); out=[];errors=[];known=set()
         for col in cols:
@@ -350,3 +381,4 @@ def webhook_event(db,data,gateway_factory=Gateway):
         entry=get_entry(db,cid)
         if entry and entry.get('board_id')==bid and valid_id(card.get('idList')):
             patch(db,cid,'board_id=eq.'+bid,{'observed_list_id':card['idList'],'last_seen_at':utcnow()})
+
