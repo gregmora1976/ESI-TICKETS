@@ -118,7 +118,7 @@ class ClientDemands(unittest.TestCase):
         self.assertIn("ne sont pas encore consultables", detail)
         tree = ast.parse((ROOT / "client_pymo.py").read_text(encoding="utf-8"))
         guard = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "internal_preview_only")
-        self.assertIn("('ADMIN', 'DEMANDEUR')", ast.unparse(guard))
+        self.assertIn("('ADMIN', 'DEMANDEUR', 'CLIENT_PYMO')", ast.unparse(guard))
         self.assertIn("abort(405)", ast.unparse(guard))
         for name in ("demandes", "demande_detail"):
             route = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
@@ -127,3 +127,4 @@ class ClientDemands(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
