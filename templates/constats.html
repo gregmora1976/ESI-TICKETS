@@ -1,5 +1,77 @@
-{% extends 'constats_base.html' %}{% block content %}<div class="row"><a class="btn" href="{{url_for('constats.portal')}}">ESPACE CLIENT — TEST</a><span class="muted">Consultation en lecture seule</span></div>
-<div class="layout"><section><h2>NOUVEAU CONSTAT</h2><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="fields"><div class="field"><label for="dossier">N° dossier ESI</label><input id="dossier" name="dossier" value="{{prefill.dossier}}" required maxlength="250"></div><div class="field"><label for="client">Client</label><input id="client" name="client" value="{{prefill.client}}" {% if g.esi_user.profil == "AGENT_PYMO" %}readonly{% endif %} maxlength="250"></div><div class="field span2"><label for="target_mode">Rattachement</label><select id="target_mode" name="target_mode"><option value="article">Article</option><option value="prepacking">Pre-packing</option><option value="libre">Constat libre</option></select><div id="target_box"><input type="hidden" id="target_esi" name="target_esi"><button type="button" class="quiet wide" id="target_open">Rechercher et sélectionner un élément</button><div id="target_summary" hidden></div><small id="target_status" role="status"></small></div></div><div class="field span2"><label for="titre">Titre du constat</label><input id="titre" name="titre" value="{{prefill.titre}}" required maxlength="250"></div><div class="field {{ '' if operator else 'span2' }}"><label for="lieu">Lieu</label><input id="lieu" name="lieu" maxlength="250"></div>{% if operator %}<div class="field"><label for="op">Nom de l'opérateur</label><input name="operator" id="op" required maxlength="150" autocomplete="name"></div>{% endif %}</div><div class="actions"><button>COMMENCER LE CONSTAT</button></div></form></section><section><h2>SUIVI DES CONSTATS</h2><input id="search" placeholder="Filtrer par dossier, client ou titre" aria-label="Rechercher un constat"><div class="report-list">{% for r in reports %}<a class="report" href="{{ url_for('constats.detail',rid=r.id) }}"><div class="row"><strong>{{r.titre}}</strong><span class="badge {{ 'done' if r.statut == 'Terminé' else '' }}">{{r.statut}}</span></div><div class="muted">Dossier : {{r.dossier}} · {{r.client}} · {{r.created_at[:10]}}</div></a>{% else %}<p class="muted" style="margin-top:12px">Aucun constat.</p>{% endfor %}</div></section></div><script>document.getElementById('search').addEventListener('input',e=>document.querySelectorAll('.report').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())));const op=document.getElementById('op');if(op){try{op.value=localStorage.getItem('esi_constats_operator')||'';op.addEventListener('change',()=>localStorage.setItem('esi_constats_operator',op.value));}catch(e){}}</script><style>
+{% extends 'constats_base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{url_for('static',filename='constats-home.css')}}?v=2">
+<div class="constats-home">
+  <div class="home-heading">
+    <div><h2>Gestion des constats</h2><p class="muted">Créer, reprendre ou consulter un constat photographique.</p></div>
+    {% if g.esi_user.profil in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR') %}
+    <a class="btn quiet" href="{{url_for('constats.portal')}}">Espace client (test)</a>
+    {% endif %}
+  </div>
+  <details id="newReport" class="new-report" {% if prefill.dossier or prefill.target_esi or not reports %}open{% endif %}>
+    <summary><span class="new-icon" aria-hidden="true">+</span><span>Nouveau constat</span><span class="expand-indicator" aria-hidden="true">⌄</span></summary>
+    <div class="new-report-body">
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="fields">
+          <div class="field"><label for="dossier">N° dossier ESI</label><input id="dossier" name="dossier" value="{{prefill.dossier}}" required maxlength="250"></div>
+          <div class="field"><label for="client">Client</label><input id="client" name="client" value="{{prefill.client}}" {% if g.esi_user.profil == "AGENT_PYMO" %}readonly{% endif %} maxlength="250"></div>
+          <div class="field span2"><label for="target_mode">Rattachement</label><select id="target_mode" name="target_mode"><option value="article">Article</option><option value="prepacking">Pre-packing</option><option value="libre">Constat libre</option></select>
+            <div id="target_box" class="target-box"><input type="hidden" id="target_esi" name="target_esi"><button type="button" class="quiet wide" id="target_open">Rechercher et sélectionner un élément</button><div id="target_summary" hidden></div><small id="target_status" role="status" class="muted"></small></div>
+          </div>
+          <div class="field span2"><label for="titre">Titre du constat</label><input id="titre" name="titre" value="{{prefill.titre}}" required maxlength="250"></div>
+          <div class="field {{ '' if operator else 'span2' }}"><label for="lieu">Lieu</label><input id="lieu" name="lieu" maxlength="250"></div>
+          {% if operator %}<div class="field"><label for="op">Nom de l'opérateur</label><input name="operator" id="op" required maxlength="150" autocomplete="name"></div>{% endif %}
+        </div>
+        <div class="actions"><button type="submit">Commencer le constat →</button></div>
+      </form>
+    </div>
+  </details>
+  <section class="history-section">
+    <div class="row"><h2>Historique des constats</h2><span class="muted" id="historyTotal">{{reports|length}} constat(s)</span></div>
+    <div class="history-controls">
+      <div id="historyTabs" class="history-tabs" aria-label="Filtrer par statut">
+        <button type="button" data-status="" class="active" aria-pressed="true">Tous <span>{{reports|length}}</span></button>
+        <button type="button" data-status="En cours" aria-pressed="false">En cours <span>{{reports|selectattr('statut','equalto','En cours')|list|length}}</span></button>
+        <button type="button" data-status="Terminé" aria-pressed="false">Terminés <span>{{reports|selectattr('statut','equalto','Terminé')|list|length}}</span></button>
+      </div>
+      <input id="search" placeholder="N° dossier, ESI, client, titre, lieu…" aria-label="Rechercher un constat">
+    </div>
+    <div class="history-grid" id="reportList">
+      {% for r in reports %}
+      {% set d=r.finished_at or r.created_at %}
+      <a class="report history-card {{'completed-report' if r.statut=='Terminé' else 'draft-report'}}" data-status="{{r.statut}}" href="{{url_for('constats.detail',rid=r.id)}}">
+        <div class="history-card-top"><span class="history-id">{{r.target_esi or ('Dossier '+r.dossier)}}</span><span class="badge {{'done' if r.statut=='Terminé' else ''}}">{{r.statut}}</span></div>
+        <strong class="history-title">{{r.titre}}</strong>
+        <div class="history-meta"><span>{{r.dossier}} · {{r.client or 'Client non renseigné'}}</span><span>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}{% if r.lieu %} · {{r.lieu}}{% endif %}</span><span>{{r.operateur or ''}}</span></div>
+        {% if r.target_label and r.target_label!=r.titre %}<span class="history-context">{{r.target_label}}</span>{% endif %}
+        <span class="history-link">{{'Consulter le constat' if r.statut=='Terminé' else 'Reprendre le constat'}} <span aria-hidden="true">→</span></span>
+      </a>
+      {% endfor %}
+    </div>
+    <p class="muted history-empty" id="historyEmpty" {{'hidden' if reports else ''}}>Aucun constat correspondant.</p>
+    {% if reports|length >= 200 %}<p class="muted history-limit">Les 200 constats les plus récents sont affichés.</p>{% endif %}
+  </section>
+</div>
+<script>
+(()=>{
+  const search=document.getElementById('search'),tabs=document.getElementById('historyTabs');
+  const reports=[...document.querySelectorAll('.history-card')];let active='';
+  const norm=value=>String(value??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  function filter(){
+    const terms=norm(search.value).trim().split(/\s+/).filter(Boolean);
+    let shown=0;for(const card of reports){card.hidden=!!active&&card.dataset.status!==active||!terms.every(term=>norm(card.textContent).includes(term));if(!card.hidden)shown++;}
+    document.getElementById('historyTotal').textContent=shown+' constat(s)';
+    document.getElementById('historyEmpty').hidden=!!shown;
+    tabs.querySelectorAll('[data-status]').forEach(x=>{x.classList.toggle('active',x.dataset.status===active);x.setAttribute('aria-pressed',String(x.dataset.status===active));});
+  }
+  tabs.addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){active=b.dataset.status;filter();}});
+  search.addEventListener('input',filter);
+  const op=document.getElementById('op');if(op){try{op.value=localStorage.getItem('esi_constats_operator')||'';op.addEventListener('change',()=>localStorage.setItem('esi_constats_operator',op.value));}catch(e){}}
+  filter();
+})();
+</script>
+<style>
 #target_summary{border:1px solid #bae6fd;border-radius:12px;background:#f0f9ff;padding:10px;margin-top:8px;overflow-wrap:anywhere}#target_dialog{width:min(1450px,96vw);max-height:92vh;border:1px solid #cbd5e1;border-radius:20px;padding:20px;color:var(--text);background:#fff}#target_dialog::backdrop{background:#0f172a88}.target_scroll{overflow:auto;max-height:55vh;border:1px solid var(--line);border-radius:12px;margin-top:12px}.target_table{border-collapse:collapse;width:100%;font-size:12px;text-align:left}.target_table th{position:sticky;top:0;background:#eaf6ff;color:#075985;z-index:1}.target_table td,.target_table th{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.target_table td{min-width:100px;overflow-wrap:anywhere}.target_table td:first-child{min-width:65px}.target_table td:nth-child(4){min-width:180px}.target_table tr.chosen{background:#e0f2fe}.target_table tr:hover{background:#f0f9ff;cursor:pointer}.target_table input{width:auto}.target_table img{width:55px;height:55px;object-fit:contain;background:white;border-radius:6px}.target_table small{display:block;color:#64748b;margin-top:4px}.target_members{white-space:pre-line}.target_table tr:focus-within{outline:2px solid #0284c7;outline-offset:-2px}@media(max-width:720px){ #target_dialog{padding:12px}.target_scroll{max-height:55vh}.target_table td,.target_table th{padding:7px}.target_table td{min-width:90px}}
 </style><dialog id="target_dialog" aria-labelledby="target_heading"><div class="row"><h2 id="target_heading">SÉLECTION ARTICLE / PRE-PACKING</h2><button class="quiet" type="button" id="target_close">Fermer</button></div><p class="muted" id="target_context"></p><input id="target_search" placeholder="N° ESI, référence, désignation, projet, dimensions..." autocomplete="off" aria-label="Rechercher un élément"><div class="target_scroll"><table class="target_table"><thead><tr><th>Choix / photo</th><th>N° ESI</th><th>Référence</th><th>Désignation / Articles contenus</th><th>Projet</th><th>N° Pre-packing / type</th><th>Dimensions (cm) / poids (kg)</th><th>Réf. œuvre / artiste / technique</th><th>Stockage / Packing</th><th>Constats</th></tr></thead><tbody id="target_rows"></tbody></table></div><p class="muted" id="target_count" role="status"></p><div class="actions"><button class="quiet" type="button" id="target_cancel">Annuler</button><button type="button" id="target_confirm" disabled>VALIDER LA SÉLECTION</button></div></dialog><script>
 (()=>{
@@ -8,7 +80,7 @@ const text=v=>v==null||v===''?'—':String(v), norm=v=>String(v??'').normalize('
 function date(v){if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('fr-FR')}
 function label(a){return [a.esi_id,a.reference,a.description].filter(Boolean).join(' · ')}
 function renderSummary(){box.hidden=mode.value==='libre';const a=choices().find(x=>x.esi_id===sel.value);summary.hidden=!a;summary.replaceChildren();if(a){const b=document.createElement('strong');b.textContent=label(a);summary.append(b);const p=document.createElement('div');p.className='muted';p.textContent=[a.projet,a.oeuvre_reference,a.dernier_colis].filter(Boolean).join(' · ');summary.append(p);if(a.member_details?.length){const m=document.createElement('div');m.className='muted';m.textContent=a.member_details.map(label).join(' | ');summary.append(m)}}status.textContent=loading?'Recherche…':failed?'Recherche indisponible. Modifiez le dossier ou le client pour réessayer.':!dossier.value.trim()||!client.value.trim()?'Renseigner dossier et client':choices().length+' élément(s) correspondant(s)';$('target_open').disabled=loading||!choices().length;}
-function cell(tr,value,sub){const td=tr.insertCell();td.textContent=text(value);if(sub){const sm=document.createElement('small');sm.textContent=sub;td.append(sm)}return td}
+function cell(tr,value,sub){const td=tr.insertCell();td.dataset.label=['Choix / photo','N° ESI','Référence','Désignation / contenu','Projet','Pre-packing / type','Dimensions / poids','Réf. œuvre / artiste','Stockage / Packing','Constats'][td.cellIndex]||'';td.textContent=text(value);if(sub){const sm=document.createElement('small');sm.textContent=sub;td.append(sm)}return td}
 function render(){const body=$('target_rows');body.replaceChildren();const terms=norm(search.value).trim().split(/\s+/).filter(Boolean);const filtered=choices().filter(a=>{const hay=norm(Object.values(a).filter(v=>typeof v!=='object').join(' ')+' '+JSON.stringify(a.member_details||[]));return terms.every(t=>hay.includes(t))});for(const a of filtered){const tr=body.insertRow();tr.classList.toggle('chosen',draft===a.esi_id);const c=tr.insertCell(),radio=document.createElement('input');radio.type='radio';radio.name='target_draft';radio.value=a.esi_id;radio.checked=draft===a.esi_id;radio.setAttribute('aria-label','Sélectionner '+label(a));c.append(radio);if(a.photo_url){const img=document.createElement('img');img.loading='lazy';img.src=a.photo_url;img.alt='Photo '+a.esi_id;img.onerror=()=>img.remove();c.append(img)}function choose(){draft=a.esi_id;for(const row of body.rows){const r=row.querySelector('input');r.checked=r.value===draft;row.classList.toggle('chosen',r.checked)}confirm.disabled=false}radio.addEventListener('change',choose);tr.addEventListener('click',choose);cell(tr,a.esi_id,a.partie_label?'Partie '+a.partie_label+' '+(a.parent_esi||''):'');cell(tr,a.reference);const desc=cell(tr,a.description);if(a.member_details?.length){const sm=document.createElement('small');sm.className='target_members';sm.textContent=a.member_details.map(m=>[m.esi_id,m.reference,m.description,m.oeuvre_reference,m.projet].filter(Boolean).join(' · ')).join('\n');desc.append(sm)}cell(tr,a.projet,a.charge_projet);cell(tr,a.kind==='PRE-PACKING'?a.reference:a.dernier_colis,[a.type_colis,a.colis_esi].filter(Boolean).join(' · '));cell(tr,[a.longueur_cm,a.largeur_cm,a.hauteur_cm].map(text).join(' × '),a.poids_kg!=null&&a.poids_kg!==''?a.poids_kg+' kg':'');cell(tr,a.oeuvre_reference,[a.artiste,a.oeuvre_titre,a.oeuvre_technique].filter(Boolean).join(' · '));cell(tr,a.lieu_stockage,[a.statut_logistique,a.ref_caisse_affichee||a.ref_caisse].filter(Boolean).join(' · '));cell(tr,a.constats_count===undefined?'Indisponible':a.constats_count?a.constats_count+' constat(s)':'Aucun',date(a.constats_last));} $('target_count').textContent=filtered.length+' élément(s)';confirm.disabled=!filtered.some(a=>a.esi_id===draft);}
 async function load(){const seq=++generation;items=[];loading=!!(dossier.value.trim()&&client.value.trim());failed=false;renderSummary();if(!loading)return;try{const res=await fetch({{url_for('constats.objects')|tojson}}+'?'+new URLSearchParams({dossier:dossier.value.trim(),client:client.value.trim()}));if(!res.ok)throw Error();const data=await res.json();if(seq!==generation)return;items=data;const a=items.find(a=>a.esi_id===prefill);if(a){mode.value=a.kind==='ARTICLE'?'article':'prepacking';sel.value=a.esi_id}prefill='';}catch(e){if(seq===generation)failed=true}finally{if(seq===generation){loading=false;renderSummary()}}}
 for(const el of [dossier,client])el.addEventListener('input',()=>{++generation;items=[];sel.value='';prefill='';loading=true;failed=false;renderSummary();clearTimeout(timer);timer=setTimeout(load,350)});mode.addEventListener('change',()=>{sel.value='';renderSummary()});$('target_open').onclick=()=>{draft=sel.value;search.value='';$('target_context').textContent=dossier.value+' · '+client.value+' · '+kind();render();dialog.showModal();search.focus()};$('target_close').onclick=$('target_cancel').onclick=()=>dialog.close();search.addEventListener('input',render);confirm.onclick=()=>{const a=choices().find(x=>x.esi_id===draft);if(!a)return;sel.value=a.esi_id;if(!$('titre').value)$('titre').value=a.description||a.reference||a.esi_id;renderSummary();dialog.close()};sel.form.addEventListener('submit',e=>{if(mode.value!=='libre'&&!choices().some(a=>a.esi_id===sel.value)){e.preventDefault();status.textContent='Sélectionnez un Article ou Pre-packing avant de continuer.';if(!$('target_open').disabled)$('target_open').focus()}});load();})();

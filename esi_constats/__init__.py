@@ -11,6 +11,11 @@ from datetime import datetime, timezone
 bp = Blueprint('constats', __name__)
 CATEGORIES = ['État général', 'Anomalies', 'Emballage', 'Avant intervention', 'Après intervention', 'Autre']
 PENDING_CATEGORY = 'À classer'
+DISCARDED_PREFIX = 'Écartée : '
+DISPLAY_CATEGORIES = ['État général', 'Emballage', 'Anomalies', 'Avant intervention', 'Après intervention', 'Autre']
+
+def discarded_category(value):
+    return str(value or '').startswith(DISCARDED_PREFIX)
 BUCKET = 'esi-constats-prive'
 FORMATS = {'JPEG':'jpg','PNG':'png','WEBP':'webp'}
 
@@ -60,11 +65,12 @@ def get_report(rid):
     if not manager() and r['owner_id']!=uid(): abort(403)
     return r
 
-def photos(rid):
-    result=[]
+def photos(rid, include_discarded=False):
+    result=[]; offset=0
     while True:
-        batch=db('GET','esi_constat_photos',f'constat_id=eq.{q(rid)}&order=created_at.asc,id.asc&limit=200&offset={len(result)}') or []
-        result.extend(batch)
+        batch=db('GET','esi_constat_photos',f'constat_id=eq.{q(rid)}&order=created_at.asc,id.asc&limit=200&offset={offset}') or []
+        result.extend(p for p in batch if include_discarded or not discarded_category(p.get('categorie')))
+        offset+=len(batch)
         if len(batch)<200: return result
 
 def jpeg(im, size, quality):
@@ -170,7 +176,13 @@ def home():
 @bp.get('/constats/<uuid:rid>')
 def detail(rid):
     r=get_report(rid)
-    return render_template('constat_detail.html',r=r,photos=photos(rid),categories=CATEGORIES,pending_category=PENDING_CATEGORY,csrf=csrf())
+    all_photos=[dict(p,display_order=i) for i,p in enumerate(photos(rid,include_discarded=True),1)]
+    visible=[p for p in all_photos if not discarded_category(p.get('categorie'))]
+    removed=[dict(p,previous_category=p['categorie'][len(DISCARDED_PREFIX):]) for p in all_photos if discarded_category(p.get('categorie'))] if r['statut']=='En cours' else []
+    # Historical category names are displayed verbatim, not dropped from the gallery.
+    categories=DISPLAY_CATEGORIES+[c for c in dict.fromkeys(p['categorie'] for p in visible) if c not in CATEGORIES and c!=PENDING_CATEGORY]
+    return render_template('constat_detail.html',r=r,photos=visible,discarded=removed,categories=categories,
+                           pending_category=PENDING_CATEGORY,discarded_prefix=DISCARDED_PREFIX,csrf=csrf())
 
 @bp.post('/constats/<uuid:rid>/photo')
 def upload(rid):
@@ -225,37 +237,104 @@ def upload(rid):
         raise
     return jsonify(ok=True,id=pid,category=category)
 
-@bp.post('/constats/<uuid:rid>/photos/classify')
-def classify_photos(rid):
-    r=get_report(rid)
-    if r['statut']!='En cours': abort(409)
-    data=request.get_json(silent=True)
+def _photo_selection(rid,data,include_discarded=False):
     if not isinstance(data,dict):
-        return jsonify(error='Données invalides.'),400
-    category=data.get('category')
+        return None,(jsonify(error='Données invalides.'),400)
     raw_ids=data.get('ids')
-    if category not in CATEGORIES or not isinstance(raw_ids,list) or not 1<=len(raw_ids)<=200:
-        return jsonify(error='Choisissez les photos et une catégorie valide.'),400
+    if not isinstance(raw_ids,list) or not 1<=len(raw_ids)<=200:
+        return None,(jsonify(error='Sélectionnez une à 200 photos.'),400)
     try:
         ids=list(dict.fromkeys(str(uuid.UUID(value)) for value in raw_ids))
     except (ValueError,TypeError,AttributeError):
-        return jsonify(error='Sélection de photos invalide.'),400
-    # Toutes les photos doivent appartenir à ce constat. Ne jamais modifier
-    # les annotations ou une catégorie déjà attribuée par une autre session.
-    existing={p['id']:p for p in photos(rid)}
+        return None,(jsonify(error='Sélection de photos invalide.'),400)
+    existing={p['id']:p for p in photos(rid,include_discarded=include_discarded)}
     if any(pid not in existing for pid in ids):
-        return jsonify(error='Une photo ne fait pas partie de ce constat.'),404
-    if any(existing[pid]['categorie'] not in (PENDING_CATEGORY,category) for pid in ids):
-        return jsonify(error='Une photo a déjà été classée ailleurs. Actualisez le constat.'),409
-    todo=[pid for pid in ids if existing[pid]['categorie']==PENDING_CATEGORY]
-    if todo:
-        condition=f'constat_id=eq.{q(rid)}&id=in.({",".join(todo)})&categorie=eq.{q(PENDING_CATEGORY)}'
-        db('PATCH','esi_constat_photos',condition,{'categorie':category})
-    # Relire les données, y compris si une requête précédente a réussi mais
-    # que la réponse réseau a été perdue.
-    result={p['id']:p['categorie'] for p in photos(rid) if p['id'] in ids}
-    return jsonify(ok=all(result.get(pid)==category for pid in ids),
-                   categories=result)
+        return None,(jsonify(error='Une photo ne fait pas partie de ce constat.'),404)
+    return [existing[pid] for pid in ids],None
+
+def _apply_photo_categories(rid,changes):
+    # Optimistic category and annotation revision checks prevent a second
+    # operator from silently overwriting a classification or an annotation.
+    groups={}
+    for p,destination in changes:
+        if p['categorie']==destination: continue
+        revision=p.get('annotation_revision')
+        key=(p['categorie'],destination,'annotation_revision' in p,revision)
+        groups.setdefault(key,[]).append(p['id'])
+    for (source,destination,has_revision,revision),ids in groups.items():
+        cond=f'constat_id=eq.{q(rid)}&id=in.({",".join(ids)})&categorie=eq.{q(source)}'
+        if has_revision:
+            cond+='&annotation_revision=is.null' if revision is None else '&annotation_revision=eq.'+q(revision)
+        db('PATCH','esi_constat_photos',cond,{'categorie':destination})
+    expected={p['id']:destination for p,destination in changes}
+    result={p['id']:p['categorie'] for p in photos(rid,include_discarded=True) if p['id'] in expected}
+    return jsonify(ok=all(result.get(pid)==v for pid,v in expected.items()),categories=result)
+
+@bp.post('/constats/<uuid:rid>/photos/classify')
+def classify_photos(rid):
+    if get_report(rid)['statut']!='En cours': abort(409)
+    data=request.get_json(silent=True)
+    selected,error=_photo_selection(rid,data)
+    if error is not None: return error
+    category=data.get('category')
+    expected=data.get('expected')
+    if category not in CATEGORIES and not (category==PENDING_CATEGORY and isinstance(expected,dict)):
+        return jsonify(error='Choisissez une catégorie valide.'),400
+    if expected is not None and not isinstance(expected,dict):
+        return jsonify(error='Sélection invalide.'),400
+    for p in selected:
+        # Legacy clients can classify pending photos only. The new UI sends
+        # the previous category when correcting a selection.
+        source=p['categorie']
+        if source==category: continue
+        if expected is None:
+            if source!=PENDING_CATEGORY:
+                return jsonify(error='Une photo a déjà été classée ailleurs. Actualisez le constat.'),409
+        elif expected.get(p['id'])!=source:
+            return jsonify(error='Une photo a été modifiée ailleurs. Actualisez le constat.'),409
+        if source=='Anomalies' and category!='Anomalies' and active_annotations(p):
+            return jsonify(error='Une photo sélectionnée possède des annotations. Effacez-les explicitement avant de modifier son type.'),409
+    return _apply_photo_categories(rid,[(p,category) for p in selected])
+
+@bp.post('/constats/<uuid:rid>/photos/discard')
+def discard_photos(rid):
+    if get_report(rid)['statut']!='En cours': abort(409)
+    data=request.get_json(silent=True)
+    selected,error=_photo_selection(rid,data,include_discarded=True)
+    if error is not None: return error
+    expected=data.get('expected')
+    if not isinstance(expected,dict): return jsonify(error='Sélection invalide.'),400
+    changes=[]
+    for p in selected:
+        source=p['categorie']
+        # Idempotent retry: already discarded using the expected category.
+        desired=DISCARDED_PREFIX+str(expected.get(p['id'],''))
+        if source==desired and discarded_category(source):
+            changes.append((p,source));continue
+        if discarded_category(source) or source!=expected.get(p['id']):
+            return jsonify(error='Une photo a été modifiée ailleurs. Actualisez le constat.'),409
+        changes.append((p,DISCARDED_PREFIX+source))
+    return _apply_photo_categories(rid,changes)
+
+@bp.post('/constats/<uuid:rid>/photos/restore')
+def restore_photos(rid):
+    if get_report(rid)['statut']!='En cours': abort(409)
+    data=request.get_json(silent=True)
+    selected,error=_photo_selection(rid,data,include_discarded=True)
+    if error is not None: return error
+    expected=data.get('expected')
+    if not isinstance(expected,dict): return jsonify(error='Sélection invalide.'),400
+    changes=[]
+    for p in selected:
+        source=p['categorie']; previous=expected.get(p['id'])
+        if not isinstance(previous,str) or not discarded_category(previous):
+            return jsonify(error='Sélection invalide.'),400
+        destination=previous[len(DISCARDED_PREFIX):]
+        if source==destination: changes.append((p,source));continue
+        if source!=previous:
+            return jsonify(error='Une photo a été modifiée ailleurs. Actualisez le constat.'),409
+        changes.append((p,destination))
+    return _apply_photo_categories(rid,changes)
 
 def get_photo(rid,pid):
     rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
@@ -362,8 +441,10 @@ def portal_rows():
     counts={}
     offset=0
     while True:
-        batch=db('GET','esi_constat_photos',f'select=constat_id,id&order=id.asc&limit=500&offset={offset}') or []
-        for p in batch: counts[p['constat_id']]=counts.get(p['constat_id'],0)+1
+        batch=db('GET','esi_constat_photos',f'select=constat_id,id,categorie&order=id.asc&limit=500&offset={offset}') or []
+        for p in batch:
+            if not discarded_category(p.get('categorie')):
+                counts[p['constat_id']]=counts.get(p['constat_id'],0)+1
         offset+=len(batch)
         if len(batch)<500: break
     for r in rows: r['photo_count']=counts.get(r['id'],0)
@@ -372,7 +453,9 @@ def portal_rows():
 def render_portal(rid=None):
     rows=portal_rows()
     r=portal_report(rid) if rid else None
-    return render_template('constats_portal.html',reports=rows,r=r,photos=photos(rid) if r else [],categories=CATEGORIES)
+    ps=photos(rid) if r else []
+    categories=DISPLAY_CATEGORIES+[c for c in dict.fromkeys(p['categorie'] for p in ps) if c not in CATEGORIES]
+    return render_template('constats_portal.html',reports=rows,r=r,photos=ps,categories=categories)
 
 @bp.get('/constats/espace-client')
 def portal():
@@ -386,7 +469,9 @@ def portal_detail(rid):
 def portal_image(rid,pid,kind):
     portal_report(rid)
     if kind not in ('original','thumb','annotated'): abort(404)
-    return photo_response(rid,get_photo(rid,pid),kind)
+    p=get_photo(rid,pid)
+    if discarded_category(p.get('categorie')): abort(404)
+    return photo_response(rid,p,kind)
 
 @bp.get('/constats/espace-client/<uuid:rid>/pdf')
 def portal_export(rid):

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from flask import Flask, g
 from PIL import Image
-from esi_constats import bp, PENDING_CATEGORY
+from esi_constats import bp, PENDING_CATEGORY, DISCARDED_PREFIX
 
 class CaptureTests(unittest.TestCase):
     def setUp(self):
@@ -55,7 +55,10 @@ class CaptureTests(unittest.TestCase):
                 return [self.update_row(row,payload) for row in self.rows.values()
                     if 'constat_id=eq.' + row['constat_id'] in query
                     and row['id'] in query.partition('id=in.(')[2].partition(')')[0].split(',')
-                    and row['categorie'] == PENDING_CATEGORY]
+                    and row['categorie'] == query.partition('&categorie=eq.')[2].split('&')[0]
+                    and ('&annotation_revision=' not in query or
+                        (query.endswith('annotation_revision=is.null') and row.get('annotation_revision') is None) or
+                        query.endswith('annotation_revision=eq.'+str(row.get('annotation_revision'))))]
         raise AssertionError((method,table,query,payload))
 
     def update_row(self,row,payload):
@@ -120,6 +123,39 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.root+'/photos/classify',json={'ids':[pid],'category':'Autre'}).status_code,403)
         self.report['owner_id']='other'
         self.assertEqual(self.classify([pid],'Emballage').status_code,403)
+
+    def test_reclassification_requires_previous_category_and_protects_annotations(self):
+        pid=self.upload('Emballage').json['id']
+        destination={'ids':[pid],'category':'Anomalies','expected':{pid:'Emballage'}}
+        result=self.client.post(self.root+'/photos/classify',json=destination,headers=self.headers)
+        self.assertTrue(result.json['ok'])
+        self.assertEqual(self.rows[pid]['categorie'],'Anomalies')
+        self.rows[pid].update(annotations=[{'type':'arrow'}],annotation_revision=str(uuid4()))
+        result=self.client.post(self.root+'/photos/classify',json={'ids':[pid],'category':'État général','expected':{pid:'Anomalies'}},headers=self.headers)
+        self.assertEqual(result.status_code,409)
+        self.assertEqual(self.rows[pid]['categorie'],'Anomalies')
+        self.rows[pid]['annotations']=[]
+        result=self.client.post(self.root+'/photos/classify',json={'ids':[pid],'category':'État général','expected':{pid:'Anomalies'}},headers=self.headers)
+        self.assertTrue(result.json['ok'])
+        self.assertEqual(self.rows[pid]['categorie'],'État général')
+
+    def test_discard_restore_and_finalize(self):
+        p1=self.upload().json['id']
+        p2=self.upload('Emballage').json['id']
+        data={'ids':[p1],'expected':{p1:PENDING_CATEGORY}}
+        discarded=self.client.post(self.root+'/photos/discard',json=data,headers=self.headers)
+        self.assertTrue(discarded.json['ok'])
+        self.assertEqual(self.rows[p1]['categorie'],DISCARDED_PREFIX+PENDING_CATEGORY)
+        self.assertEqual(len(self.files),6) # originals retained
+        self.assertEqual(self.client.get('/constats/espace-client/'+self.rid+'/photo/'+p1+'/original').status_code,404)
+        self.assertTrue(self.client.post(self.root+'/photos/discard',json=data,headers=self.headers).json['ok'])
+        restored=self.client.post(self.root+'/photos/restore',json={'ids':[p1],'expected':{p1:DISCARDED_PREFIX+PENDING_CATEGORY}},headers=self.headers)
+        self.assertTrue(restored.json['ok'])
+        self.assertEqual(self.rows[p1]['categorie'],PENDING_CATEGORY)
+        self.assertEqual(self.client.post(self.root+'/finish',headers=self.headers).status_code,409)
+        self.assertTrue(self.client.post(self.root+'/photos/discard',json=data,headers=self.headers).json['ok'])
+        self.assertEqual(self.client.post(self.root+'/finish',headers=self.headers).status_code,302)
+        self.assertEqual(self.client.post(self.root+'/photos/restore',json={'ids':[p1],'expected':{p1:DISCARDED_PREFIX+PENDING_CATEGORY}},headers=self.headers).status_code,409)
 
     def test_old_categorized_upload_compatible(self):
         result=self.upload('État général')

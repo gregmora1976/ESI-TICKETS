@@ -1,0 +1,71 @@
+/* ESI Fine Art — interface de travail photographique. */
+:root {
+  --bg:#edf2f5;--panel:#fff;--text:#172b3b;--muted:#526574;--line:#d5e0e7;
+  --navy:#12344b;--blue:#087aa7;--blue-dark:#08678d;--success:#187444;
+  --red:#ad2929;--pale:#eaf4f8;--amber:#9a640b;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+[hidden]{display:none!important}
+button,input,textarea,select{font:inherit}
+button,a,input,select,textarea,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #42a8d4;outline-offset:3px}
+a{color:var(--blue-dark)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(20px,2.4vw,25px);line-height:1.2}
+h2{font-size:17px;color:var(--navy);margin:0 0 12px;line-height:1.3}
+h3{font-size:15px;line-height:1.3;color:var(--navy)}
+.wrap{max-width:1480px;margin:auto;padding:0 16px 30px}
+.hero{min-width:0}
+.hero-top{background:white;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:0 0 12px 12px;display:flex;align-items:center;gap:12px;padding:8px 16px;flex-wrap:wrap}
+.logo{width:72px;height:40px;object-fit:contain}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.045em;color:var(--blue-dark)}
+.content{padding:16px 0;display:grid;gap:14px;min-width:0}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.layout>*{min-width:0}
+section,.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--navy);border-radius:12px;padding:18px;min-width:0}
+.field{display:grid;gap:6px;min-width:0}
+label{display:block;font-size:13px;font-weight:700;color:#354c5d;margin:8px 0 5px}
+.field label{margin:0}
+input,textarea,select{width:100%;font:inherit;background:#f5f9fb;color:var(--text);border:1px solid #b9ccd8;border-radius:8px;padding:10px 12px;min-width:0}
+textarea{resize:vertical}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.span2{grid-column:1/-1}
+button,.btn{font:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--blue-dark);color:#fff;border:1px solid transparent;border-radius:8px;padding:11px 15px;min-height:44px;text-decoration:none;cursor:pointer;text-align:center;line-height:1.25}
+button:disabled{opacity:.52;cursor:not-allowed}
+button:not(:disabled):hover,.btn:hover{filter:brightness(.96)}
+.wide{width:100%;margin-top:10px}.green{background:var(--success)}.quiet,.secondary{background:#fff;border:1px solid #bfcfd8;color:var(--navy)}
+.danger{background:#fff;border:1px solid #e4b7b7;color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.cats button{background:#eef6fa;color:var(--navy);border:1px solid var(--line)}
+.cats button.active{background:var(--blue-dark);color:white;border-color:var(--blue-dark)}
+.cats button.active[data-cat="Anomalies"]{background:var(--red);border-color:var(--red)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+.gallery a{color:inherit;text-decoration:none;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#f8fafc}
+.gallery img{width:100%;aspect-ratio:1;object-fit:contain;background:#e6edf2;display:block}
+.gallery small{display:block;padding:7px;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.report{display:block;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;color:inherit;text-decoration:none;margin-top:8px;overflow-wrap:anywhere}
+.report:hover{background:#f0f7fa;border-color:#95b9cd}
+.report-list{max-height:650px;overflow:auto}
+.muted{color:var(--muted);font-size:13px;line-height:1.45}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:5px;padding:4px 8px;font-size:12px;font-weight:700;background:#fff2d6;color:#81530c;white-space:nowrap}
+.badge.done{background:#e0f2e7;color:#175e37}
+.actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px}
+.session{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.session span{font-size:12px;color:#526574;overflow-wrap:anywhere}
+.session .btn,.session button{padding:7px 10px;min-height:36px;font-size:13px}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:12px;background:white;color:var(--text);padding:16px;overflow:auto}
+dialog::backdrop{background:#0b1c2bb0}
+.site-link{display:inline-flex;align-items:center;gap:5px;min-height:38px;font-weight:700;text-decoration:none}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}}
+@media(max-width:720px){
+  body{font-size:15px}.wrap{padding:0 8px 24px}.hero-top{padding:7px 10px;gap:8px}
+  .logo{width:57px;height:35px}.eyebrow{font-size:10px}.session{gap:5px}.session span{display:none}
+  .session .btn,.session button{font-size:12px;padding:6px 8px;min-height:34px}
+  .content{gap:10px;padding:10px 0}.content section{padding:13px}
+  .fields{gap:10px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-list{max-height:none;overflow:visible}
+}
+@media(max-width:380px){.fields{grid-template-columns:1fr}.logo{width:45px}.hero-top{gap:6px}.session{margin-left:0}}

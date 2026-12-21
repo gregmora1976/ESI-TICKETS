@@ -203,11 +203,11 @@
     saving=true;tools();status('Enregistrement…');
     try{
       const result=await fetch(path()+'/annotations',{method:'POST',headers:{'Content-Type':'application/json','X-Constats-CSRF':dlg.dataset.token},body:JSON.stringify({annotations:shapes,revision})}).then(json);
-      const annotated=result.annotated;
+      const annotated=result.annotated;card.dataset.annotated=annotated?'1':'0';
       const view=card.querySelector('.photo-view');view.href=path()+'/'+(annotated?'annotated':'original');
       view.querySelector('img').src=path()+'/thumb?v='+encodeURIComponent(result.revision);
       view.querySelector('small').textContent='Anomalies'+(annotated?' · Annotée':'');
-      card.querySelector('.annotate').textContent='✎ '+(annotated?'Modifier':'Annoter');
+      card.querySelector('.annotate').textContent='✎ '+(annotated?'Modifier les annotations':'Annoter');
       card.querySelector('.original-link').hidden=!annotated;
       revision=result.revision;initial=JSON.stringify(shapes);saving=false;ready=false;dlg.close();
     }catch(e){saving=false;tools();status(e.message,true);}

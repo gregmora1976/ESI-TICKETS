@@ -1,134 +1,203 @@
 {% extends 'constats_base.html' %}
 {% block content %}
-<style>
-.constat-workflow .finish-section{grid-column:1/-1}
-.constat-workflow section{border:1px solid #16374b}
-.capture-panel{display:grid;gap:12px;margin-top:12px}
-.capture-panel .camera-media{position:relative;overflow:hidden;border-radius:12px;background:#17212f}
-.capture-panel video{display:block;width:100%;max-height:55vh;max-height:55dvh;background:#17212f;object-fit:contain;border-radius:12px;margin:0}
-.capture-panel #preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#17212f}
-.capture-panel .capture-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.capture-panel button{min-height:48px}
-.capture-panel #snap{grid-column:1/-1}
-.capture-status{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
-#classifyPanel{display:grid;gap:10px;background:#f0f7fc;border:1px solid #cbdce8;border-radius:14px;padding:12px;margin:12px 0}
-#classifyPanel h3{margin:0;color:#16374b;font-size:15px}
-#classifyPanel .cats{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
-#classifyPanel .cats button{min-height:44px;padding:9px}
-#classifyPanel .cats button[data-cat="Anomalies"]:not(:disabled){color:#b91c1c}
-#classifyPanel .selection-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#classifyPanel .selection-actions button{padding:9px 12px;font-size:12px}
-.detail-gallery .photo-entry.is-selected{outline:2px solid #0284c7;outline-offset:1px}
-.detail-gallery .photo-entry[data-cat="{{pending_category}}"]{border-color:#e4b85c}
-.detail-gallery .photo-entry .select-photo{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:9px 5px;background:#fff3d4;color:#704b0b;font-size:12px;min-height:40px;cursor:pointer}
-.detail-gallery .select-photo input{width:19px;height:19px;margin:0;accent-color:#0284c7}
-.detail-gallery .photo-entry.is-selected .select-photo{background:#e0f2fe;color:#075985}
-.detail-gallery .photo-entry[data-cat="{{pending_category}}"] small{font-weight:bold;color:#98630c}
-#classificationMsg,#finishHint{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-#cameraQueue{font-weight:600}
-@media(min-width:1101px){.constat-workflow{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
-</style>
-<div class="row">
-  {% if r.reception_ticket_id and r.reception_ref and g.esi_user.profil in ('AGENT_PYMO','ADMIN') %}
-  <a class="btn quiet" href="{{url_for('agent_pymo.constat_reception',ticket=r.reception_ticket_id,ref=r.reception_ref)}}">Retour à la réception</a>
-  {% else %}<a class="btn quiet" href="{{url_for('constats.home')}}">Tous les constats</a>{% endif %}
-  <span class="badge {{'done' if r.statut != 'En cours' else ''}}">{{r.statut}}</span>
-</div>
-<div class="layout constat-workflow">
-  <section>
-    <h2 style="font-size:20px">{{r.titre}}</h2>
-    <div class="muted">{{r.dossier}} · {{r.client}} · {{r.lieu}} · {{r.operateur}} · {{r.created_at[:10]}}</div>
-    {% if r.reception_ref %}<p class="muted">Bon de réception : {{r.reception_ref}}</p>{% endif %}
-    {% if r.target_esi %}<p class="muted">{{r.target_kind}} : {{r.target_label}}</p>{% endif %}
-    {% if r.statut=='En cours' %}
-    <h2 style="margin-top:18px">ÉTAT À PHOTOGRAPHIER</h2>
-    <p class="capture-status">Prenez toutes vos photos, puis attribuez leur type.</p>
-    <button id="camera" class="wide" type="button">Ouvrir la caméra</button>
-    <div id="cameraPanel" class="capture-panel" hidden>
-      <div class="camera-media">
-        <video id="video" autoplay playsinline muted></video>
-        <img id="preview" alt="Photo à valider" hidden>
+{% set editable=r.statut=='En cours' %}
+{% set pending_count=photos|selectattr('categorie','equalto',pending_category)|list|length %}
+{% set anomaly_count=photos|selectattr('categorie','equalto','Anomalies')|list|length %}
+{% set report_date=r.finished_at or r.created_at %}
+{% macro category_label(cat) %}{{'Objet' if cat=='État général' else cat}}{% endmacro %}
+<link rel="stylesheet" href="{{url_for('static',filename='constat-detail.css')}}?v=2">
+<div class="constat-page {{'editing' if editable else 'completed'}}">
+  <div class="detail-nav">
+    {% if r.reception_ticket_id and r.reception_ref and g.esi_user.profil in ('AGENT_PYMO','ADMIN') %}
+      <a class="site-link" href="{{url_for('agent_pymo.constat_reception',ticket=r.reception_ticket_id,ref=r.reception_ref)}}">← Retour à la réception</a>
+    {% else %}<a class="site-link" href="{{url_for('constats.home')}}">← Tous les constats</a>{% endif %}
+  </div>
+  <section class="report-heading">
+    <div class="heading-main">
+      <div>
+        <div class="identity-kicker">{{r.target_esi or 'Constat libre'}}{% if r.target_kind %} · {{r.target_kind}}{% endif %}</div>
+        <h2 class="report-title">{{r.titre}}</h2>
       </div>
-      <div class="capture-buttons">
-        <button id="snap" type="button" disabled>Prendre une photo</button>
-        <button id="retake" class="quiet" type="button" hidden>Reprendre</button>
-        <button id="acceptPhoto" class="green" type="button" hidden>Valider la photo</button>
-      </div>
-      <p class="capture-status" id="sessionCount" aria-live="polite">0 photo validée</p>
-      <button id="stop" class="green" type="button">Fin de la prise de photos</button>
+      <span class="badge {{'done' if not editable else ''}}">{{r.statut}}</span>
+      {% if not editable %}
+      <a class="btn" id="pdf" href="{{url_for('constats.export',rid=r.id)}}">Télécharger le PDF complet</a>
+      {% endif %}
     </div>
-    <button id="native" class="wide quiet" type="button">Photo avec l’appareil</button>
-    <button id="import" class="wide quiet" type="button">Importer des photos</button>
-    <input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-    <input id="capture" type="file" accept="image/*" capture="environment" hidden>
-    <p id="cameraQueue" class="capture-status" role="status" aria-live="polite"></p>
-    <button id="retryUploads" class="wide quiet" type="button" hidden>Réessayer les envois échoués</button>
-    <p id="msg" role="status" aria-live="polite"></p>
-    {% else %}
-    <h2 style="margin-top:18px">Observations</h2>
-    <p>{{r.observations or 'Aucune observation'}}</p>
-    {% endif %}
+    <dl class="report-meta">
+      <div><dt>Dossier ESI</dt><dd>{{r.dossier}}</dd></div>
+      <div><dt>Client</dt><dd>{{r.client or '—'}}</dd></div>
+      <div><dt>Lieu</dt><dd>{{r.lieu or '—'}}</dd></div>
+      <div><dt>Opérateur</dt><dd>{{r.operateur or '—'}}</dd></div>
+      <div><dt>{{'Date de création' if editable else 'Date du constat'}}</dt><dd>{{report_date[8:10]}}/{{report_date[5:7]}}/{{report_date[:4]}}</dd></div>
+      {% if r.reception_ref %}<div><dt>Bon de réception</dt><dd>{{r.reception_ref}}</dd></div>{% endif %}
+    </dl>
+    {% if r.target_label and r.target_label != r.titre %}<div class="target-line"><span>Rattachement :</span> {{r.target_label}}</div>{% endif %}
   </section>
-  <section id="photosSection">
-    <h2>Photographies (<span id="count">{{photos|length}}</span>)</h2>
-    {% if r.statut=='En cours' %}
-    <div id="classifyPanel" {{'hidden' if not (photos|selectattr('categorie','equalto',pending_category)|list) else ''}}>
-      <h3>Photos à classer (<span id="pendingCount">{{photos|selectattr('categorie','equalto',pending_category)|list|length}}</span>)</h3>
-      <p class="capture-status">Cochez les photos, puis choisissez leur type.</p>
-      <div class="selection-actions">
-        <button type="button" class="quiet" id="selectAll">Tout sélectionner</button>
-        <button type="button" class="quiet" id="clearSelection" disabled>Tout désélectionner</button>
-        <span class="muted" id="selectionCount" aria-live="polite">0 sélectionnée</span>
+  {% if editable %}
+    <nav class="workflow-steps" aria-label="Progression du constat">
+      <span id="stepCapture" class="step active"><span class="step-icon">1</span> Photographier</span>
+      <span id="stepClassify" class="step"><span class="step-icon">2</span> Classer</span>
+      <span id="stepFinish" class="step"><span class="step-icon">3</span> Valider</span>
+    </nav>
+    <section class="capture-strip" id="captureSection">
+      <div><h2>Prise de photos</h2><p class="muted">Photographiez d’abord, classez ensuite.</p></div>
+      <div class="capture-actions">
+        <button id="camera" type="button" class="capture-primary">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          Ouvrir la caméra
+        </button>
+        <button id="import" class="quiet" type="button">Importer</button>
+        <button id="native" class="quiet" type="button">Appareil natif</button>
       </div>
-      <div class="grid cats" id="classifyCategories">
-        {% for c in categories %}<button type="button" data-cat="{{c}}" disabled>{{'Objet / État général' if c=='État général' else c}}</button>{% endfor %}
-      </div>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <input id="capture" type="file" accept="image/*" capture="environment" hidden>
+      <p class="muted capture-notice" id="msg" role="status" aria-live="polite"></p>
+    </section>
+  {% else %}
+    <div class="completed-summary">
+      <section class="summary-metrics" aria-label="Synthèse photographique">
+        <div><strong>{{photos|length}}</strong><span>Photographies</span></div>
+        <div><strong>{{photos|selectattr('categorie','equalto','État général')|list|length}}</strong><span>Objet</span></div>
+        <div><strong>{{photos|selectattr('categorie','equalto','Emballage')|list|length}}</strong><span>Emballage</span></div>
+        <div class="{{'has-anomalies' if anomaly_count else ''}}"><strong>{{anomaly_count}}</strong><span>Anomalies</span></div>
+      </section>
+      <section class="observations-card">
+        <h2>Observations</h2><p>{{r.observations or 'Aucune observation renseignée.'}}</p>
+      </section>
     </div>
-    <p id="galleryQueue" class="capture-status" role="status" aria-live="polite"></p>
-    <button id="retryGallery" class="wide quiet" type="button" hidden>Réessayer les envois échoués</button>
-    <p id="classificationMsg" role="status" aria-live="polite"></p>
-    {% endif %}
-    <label for="filter">Filtrer les photos</label>
-    <select id="filter"><option value="">Toutes</option>
-      {% if r.statut=='En cours' %}<option value="{{pending_category}}">À classer</option>{% endif %}
-      {% for c in categories %}<option value="{{c}}">{{'Objet / État général' if c=='État général' else c}}</option>{% endfor %}
+  {% endif %}
+
+  <section id="photosSection" class="photos-section">
+    <div class="row photo-heading">
+      <div><h2>Photographies <span class="total-label" id="count">{{photos|length}}</span></h2>
+        {% if editable %}<p class="muted">Touchez les images à classer ou à modifier. Utilisez la loupe pour les agrandir.</p>{% endif %}
+      </div>
+      {% if editable %}<span class="badge" id="pendingBadge" {{'hidden' if not pending_count else ''}}><span id="pendingCount">{{pending_count}}</span>&nbsp;à classer</span>
+      {% else %}<a id="pdfCategory" class="btn quiet" href="{{url_for('constats.export',rid=r.id)}}" hidden>PDF de cette catégorie</a>{% endif %}
+    </div>
+    <select id="filter" hidden aria-label="Filtre photographies">
+      <option value="">Toutes</option>
+      {% if editable or pending_count %}<option value="{{pending_category}}">À classer</option>{% endif %}
+      {% for c in categories %}<option value="{{c}}">{{category_label(c)}}</option>{% endfor %}
     </select>
-    <div id="gallery" class="gallery detail-gallery" style="margin-top:12px">
+    <div class="filter-tabs" id="filterTabs" aria-label="Filtrer les photographies">
+      <button type="button" data-filter="" class="active" aria-pressed="true">Toutes <span data-count>{{photos|length}}</span></button>
+      {% if editable or pending_count %}<button type="button" data-filter="{{pending_category}}" class="pending-tab" aria-pressed="false">À classer <span data-count>{{pending_count}}</span></button>{% endif %}
+      {% for c in categories %}<button type="button" data-filter="{{c}}" aria-pressed="false">{{category_label(c)}} <span data-count>{{photos|selectattr('categorie','equalto',c)|list|length}}</span></button>{% endfor %}
+    </div>
+    {% if editable %}
+      <div class="gallery-actions" id="classifyPanel">
+        <button type="button" class="quiet compact-button" id="selectAll">Tout sélectionner</button>
+        <p id="galleryQueue" class="muted" role="status" aria-live="polite"></p>
+        <button id="retryGallery" class="quiet compact-button" type="button" hidden>Réessayer les envois</button>
+        <p id="classificationMsg" class="muted" role="status" aria-live="polite"></p>
+      </div>
+    {% endif %}
+    <div id="gallery" class="detail-gallery">
       {% for p in photos %}
-      {% set annotated = p.categorie == 'Anomalies' and p.annotations %}
-      <article class="photo-entry" data-id="{{p.id}}" data-cat="{{p.categorie}}">
-        <a class="photo-view" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='annotated' if annotated else 'original')}}" target="_blank" rel="noopener">
-          <img loading="lazy" src="{{url_for('constats.image',rid=r.id,pid=p.id,kind='thumb')}}" alt="{{p.categorie}}">
-          <small>{{p.categorie}}{% if annotated %} · Annotée{% endif %}</small>
-        </a>
-        {% if r.statut=='En cours' and p.categorie==pending_category %}
-        <label class="select-photo"><input type="checkbox" class="photo-select">Sélectionner</label>
-        {% endif %}
-        {% if p.categorie == 'Anomalies' %}
+      {% set annotated=p.categorie=='Anomalies' and p.annotations %}
+      <article class="photo-entry" data-id="{{p.id}}" data-cat="{{p.categorie}}" data-order="{{p.display_order|default(loop.index)}}" data-annotated="{{'1' if annotated else '0'}}">
+        <div class="photo-tile">
+          <a class="photo-view" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='annotated' if annotated else 'original')}}" target="_blank" rel="noopener" {% if editable %}role="button" aria-pressed="false" aria-label="Sélectionner la photo {{p.display_order|default(loop.index)}}"{% else %}aria-label="Agrandir la photo {{p.display_order|default(loop.index)}}"{% endif %}>
+            <img loading="lazy" src="{{url_for('constats.image',rid=r.id,pid=p.id,kind='thumb')}}" alt="Photo {{p.display_order|default(loop.index)}} — {{category_label(p.categorie)}}">
+            {% if editable %}<span class="photo-check" aria-hidden="true">✓</span>{% endif %}
+            <small>{{category_label(p.categorie)}}{% if annotated %} · Annotée{% endif %}</small>
+          </a>
+          <span class="photo-number">{{'%02d'|format(p.display_order|default(loop.index))}}</span>
+          {% if editable %}<button type="button" class="zoom-photo" aria-label="Agrandir la photo {{p.display_order|default(loop.index)}}" title="Agrandir"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M10.5 7v7M7 10.5h7"/></svg></button>{% endif %}
+        </div>
+        {% if p.categorie=='Anomalies' %}
         <div class="annotation-actions">
-          <button type="button" class="annotate">✎ {{'Modifier' if annotated else 'Annoter'}}</button>
+          <button type="button" class="annotate">✎ {{'Modifier les annotations' if annotated else 'Annoter'}}</button>
           <a class="original-link" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='original')}}" target="_blank" rel="noopener" {{'hidden' if not annotated else ''}}>Voir l’original</a>
         </div>
         {% endif %}
       </article>
       {% endfor %}
     </div>
-    <a class="btn wide quiet" id="pdf" href="{{url_for('constats.export',rid=r.id)}}">Exporter PDF léger</a>
+    <div id="emptyGallery" class="gallery-empty" {{'hidden' if photos else ''}}><p>{{'Aucune photographie. Ouvrez la caméra ou importez des images.' if editable else 'Aucune photographie dans ce constat.'}}</p></div>
   </section>
-  {% if r.statut=='En cours' %}
-  <section class="finish-section">
-    <h2>Terminer le constat</h2>
+
+  {% if editable %}
+  <details id="discardedPanel" class="discarded-panel" {{'hidden' if not discarded else ''}}>
+    <summary>Photos écartées (<span id="discardedCount">{{discarded|length}}</span>) — restaurer si nécessaire</summary>
+    <div id="discardedList" class="discarded-list">
+      {% for p in discarded %}
+      <article class="discarded-photo" data-id="{{p.id}}" data-cat="{{p.categorie}}" data-order="{{p.display_order}}" data-annotated="{{'1' if p.previous_category=='Anomalies' and p.annotations else '0'}}">
+        <img loading="lazy" src="{{url_for('constats.image',rid=r.id,pid=p.id,kind='thumb')}}" alt="Photo écartée {{p.display_order}}">
+        <div><strong>Photo {{'%02d'|format(p.display_order)}}</strong><p class="muted">{{category_label(p.previous_category)}}</p></div>
+        <button type="button" class="quiet restore-photo">Restaurer</button>
+      </article>
+      {% endfor %}
+    </div>
+  </details>
+
+  <div class="workflow-dock" id="workflowDock">
+    <div id="normalDock" class="normal-dock">
+      <div class="dock-info"><span class="dock-context">{{r.target_esi or r.dossier}} · {{r.titre}}</span><strong id="dockTitle">{{photos|length}} photo(s)</strong><p class="muted" id="finishHint">Prenez au moins une photo.</p></div>
+      <button type="button" id="dockAction">Prendre des photos</button>
+    </div>
+    <div id="selectionDock" hidden>
+      <div class="row selection-head"><strong id="selectionCount">0 sélectionnée</strong><button type="button" id="clearSelection" class="quiet compact-button">Désélectionner</button></div>
+      <p class="muted selection-feedback" id="selectionFeedback" role="status" aria-live="polite"></p>
+      <div class="selection-categories" id="classifyCategories">
+        <button type="button" data-cat="État général">Objet</button>
+        <button type="button" data-cat="Emballage">Emballage</button>
+        <button type="button" data-cat="Anomalies" class="anomaly-action">Anomalies</button>
+        <details id="otherTypes" class="other-types"><summary>Autres types ▾</summary><div class="other-menu">
+          {% for c in categories if c in ['Avant intervention','Après intervention','Autre'] %}<button type="button" data-cat="{{c}}">{{category_label(c)}}</button>{% endfor %}
+          <button type="button" data-cat="{{pending_category}}">Remettre à classer</button>
+        </div></details>
+        <button type="button" class="danger" id="discardSelected">Écarter</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="cameraPanel" class="camera-dialog" aria-label="Prise de photos">
+    <div class="camera-inner">
+      <header class="camera-header">
+        <div><strong>{{r.target_esi or 'Constat'}} · {{r.titre}}</strong><p id="sessionCount">0 photo validée</p></div>
+        <button type="button" id="stop" class="camera-end">Fin des photos</button>
+      </header>
+      <div class="camera-media"><video id="video" autoplay playsinline muted></video><img id="preview" alt="Photo à valider" hidden></div>
+      <div class="camera-footer">
+        <p id="cameraQueue" role="status" aria-live="polite"></p>
+        <button id="retryUploads" class="camera-end" type="button" hidden>Réessayer les envois</button>
+        <p id="cameraMsg" role="status" aria-live="polite"></p>
+        <div class="capture-buttons">
+          <button id="snap" type="button" class="shutter" aria-label="Prendre une photo" disabled><span></span></button>
+          <button id="retake" class="camera-end" type="button" hidden>Reprendre</button>
+          <button id="acceptPhoto" class="green" type="button" hidden>Valider la photo</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="finishPanel" class="finish-dialog" aria-labelledby="finishTitle">
+    <div class="row"><h2 id="finishTitle">Terminer le constat</h2><button class="quiet" type="button" id="closeFinish">Fermer</button></div>
+    <p class="muted" id="finishSummary"></p>
     <form method="post" action="{{url_for('constats.finish',rid=r.id)}}" id="finish">
       <input type="hidden" name="csrf" value="{{csrf}}">
       <label for="observations">Observations (facultatif)</label>
-      <textarea id="observations" name="observations" rows="3"></textarea>
-      <p id="finishHint" class="muted" role="status"></p>
-      <button class="wide green" id="finishBtn" {{'disabled' if not photos or (photos|selectattr('categorie','equalto',pending_category)|list) else ''}}>Valider le constat</button>
+      <textarea id="observations" name="observations" rows="5">{{r.observations or ''}}</textarea>
+      <button class="wide green" id="finishBtn" type="submit" disabled>Valider définitivement le constat</button>
     </form>
-  </section>
+  </dialog>
   {% endif %}
 </div>
-<div id="constatConfig" data-root="{{url_for('constats.detail',rid=r.id)}}" data-token="{{csrf}}" data-editable="{{'1' if r.statut=='En cours' else '0'}}" data-pending="{{pending_category}}" hidden></div>
+
+<dialog id="photoViewer" class="photo-viewer" aria-label="Photographie du constat">
+  <div class="viewer-inner">
+    <div class="viewer-head"><strong id="viewerCaption"></strong><button type="button" id="viewerClose" class="camera-end">Fermer ×</button></div>
+    <div id="viewerStage"><img id="viewerImage" alt="Photographie du constat"></div>
+    <div class="viewer-controls">
+      <button id="viewerPrev" type="button" class="camera-end">← Précédente</button>
+      <button id="viewerVariant" type="button" class="camera-end" hidden>Voir l’original</button>
+      <button id="viewerZoom" type="button" class="camera-end">Zoom 1:1</button>
+      <button id="viewerNext" type="button" class="camera-end">Suivante →</button>
+    </div>
+  </div>
+</dialog>
+<div id="constatConfig" data-root="{{url_for('constats.detail',rid=r.id)}}" data-token="{{csrf}}" data-editable="{{'1' if editable else '0'}}" data-pending="{{pending_category}}" data-discarded="{{discarded_prefix}}" hidden></div>
 {% include 'constat_annotation_editor.html' %}
-<script src="{{url_for('static',filename='constat-capture.js')}}?v=1" defer></script>
+<script src="{{url_for('static',filename='constat-capture.js')}}?v=2" defer></script>
 {% endblock %}
