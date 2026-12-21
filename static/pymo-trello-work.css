@@ -74,3 +74,10 @@ html body.pymo-trello_work > main.wrap:has(.tw-board:not([hidden])){width:100%;m
 .tw-dialog-body .tw-content h3{font-size:19px;line-height:1.4}
 .tw-dialog-body .tw-description{overflow-wrap:anywhere}
 @media(max-width:759px){.tw-board{grid-template-columns:repeat(6,minmax(165px,1fr));overflow-x:auto}.tw-preview-title{font-size:13px}.tw-column-head h3{font-size:12px}}
+
+/* Le défilement d'une colonne ne réduit jamais ses cartes. */
+.tw-column-cards{grid-auto-rows:max-content;align-content:start}
+.tw-board .tw-ticket{min-height:max-content}
+.tw-history-pages{flex-shrink:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px;font-size:12px}
+.tw-history-pages a{min-height:32px;padding:3px 8px}
+.tw-actions select{display:block;width:100%;min-height:42px;margin:6px 0;padding:6px;font-size:16px}
