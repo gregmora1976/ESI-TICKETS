@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESI · Pierre Yovanovitch{% if view in ('articles','article') %} — Articles{% elif view in ('constats','constat') %} — Constats{% elif view in ('demandes','demande') %} — Demandes{% endif %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='client-pymo.css') }}">
+  <title>ESI · Pierre Yovanovitch{% if view in ('articles','article') %} — Articles{% elif view in ('constats','constat') %} — Constats{% elif view in ('demandes','demande','nouvelle_demande') %} — Demandes{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='client-pymo.css', v=4) }}">
 </head>
-<body class="client-pymo">
+<body class="client-pymo{% if view=='demandes' and mode=='kanban' %} client-kanban-page{% endif %}">
 <div class="wrap client-wrap">
   <header class="hero client-header">
     <div class="client-brand">
@@ -22,6 +22,8 @@
       {% if g.esi_user.profil == 'ADMIN' %}
       <span class="preview-tag">APERÇU ADMINISTRATEUR</span>
       <a href="/administrateur" class="btn back">Retour administration</a>
+      {% elif g.esi_user.profil == 'CLIENT_PYMO' %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{client_csrf}}"><button class="btn back" type="submit">Déconnexion</button></form>
       {% else %}
       <span class="preview-tag">APERÇU INTERNE</span>
       <a href="/demandeur" class="btn back">Retour au menu</a>
@@ -31,7 +33,7 @@
   {% if view != 'home' %}
   <nav class="client-nav" aria-label="Navigation espace client">
     <a class="btn" href="{{ url_for('client_pymo.home') }}">Accueil</a>
-    <a class="btn{% if view in ('demandes','demande') %} primary{% endif %}" href="{{ url_for('client_pymo.demandes') }}"{% if view in ('demandes','demande') %} aria-current="true"{% endif %}>Mes demandes</a>
+    <a class="btn{% if view in ('demandes','demande','nouvelle_demande') %} primary{% endif %}" href="{{ url_for('client_pymo.demandes') }}"{% if view in ('demandes','demande','nouvelle_demande') %} aria-current="true"{% endif %}>Mes demandes</a>
     <a class="btn{% if view in ('constats','constat') %} primary{% endif %}" href="{{ url_for('client_pymo.constats') }}"{% if view in ('constats','constat') %} aria-current="true"{% endif %}>Constats d’état</a>
     <a class="btn{% if view in ('articles','article') %} primary{% endif %}" href="{{ url_for('client_pymo.articles') }}"{% if view in ('articles','article') %} aria-current="true"{% endif %}>Articles</a>
   </nav>
@@ -50,7 +52,7 @@
           </div>
           <div class="module-copy">
             <h3>Mes demandes</h3>
-            <p>Consulter vos demandes et suivre leur avancement auprès des équipes ESI.</p>
+            <p>{{"Créer vos demandes et suivre leur avancement auprès des équipes ESI." if can_create else "Consulter vos demandes et suivre leur avancement auprès des équipes ESI."}}</p>
             <span class="btn primary module-action">Consulter les demandes</span>
           </div>
         </a>
@@ -75,25 +77,75 @@
           </div>
         </a>
       </div>
+    {% elif view == 'demandes' and mode == 'kanban' %}
+      <section class="client-demand-board" aria-label="Demandes PYMO">
+        <div class="client-section-head">
+          <div><h2>Mes demandes</h2></div>
+          <div class="client-action-group">
+            <a class="btn primary" href="{{url_for('client_pymo.demandes',q=q)}}" aria-current="true">Colonnes</a>
+            <a class="btn" href="{{url_for('client_pymo.demandes',mode='liste',q=q)}}">Liste</a>
+            <a class="btn" href="{{url_for('client_pymo.demandes',q=q)}}">Actualiser</a>
+            {% if can_create %}<a class="btn primary" href="{{url_for('client_pymo.nouvelle_demande')}}">+ Nouvelle demande</a>{% endif %}
+          </div>
+        </div>
+        {% for category,message in messages %}<p role="status" class="client-request-message {{category}}">{{message}}</p>{% endfor %}
+        {% if pending %}<section class="card client-pending" role="status"><h3>Demandes dont la transmission reste à vérifier</h3>{% for item in pending %}<p>{{item.title}} · <small>{{item.id}}</small></p>{% endfor %}<p>Ne recréez pas ces demandes. Contactez ESI pour vérifier leur transmission.</p></section>{% endif %}
+        <form class="client-search" action="{{url_for('client_pymo.demandes')}}" method="get" role="search">
+          <div class="search-field"><label for="q">Rechercher une demande</label><input id="q" name="q" type="search" value="{{q}}" maxlength="100" placeholder="Référence, titre, description…"></div><button class="btn primary" type="submit">Rechercher</button>{% if q %}<a class="btn" href="{{url_for('client_pymo.demandes')}}">Effacer</a>{% endif %}
+        </form>
+        {% if unavailable %}<p class="client-empty demand-unavailable" role="alert">Les demandes sont temporairement indisponibles.</p>{% else %}
+        <div class="client-kanban" aria-label="Tableau des demandes">
+          {% for col in columns %}<section class="client-kanban-column" data-column="{{col.key}}" aria-label="{{col.label}}">
+            <header><h3>{{col.label}}</h3><span aria-label="Nombre de demandes">{{col.count if col.count is not none else col.cards|length ~ ('+' if col.more else '')}}</span></header>
+            <div class="client-kanban-cards">
+              {% for d in col.cards %}
+              <a class="client-kanban-card {{'urgent' if d.priority=='Urgent' else 'important' if d.priority=='Important' else ''}}" href="{{url_for('client_pymo.demande_detail',ticket_no=d.ticket_no)}}">
+                <div class="client-kanban-meta"><span>{{d.reference}}</span>{% if d.priority %}<span class="priority">{{d.priority}}</span>{% endif %}</div>
+                <strong>{{d.title}}</strong>
+                {% if d.due or d.attachment_count %}<small>{{d.due}}{% if d.attachment_count %} · {{d.attachment_count}} document(s){% endif %}</small>{% endif %}
+              </a>
+              {% else %}<p class="client-kanban-empty">Aucune demande</p>{% endfor %}
+            </div>
+            {% if col.page>1 or col.more %}<nav class="client-kanban-pages" aria-label="Pagination {{col.label}}">{% if col.page>1 %}<a class="btn" href="{{col.previous}}" aria-label="Page précédente">‹</a>{% endif %}<span>Page {{col.page}}</span>{% if col.more %}<a class="btn" href="{{col.next}}" aria-label="Page suivante">›</a>{% endif %}</nav>{% endif %}
+            {% if can_create and col.key in ('a_faire','etiquettes','depart','arrivee') %}<a class="client-kanban-add" href="{{url_for('client_pymo.nouvelle_demande',colonne=col.key)}}">+ Ajouter une demande</a>{% endif %}
+          </section>{% endfor %}
+        </div>{% endif %}
+      </section>
+    {% elif view == 'nouvelle_demande' %}
+      <section class="card client-create">
+        <div class="client-section-head"><h2>Nouvelle demande</h2><a class="btn back" href="{{url_for('client_pymo.demandes')}}">Retour aux demandes</a></div>
+        {% if error %}<p class="client-request-message warning" role="alert">{{error}}</p>{% endif %}
+        <form method="post" enctype="multipart/form-data" action="{{url_for('client_pymo.nouvelle_demande')}}" class="client-create-form">
+          <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="request_id" value="{{request_id}}">
+          <label class="full">Titre<input name="title" maxlength="240" required value="{{form_values.get('title','')}}" placeholder="Ex. Constat USA_516"></label>
+          <label>Colonne<select name="column" required>{% for key,label in incoming.items() %}<option value="{{key}}" {% if form_values.get('column')==key %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+          <label>Priorité<select name="priority">{% for key,label in priorities.items() %}<option value="{{key}}" {% if form_values.get('priority')==key %}selected{% endif %}>{{label or 'Normale'}}</option>{% endfor %}</select></label>
+          <label>Références des œuvres<input name="references" maxlength="300" value="{{form_values.get('references','')}}" placeholder="USA_516, DIV_…"></label>
+          <label>Échéance souhaitée<input type="datetime-local" name="due" value="{{form_values.get('due','')}}"></label>
+          <label class="full">Description et consignes<textarea name="description" rows="6" maxlength="3000">{{form_values.get('description','')}}</textarea></label>
+          <label class="full">Photo ou document (facultatif, 5 Mo maximum)<input type="file" name="document" accept=".jpg,.jpeg,.png,.pdf"></label>
+          <div class="full client-create-actions"><a class="btn" href="{{url_for('client_pymo.demandes')}}">Annuler</a><button type="submit" class="btn primary">Créer la demande</button></div>
+        </form>
+      </section>
     {% elif view == 'demandes' %}
       <section class="card client-list client-demands">
         <div class="client-section-head">
           <div><h2>Mes demandes</h2><p>Suivez l’avancement de vos demandes.</p></div>
-          <a class="btn" href="{{ url_for('client_pymo.demandes', statut=status, q=q, page=page) }}">Actualiser</a>
+          <div class="client-action-group"><a class="btn" href="{{url_for('client_pymo.demandes',q=q)}}">Colonnes</a><a class="btn" href="{{ url_for('client_pymo.demandes', mode='liste', statut=status, q=q, page=page) }}">Actualiser</a>{% if can_create %}<a class="btn primary" href="{{url_for('client_pymo.nouvelle_demande')}}">+ Nouvelle demande</a>{% endif %}</div>
         </div>
         <nav class="demand-tabs" aria-label="Statut des demandes">
           {% for code,label in statuses.items() %}
-          <a class="demand-tab{% if status == code %} active{% endif %}" href="{{ url_for('client_pymo.demandes',statut=code,q=q) }}"{% if status == code %} aria-current="page"{% endif %}>{{ label }}</a>
+          <a class="demand-tab{% if status == code %} active{% endif %}" href="{{ url_for('client_pymo.demandes', mode='liste',statut=code,q=q) }}"{% if status == code %} aria-current="page"{% endif %}>{{ label }}</a>
           {% endfor %}
         </nav>
         <form class="client-search" action="{{ url_for('client_pymo.demandes') }}" method="get" role="search">
-          <input type="hidden" name="statut" value="{{ status }}">
+          <input type="hidden" name="mode" value="liste"><input type="hidden" name="statut" value="{{ status }}">
           <div class="search-field">
             <label for="q">Rechercher une demande</label>
             <input id="q" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="Référence, titre, description…">
           </div>
           <button type="submit" class="btn primary">Rechercher</button>
-          {% if q %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status) }}">Effacer</a>{% endif %}
+          {% if q %}<a class="btn" href="{{ url_for('client_pymo.demandes', mode='liste',statut=status) }}">Effacer</a>{% endif %}
         </form>
         {% if unavailable %}
           <div class="client-empty demand-unavailable" role="alert">Les demandes sont temporairement indisponibles. Veuillez actualiser la page.</div>
@@ -123,9 +175,9 @@
         <div class="client-pagination">
           <span>{{ records|length }} demande(s) sur cette page</span>
           <div class="pagination-actions">
-            {% if page > 1 %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status,q=q,page=page-1) }}">‹ Précédent</a>{% endif %}
+            {% if page > 1 %}<a class="btn" href="{{ url_for('client_pymo.demandes', mode='liste',statut=status,q=q,page=page-1) }}">‹ Précédent</a>{% endif %}
             <span>Page {{ page }}</span>
-            {% if has_next %}<a class="btn" href="{{ url_for('client_pymo.demandes',statut=status,q=q,page=page+1) }}">Suivant ›</a>{% endif %}
+            {% if has_next %}<a class="btn" href="{{ url_for('client_pymo.demandes', mode='liste',statut=status,q=q,page=page+1) }}">Suivant ›</a>{% endif %}
           </div>
         </div>
         {% endif %}
@@ -290,3 +342,4 @@
 </div>
 </body>
 </html>
+
