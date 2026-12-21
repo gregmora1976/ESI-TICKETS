@@ -31,3 +31,46 @@
 .tw-drag-ghost{position:fixed;top:0;left:0;pointer-events:none;z-index:10000;max-width:220px;padding:12px;background:#15364e;color:#fff;border-radius:10px;box-shadow:0 5px 16px #0003;font-weight:700;font-size:14px;overflow-wrap:anywhere}
 .tw-drag-status{font-size:13px;color:#075884}
 body.pymo-trello_work .wrap{max-width:1800px}
+
+/* Compact cards: the same forms are moved into a modal, never duplicated. */
+html body.pymo-trello_work > main.wrap:has(.tw-board:not([hidden])){width:100%;max-width:none;padding-inline:clamp(8px,1.3vw,24px)}
+.tw-board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;overflow-x:hidden;padding:2px 0 6px;min-height:0}
+.tw-column{min-width:0;max-height:clamp(300px,70vh,900px);border-radius:10px}
+.tw-column-head{position:relative;flex-shrink:0;min-height:54px;padding:8px 6px;gap:3px;align-items:flex-start}
+.tw-column-head h3{font-size:clamp(11px,1.04vw,14px);line-height:1.2;font-weight:700;hyphens:auto}
+.tw-column-head span{font-size:11px;padding:2px 4px;line-height:1.3}
+.tw-column-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:5px;flex:0 1 auto}
+.tw-column-empty{padding:8px 3px;font-size:12px}
+.tw-board .tw-ticket{position:relative;display:block;padding:0;border-radius:7px;border-left-width:3px;min-width:0;overflow:hidden}
+.tw-board .tw-content{position:relative;min-width:0}
+.tw-card-preview{display:none}
+.tw-board .tw-card-preview{display:block;width:100%;min-width:0;padding:5px 6px 7px;border:0;border-radius:5px;background:transparent;color:#172e43;font:inherit;text-align:left;cursor:pointer}
+.tw-board .tw-content > :not(.tw-card-preview):not(.tw-grip),.tw-board .tw-actions{display:none!important}
+.tw-preview-meta{display:flex;align-items:center;gap:3px;min-width:0;font-size:10px;line-height:1.2;color:#526b80;min-height:20px;overflow:hidden}
+.tw-preview-meta:not(:has(span)){display:none}
+.tw-board .tw-grip + .tw-card-preview .tw-preview-meta{display:flex;min-height:30px;padding-right:25px}
+.tw-preview-priority,.tw-preview-kind{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.tw-preview-priority{color:#991b1b}
+.important .tw-preview-priority{color:#92400e}
+.tw-preview-sync{font-size:14px;color:#92400e;font-weight:700}
+.tw-preview-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;font-size:clamp(12px,1.03vw,15px);line-height:1.28;font-weight:650}
+.tw-preview-footer{display:flex;flex-wrap:wrap;gap:3px 6px;font-size:10px;color:#526b80;margin-top:4px;overflow-wrap:anywhere}
+.tw-board .tw-grip{position:absolute;z-index:1;right:2px;top:2px;display:grid;place-items:center;width:30px;height:30px;min-height:0;padding:0;font-size:23px;line-height:1;border-radius:6px;color:#526b80;background:#edf3f7}
+.tw-board .tw-card-preview:focus-visible{outline-offset:-3px}
+.tw-board .tw-card-preview:hover{background:#eaf5fa}
+.tw-board .tw-column.tw-drop-allowed{border-width:1px}
+.tw-card-placeholder{border:1px dashed #abc1d0;border-radius:7px;min-width:0}
+.tw-card-dialog{width:min(680px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 32px);border:1px solid #15364e;border-radius:16px;padding:0;background:#fff;color:#172e43;overflow:auto;box-shadow:0 12px 40px #15364e44}
+.tw-card-dialog:not([open]){display:none!important}
+.tw-card-dialog::backdrop{background:#15364e80}
+.tw-dialog-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#edf4f9;border-bottom:1px solid #ccdce6}
+.tw-dialog-header h2{font-size:18px;margin:0}
+.tw-dialog-close{flex:none}
+.tw-dialog-body{padding:14px}
+.tw-dialog-body .tw-ticket{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px;border:0;border-left:4px solid #abc1d0;min-width:0}
+.tw-dialog-body .tw-ticket.urgent{border-left-color:#b91c1c}
+.tw-dialog-body .tw-ticket.important{border-left-color:#d97706}
+.tw-dialog-body .tw-actions{flex:0 0 auto}
+.tw-dialog-body .tw-content h3{font-size:19px;line-height:1.4}
+.tw-dialog-body .tw-description{overflow-wrap:anywhere}
+@media(max-width:759px){.tw-board{grid-template-columns:repeat(6,minmax(165px,1fr));overflow-x:auto}.tw-preview-title{font-size:13px}.tw-column-head h3{font-size:12px}}
