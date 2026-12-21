@@ -14,6 +14,37 @@
   const tabs = document.querySelector('.tw-tabs');
   const hint = document.getElementById('tw-board-hint');
   const status = document.getElementById('tw-drag-status');
+  const dialog = document.getElementById('tw-card-dialog');
+  const dialogBody = dialog.querySelector('.tw-dialog-body');
+  const closeButton = dialog.querySelector('.tw-dialog-close');
+  let opened = null;
+  function openCard(card, trigger) {
+    if (submitted || drag || opened) return;
+    if (typeof dialog.showModal !== 'function') { setMode('list', true); return; }
+    const placeholder = document.createElement('div');
+    placeholder.className = 'tw-card-placeholder';
+    placeholder.style.height = card.getBoundingClientRect().height + 'px';
+    card.before(placeholder);
+    const details = card.querySelector('.tw-details');
+    opened = {card, trigger, placeholder, details, wasOpen: details.open};
+    dialogBody.append(card);
+    details.open = true;
+    dialog.showModal();
+  }
+  closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    if (!opened) return;
+    const {card, trigger, placeholder, details, wasOpen} = opened;
+    opened = null;
+    details.open = wasOpen;
+    placeholder.replaceWith(card);
+    if (!preference && mode !== (media.matches ? 'board' : 'list')) setMode(media.matches ? 'board' : 'list');
+    else trigger.focus({preventScroll:true});
+  });
+  board.addEventListener('click', e => {
+    const trigger = e.target.closest('.tw-card-preview');
+    if (trigger) openCard(trigger.closest('[data-tw-status]'), trigger);
+  });
   const media = matchMedia('(orientation: landscape) and (min-width: 760px)');
   const key = 'esi-pymo-demandes-view-v1';
   const next = Object.freeze({a_faire: 'en_cours', en_cours: 'termine'});
@@ -71,7 +102,7 @@
     const b = e.target.closest('[data-tw-view]');
     if (b && !submitted) setMode(b.dataset.twView, true);
   });
-  media.addEventListener('change', () => { if (!preference && !submitted) setMode(media.matches ? 'board' : 'list'); });
+  media.addEventListener('change', () => { if (!preference && !submitted && !opened) setMode(media.matches ? 'board' : 'list'); });
   query.addEventListener('input', filter);
 
   // The ordinary buttons and the drop both submit the SAME form, carrying the
