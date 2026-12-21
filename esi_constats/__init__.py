@@ -4,11 +4,13 @@ from io import BytesIO
 from PIL import Image, ImageOps
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 import uuid, hashlib, os, json, hmac, secrets
 from datetime import datetime, timezone
 
 bp = Blueprint('constats', __name__)
 CATEGORIES = ['État général', 'Anomalies', 'Emballage', 'Avant intervention', 'Après intervention', 'Autre']
+PENDING_CATEGORY = 'À classer'
 BUCKET = 'esi-constats-prive'
 FORMATS = {'JPEG':'jpg','PNG':'png','WEBP':'webp'}
 
@@ -168,14 +170,14 @@ def home():
 @bp.get('/constats/<uuid:rid>')
 def detail(rid):
     r=get_report(rid)
-    return render_template('constat_detail.html',r=r,photos=photos(rid),categories=CATEGORIES,csrf=csrf())
+    return render_template('constat_detail.html',r=r,photos=photos(rid),categories=CATEGORIES,pending_category=PENDING_CATEGORY,csrf=csrf())
 
 @bp.post('/constats/<uuid:rid>/photo')
 def upload(rid):
     r=get_report(rid)
     if r['statut']!='En cours': abort(409)
-    category=request.form.get('category')
-    if category not in CATEGORIES: abort(400)
+    category=request.form.get('category', PENDING_CATEGORY)
+    if category not in (*CATEGORIES, PENDING_CATEGORY): abort(400)
     f=request.files.get('photo')
     if not f: abort(400)
     raw=f.stream.read(25*1024*1024+1)
@@ -185,10 +187,75 @@ def upload(rid):
         if fmt not in FORMATS or im.width*im.height>60_000_000: raise ValueError()
         im.load(); thumb=jpeg(im,400,72); pdf=jpeg(im,1000,60)
     except Exception: return jsonify(error='Image non prise en charge : JPEG, PNG ou WebP.'),400
-    pid=str(uuid.uuid4()); prefix=f'{rid}/{pid}'; original=prefix+'.'+FORMATS[fmt]
-    storage('POST',original,raw,Image.MIME[fmt]); storage('POST',prefix+'-thumb.jpg',thumb,'image/jpeg'); storage('POST',prefix+'-pdf.jpg',pdf,'image/jpeg')
-    db('POST','esi_constat_photos','',[{'id':pid,'constat_id':str(rid),'categorie':category,'original_path':original,'mime':Image.MIME[fmt],'octets':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}])
-    return jsonify(ok=True,id=pid)
+    # The browser can retry the same photo after a lost response. Never
+    # overwrite an original, and accept a retry only for the identical bytes.
+    supplied_id=request.form.get('photo_id')
+    try:
+        pid=str(uuid.UUID(supplied_id)) if supplied_id else str(uuid.uuid4())
+    except (ValueError,TypeError,AttributeError):
+        return jsonify(error='Identifiant photo invalide.'),400
+    sha=hashlib.sha256(raw).hexdigest()
+    def existing_upload():
+        rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
+        if rows:
+            p=rows[0]
+            if p['sha256']!=sha: abort(409,'Identifiant photo déjà utilisé.')
+            return jsonify(ok=True,id=pid,category=p['categorie'])
+        return None
+    if supplied_id:
+        previous=existing_upload()
+        if previous is not None: return previous
+    prefix=f'{rid}/{pid}'; original=prefix+'.'+FORMATS[fmt]
+    def store_part(path,data,mime):
+        try:
+            storage('POST',path,data,mime)
+        except HTTPError:
+            # A previous interrupted upload may have already stored this part.
+            if not supplied_id or storage('GET',path)!=data: raise
+    store_part(original,raw,Image.MIME[fmt])
+    store_part(prefix+'-thumb.jpg',thumb,'image/jpeg')
+    store_part(prefix+'-pdf.jpg',pdf,'image/jpeg')
+    if get_report(rid)['statut']!='En cours': abort(409)
+    try:
+        db('POST','esi_constat_photos','',[{'id':pid,'constat_id':str(rid),'categorie':category,'original_path':original,'mime':Image.MIME[fmt],'octets':len(raw),'sha256':sha}])
+    except Exception:
+        if supplied_id:
+            previous=existing_upload()
+            if previous is not None: return previous
+        raise
+    return jsonify(ok=True,id=pid,category=category)
+
+@bp.post('/constats/<uuid:rid>/photos/classify')
+def classify_photos(rid):
+    r=get_report(rid)
+    if r['statut']!='En cours': abort(409)
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict):
+        return jsonify(error='Données invalides.'),400
+    category=data.get('category')
+    raw_ids=data.get('ids')
+    if category not in CATEGORIES or not isinstance(raw_ids,list) or not 1<=len(raw_ids)<=200:
+        return jsonify(error='Choisissez les photos et une catégorie valide.'),400
+    try:
+        ids=list(dict.fromkeys(str(uuid.UUID(value)) for value in raw_ids))
+    except (ValueError,TypeError,AttributeError):
+        return jsonify(error='Sélection de photos invalide.'),400
+    # Toutes les photos doivent appartenir à ce constat. Ne jamais modifier
+    # les annotations ou une catégorie déjà attribuée par une autre session.
+    existing={p['id']:p for p in photos(rid)}
+    if any(pid not in existing for pid in ids):
+        return jsonify(error='Une photo ne fait pas partie de ce constat.'),404
+    if any(existing[pid]['categorie'] not in (PENDING_CATEGORY,category) for pid in ids):
+        return jsonify(error='Une photo a déjà été classée ailleurs. Actualisez le constat.'),409
+    todo=[pid for pid in ids if existing[pid]['categorie']==PENDING_CATEGORY]
+    if todo:
+        condition=f'constat_id=eq.{q(rid)}&id=in.({",".join(todo)})&categorie=eq.{q(PENDING_CATEGORY)}'
+        db('PATCH','esi_constat_photos',condition,{'categorie':category})
+    # Relire les données, y compris si une requête précédente a réussi mais
+    # que la réponse réseau a été perdue.
+    result={p['id']:p['categorie'] for p in photos(rid) if p['id'] in ids}
+    return jsonify(ok=all(result.get(pid)==category for pid in ids),
+                   categories=result)
 
 def get_photo(rid,pid):
     rows=db('GET','esi_constat_photos',f'id=eq.{q(pid)}&constat_id=eq.{q(rid)}') or []
@@ -263,7 +330,10 @@ def annotations(rid,pid):
 def finish(rid):
     r=get_report(rid)
     if r['statut']!='En cours': abort(409)
-    if not photos(rid): abort(400)
+    ps=photos(rid)
+    if not ps: abort(400)
+    if any(p['categorie']==PENDING_CATEGORY for p in ps):
+        abort(409, 'Classez toutes les photos avant de valider le constat.')
     db('PATCH','esi_constats',f'id=eq.{q(rid)}&statut=eq.En%20cours',{'statut':'Terminé','observations':request.form.get('observations','')[:5000],'finished_at':datetime.now(timezone.utc).isoformat()})
     return redirect(url_for('constats.detail',rid=rid))
 

@@ -1,10 +1,134 @@
-{% extends 'constats_base.html' %}{% block content %}<div class="row">{% if r.reception_ticket_id and r.reception_ref and g.esi_user.profil in ('AGENT_PYMO','ADMIN') %}<a class="btn quiet" href="{{url_for('agent_pymo.constat_reception',ticket=r.reception_ticket_id,ref=r.reception_ref)}}">Retour à la réception</a>{% else %}<a class="btn quiet" href="{{url_for('constats.home')}}">Tous les constats</a>{% endif %}<span class="badge {{'done' if r.statut != 'En cours' else ''}}">{{r.statut}}</span></div><div class="layout"><div style="display:grid;gap:22px;min-width:0"><section><h2 style="font-size:20px">{{r.titre}}</h2><div class="muted">{{r.dossier}} · {{r.client}} · {{r.lieu}} · {{r.operateur}} · {{r.created_at[:10]}}</div>{% if r.reception_ref %}<p class="muted">Bon de réception : {{r.reception_ref}}</p>{% endif %}{% if r.target_esi %}<p class="muted">{{r.target_kind}} : {{r.target_label}}</p>{% endif %}{% if r.statut=='En cours' %}<h2 style="margin-top:18px">ÉTAT À PHOTOGRAPHIER</h2><div class="grid cats">{% for c in categories %}<button type="button" data-cat="{{c}}" class="{{'active' if loop.first else ''}}">{{c}}</button>{% endfor %}</div><p id="mode">Mode actif : État général</p><button id="camera" class="wide">Ouvrir la caméra</button><video id="video" autoplay playsinline muted hidden></video><button id="snap" class="wide" hidden>Prendre une photo</button><button id="stop" class="wide quiet" hidden>Fermer la caméra</button><button id="native" class="wide quiet">Photo avec l'appareil</button><button id="import" class="wide quiet">Importer des photos</button><input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><input id="capture" type="file" accept="image/*" capture="environment" hidden><p id="msg" role="status" aria-live="polite"></p>{% endif %}</section>{% if r.statut=='En cours' %}<section><h2>Terminer le constat</h2><form method="post" action="{{url_for('constats.finish',rid=r.id)}}" id="finish"><input type="hidden" name="csrf" value="{{csrf}}"><label>Observations (facultatif)</label><textarea name="observations" rows="3"></textarea><button class="wide green" id="finishBtn" {{'disabled' if not photos else ''}}>Valider le constat</button></form></section>{% else %}<section><h2>Observations</h2><p>{{r.observations or 'Aucune observation'}}</p></section>{% endif %}</div><section><h2>Photographies (<span id="count">{{photos|length}}</span>)</h2><label>Filtrer les photos</label><select id="filter"><option value="">Toutes</option>{% for c in categories %}<option>{{c}}</option>{% endfor %}</select><div id="gallery" class="gallery detail-gallery" style="margin-top:12px">{% for p in photos %}{% set annotated = p.categorie == 'Anomalies' and p.annotations %}<article class="photo-entry" data-id="{{p.id}}" data-cat="{{p.categorie}}"><a class="photo-view" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='annotated' if annotated else 'original')}}" target="_blank" rel="noopener"><img loading="lazy" src="{{url_for('constats.image',rid=r.id,pid=p.id,kind='thumb')}}" alt="{{p.categorie}}"><small>{{p.categorie}}{% if annotated %} · Annotée{% endif %}</small></a>{% if p.categorie == 'Anomalies' %}<div class="annotation-actions"><button type="button" class="annotate">✎ {{'Modifier' if annotated else 'Annoter'}}</button><a class="original-link" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='original')}}" target="_blank" rel="noopener" {{'hidden' if not annotated else ''}}>Voir l’original</a></div>{% endif %}</article>{% endfor %}</div><a class="btn wide quiet" id="pdf" href="{{url_for('constats.export',rid=r.id)}}">Exporter PDF léger</a></section></div>
+{% extends 'constats_base.html' %}
+{% block content %}
+<style>
+.constat-workflow .finish-section{grid-column:1/-1}
+.constat-workflow section{border:1px solid #16374b}
+.capture-panel{display:grid;gap:12px;margin-top:12px}
+.capture-panel .camera-media{position:relative;overflow:hidden;border-radius:12px;background:#17212f}
+.capture-panel video{display:block;width:100%;max-height:55vh;max-height:55dvh;background:#17212f;object-fit:contain;border-radius:12px;margin:0}
+.capture-panel #preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#17212f}
+.capture-panel .capture-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.capture-panel button{min-height:48px}
+.capture-panel #snap{grid-column:1/-1}
+.capture-status{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+#classifyPanel{display:grid;gap:10px;background:#f0f7fc;border:1px solid #cbdce8;border-radius:14px;padding:12px;margin:12px 0}
+#classifyPanel h3{margin:0;color:#16374b;font-size:15px}
+#classifyPanel .cats{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+#classifyPanel .cats button{min-height:44px;padding:9px}
+#classifyPanel .cats button[data-cat="Anomalies"]:not(:disabled){color:#b91c1c}
+#classifyPanel .selection-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#classifyPanel .selection-actions button{padding:9px 12px;font-size:12px}
+.detail-gallery .photo-entry.is-selected{outline:2px solid #0284c7;outline-offset:1px}
+.detail-gallery .photo-entry[data-cat="{{pending_category}}"]{border-color:#e4b85c}
+.detail-gallery .photo-entry .select-photo{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:9px 5px;background:#fff3d4;color:#704b0b;font-size:12px;min-height:40px;cursor:pointer}
+.detail-gallery .select-photo input{width:19px;height:19px;margin:0;accent-color:#0284c7}
+.detail-gallery .photo-entry.is-selected .select-photo{background:#e0f2fe;color:#075985}
+.detail-gallery .photo-entry[data-cat="{{pending_category}}"] small{font-weight:bold;color:#98630c}
+#classificationMsg,#finishHint{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+#cameraQueue{font-weight:600}
+@media(min-width:1101px){.constat-workflow{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
+</style>
+<div class="row">
+  {% if r.reception_ticket_id and r.reception_ref and g.esi_user.profil in ('AGENT_PYMO','ADMIN') %}
+  <a class="btn quiet" href="{{url_for('agent_pymo.constat_reception',ticket=r.reception_ticket_id,ref=r.reception_ref)}}">Retour à la réception</a>
+  {% else %}<a class="btn quiet" href="{{url_for('constats.home')}}">Tous les constats</a>{% endif %}
+  <span class="badge {{'done' if r.statut != 'En cours' else ''}}">{{r.statut}}</span>
+</div>
+<div class="layout constat-workflow">
+  <section>
+    <h2 style="font-size:20px">{{r.titre}}</h2>
+    <div class="muted">{{r.dossier}} · {{r.client}} · {{r.lieu}} · {{r.operateur}} · {{r.created_at[:10]}}</div>
+    {% if r.reception_ref %}<p class="muted">Bon de réception : {{r.reception_ref}}</p>{% endif %}
+    {% if r.target_esi %}<p class="muted">{{r.target_kind}} : {{r.target_label}}</p>{% endif %}
+    {% if r.statut=='En cours' %}
+    <h2 style="margin-top:18px">ÉTAT À PHOTOGRAPHIER</h2>
+    <p class="capture-status">Prenez toutes vos photos, puis attribuez leur type.</p>
+    <button id="camera" class="wide" type="button">Ouvrir la caméra</button>
+    <div id="cameraPanel" class="capture-panel" hidden>
+      <div class="camera-media">
+        <video id="video" autoplay playsinline muted></video>
+        <img id="preview" alt="Photo à valider" hidden>
+      </div>
+      <div class="capture-buttons">
+        <button id="snap" type="button" disabled>Prendre une photo</button>
+        <button id="retake" class="quiet" type="button" hidden>Reprendre</button>
+        <button id="acceptPhoto" class="green" type="button" hidden>Valider la photo</button>
+      </div>
+      <p class="capture-status" id="sessionCount" aria-live="polite">0 photo validée</p>
+      <button id="stop" class="green" type="button">Fin de la prise de photos</button>
+    </div>
+    <button id="native" class="wide quiet" type="button">Photo avec l’appareil</button>
+    <button id="import" class="wide quiet" type="button">Importer des photos</button>
+    <input id="file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <input id="capture" type="file" accept="image/*" capture="environment" hidden>
+    <p id="cameraQueue" class="capture-status" role="status" aria-live="polite"></p>
+    <button id="retryUploads" class="wide quiet" type="button" hidden>Réessayer les envois échoués</button>
+    <p id="msg" role="status" aria-live="polite"></p>
+    {% else %}
+    <h2 style="margin-top:18px">Observations</h2>
+    <p>{{r.observations or 'Aucune observation'}}</p>
+    {% endif %}
+  </section>
+  <section id="photosSection">
+    <h2>Photographies (<span id="count">{{photos|length}}</span>)</h2>
+    {% if r.statut=='En cours' %}
+    <div id="classifyPanel" {{'hidden' if not (photos|selectattr('categorie','equalto',pending_category)|list) else ''}}>
+      <h3>Photos à classer (<span id="pendingCount">{{photos|selectattr('categorie','equalto',pending_category)|list|length}}</span>)</h3>
+      <p class="capture-status">Cochez les photos, puis choisissez leur type.</p>
+      <div class="selection-actions">
+        <button type="button" class="quiet" id="selectAll">Tout sélectionner</button>
+        <button type="button" class="quiet" id="clearSelection" disabled>Tout désélectionner</button>
+        <span class="muted" id="selectionCount" aria-live="polite">0 sélectionnée</span>
+      </div>
+      <div class="grid cats" id="classifyCategories">
+        {% for c in categories %}<button type="button" data-cat="{{c}}" disabled>{{'Objet / État général' if c=='État général' else c}}</button>{% endfor %}
+      </div>
+    </div>
+    <p id="galleryQueue" class="capture-status" role="status" aria-live="polite"></p>
+    <button id="retryGallery" class="wide quiet" type="button" hidden>Réessayer les envois échoués</button>
+    <p id="classificationMsg" role="status" aria-live="polite"></p>
+    {% endif %}
+    <label for="filter">Filtrer les photos</label>
+    <select id="filter"><option value="">Toutes</option>
+      {% if r.statut=='En cours' %}<option value="{{pending_category}}">À classer</option>{% endif %}
+      {% for c in categories %}<option value="{{c}}">{{'Objet / État général' if c=='État général' else c}}</option>{% endfor %}
+    </select>
+    <div id="gallery" class="gallery detail-gallery" style="margin-top:12px">
+      {% for p in photos %}
+      {% set annotated = p.categorie == 'Anomalies' and p.annotations %}
+      <article class="photo-entry" data-id="{{p.id}}" data-cat="{{p.categorie}}">
+        <a class="photo-view" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='annotated' if annotated else 'original')}}" target="_blank" rel="noopener">
+          <img loading="lazy" src="{{url_for('constats.image',rid=r.id,pid=p.id,kind='thumb')}}" alt="{{p.categorie}}">
+          <small>{{p.categorie}}{% if annotated %} · Annotée{% endif %}</small>
+        </a>
+        {% if r.statut=='En cours' and p.categorie==pending_category %}
+        <label class="select-photo"><input type="checkbox" class="photo-select">Sélectionner</label>
+        {% endif %}
+        {% if p.categorie == 'Anomalies' %}
+        <div class="annotation-actions">
+          <button type="button" class="annotate">✎ {{'Modifier' if annotated else 'Annoter'}}</button>
+          <a class="original-link" href="{{url_for('constats.image',rid=r.id,pid=p.id,kind='original')}}" target="_blank" rel="noopener" {{'hidden' if not annotated else ''}}>Voir l’original</a>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <a class="btn wide quiet" id="pdf" href="{{url_for('constats.export',rid=r.id)}}">Exporter PDF léger</a>
+  </section>
+  {% if r.statut=='En cours' %}
+  <section class="finish-section">
+    <h2>Terminer le constat</h2>
+    <form method="post" action="{{url_for('constats.finish',rid=r.id)}}" id="finish">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <label for="observations">Observations (facultatif)</label>
+      <textarea id="observations" name="observations" rows="3"></textarea>
+      <p id="finishHint" class="muted" role="status"></p>
+      <button class="wide green" id="finishBtn" {{'disabled' if not photos or (photos|selectattr('categorie','equalto',pending_category)|list) else ''}}>Valider le constat</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+<div id="constatConfig" data-root="{{url_for('constats.detail',rid=r.id)}}" data-token="{{csrf}}" data-editable="{{'1' if r.statut=='En cours' else '0'}}" data-pending="{{pending_category}}" hidden></div>
 {% include 'constat_annotation_editor.html' %}
-<script>const $=id=>document.getElementById(id);const root={{url_for('constats.detail',rid=r.id)|tojson}};const token={{csrf|tojson}};let category='État général',busy=false,stream=null;function filter(){let c=$('filter').value;document.querySelectorAll('#gallery .photo-entry').forEach(x=>x.hidden=!!c&&x.dataset.cat!==c);$('pdf').href=root+'/pdf'+(c?'?categorie='+encodeURIComponent(c):'');} $('filter').onchange=filter;
-{% if r.statut=='En cours' %}
-try{let c=sessionStorage.getItem('constats-cat-'+root);if(c&&[...document.querySelectorAll('.cats button')].some(b=>b.dataset.cat===c))category=c;}catch(e){}function mode(){document.querySelectorAll('.cats button').forEach(b=>{b.classList.toggle('active',b.dataset.cat===category);b.setAttribute('aria-pressed',String(b.dataset.cat===category));});$('mode').textContent='Mode actif : '+category;}mode();document.querySelectorAll('.cats button').forEach(b=>b.onclick=()=>{category=b.dataset.cat;try{sessionStorage.setItem('constats-cat-'+root,category)}catch(e){}mode()});
-function status(s){$('msg').textContent=s}function add(id,cat){const card=document.createElement('article');card.className='photo-entry';card.dataset.id=id;card.dataset.cat=cat;const a=document.createElement('a');a.className='photo-view';a.href=root+'/photo/'+id+'/original';a.target='_blank';a.rel='noopener';const im=document.createElement('img');im.loading='lazy';im.src=root+'/photo/'+id+'/thumb';im.alt=cat;const label=document.createElement('small');label.textContent=cat;a.append(im,label);card.append(a);if(cat==='Anomalies'){const actions=document.createElement('div');actions.className='annotation-actions';const btn=document.createElement('button');btn.type='button';btn.className='annotate';btn.textContent='✎ Annoter';const orig=document.createElement('a');orig.className='original-link';orig.href=a.href;orig.target='_blank';orig.rel='noopener';orig.textContent='Voir l’original';orig.hidden=true;actions.append(btn,orig);card.append(actions);}$('gallery').append(card);$('count').textContent=Number($('count').textContent)+1;filter();}
-async function send(files){if(busy||!files.length)return;busy=true;let cat=category,ok=0,errors=[];['snap','native','import','finishBtn'].forEach(id=>$(id).disabled=true);for(const f of files){status('Enregistrement '+(ok+errors.length+1)+' / '+files.length+'…');try{let data=new FormData();data.append('photo',f,f.name||'capture.jpg');data.append('category',cat);let res=await fetch(root+'/photo',{method:'POST',headers:{'X-Constats-CSRF':token},body:data});let j=await res.json().catch(()=>({}));if(!res.ok||!j.ok)throw Error(j.error||'Échec HTTP '+res.status);add(j.id,cat);ok++;}catch(e){errors.push((f.name||'Photo')+': '+e.message);}}busy=false;['snap','native','import'].forEach(id=>$(id).disabled=false);$('finishBtn').disabled=!Number($('count').textContent);status(ok+' photo(s) enregistrée(s).'+(errors.length?'\nPhotos non enregistrées : '+errors.join('\n')+'\nRéessayez avant de terminer.':''));}
-$('native').onclick=()=>$('capture').click();$('import').onclick=()=>$('file').click();for(const id of ['capture','file'])$(id).onchange=e=>{let files=[...e.target.files];e.target.value='';send(files)};
-$('camera').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}},audio:false});$('video').srcObject=stream;['video','snap','stop'].forEach(id=>$(id).hidden=false);$('camera').hidden=true;}catch(e){status('Caméra indisponible : utilisez Photo avec l’appareil.')}};function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;['video','snap','stop'].forEach(id=>$(id).hidden=true);$('camera').hidden=false;}$('stop').onclick=stop;$('snap').onclick=()=>{let v=$('video');if(!v.videoWidth||busy)return;let c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{if(b)send([b])},'image/jpeg',.97)};window.addEventListener('pagehide',stop);window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});$('finish').onsubmit=e=>{if(busy||!confirm('Valider définitivement ce constat ?'))e.preventDefault()};
-{% endif %}</script>{% endblock %}
+<script src="{{url_for('static',filename='constat-capture.js')}}?v=1" defer></script>
+{% endblock %}
