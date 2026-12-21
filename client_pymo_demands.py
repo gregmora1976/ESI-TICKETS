@@ -6,12 +6,13 @@ The configured board key is mandatory, including for a detail lookup.
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from pymo_trello_workflow import TABLE, STATUS_LABEL, KINDS, board_key
+from pymo_trello_workflow import TABLE, STATUS_LABEL, KINDS, board_key, column_key
 
 FIELDS = (
     "board_key,ticket_no,title,description,kind,status,priority,due_at,"
-    "references_detected,labels,attachment_count"
+    "references_detected,labels,attachment_count,trello_column_key,source_list"
 )
+COLUMNS={"a_faire":"Manutentions · À faire","en_cours":"Manutentions · En cours","termine":"Manutentions · Terminées","etiquettes":"Étiquettes à changer","depart":"Départs / Enlèvements","arrivee":"Avis d’arrivée"}
 MAX_TICKET = 2**63 - 1
 PAGE_SIZE = 50
 PARIS = ZoneInfo("Europe/Paris")
@@ -53,7 +54,8 @@ def public_demand(row, key):
         "ticket_no": number,
         "reference": f"TR-PYMO-{number:04d}",
         "title": _text(row.get("title")) or "(Sans titre)",
-        "description": _text(row.get("description")),
+        "description": re.sub(r"\n*\[ESI-PYMO:[0-9a-f-]{36}\]$", "", _text(row.get("description"))),
+        "column": row.get("trello_column_key") if row.get("trello_column_key") in COLUMNS else (column_key(row.get("source_list")) if status=="a_faire" else status) or status,
         "kind": kind if kind in KINDS and kind != "À qualifier" else "",
         "status": status,
         "status_label": STATUS_LABEL[status],
@@ -105,3 +107,31 @@ def get_demand(db, number):
         return None
     item = public_demand(rows[0], key)
     return item if item and item["ticket_no"] == number else None
+
+
+
+def board_demands(db,q,pages,search_filter):
+    key=board_key()
+    result=[]
+    for column,label in COLUMNS.items():
+        page=pages[column]
+        params={'select':FIELDS,'board_key':'eq.'+key,'trello_column_key':'eq.'+column,
+                'order':'trello_position.asc.nullslast,ticket_no.asc',
+                'limit':PAGE_SIZE+1,'offset':(page-1)*PAGE_SIZE}
+        match=re.fullmatch(r'TR-PYMO-(\d{1,19})',q,re.I)
+        if match:
+            number=int(match.group(1))
+            if not 0<number<=MAX_TICKET:
+                result.append(dict(key=column,label=label,cards=[],page=page,more=False));continue
+            params['ticket_no']='eq.'+str(number)
+        else:
+            term=search_filter(('title','description'),q)
+            if term:params['or']=term
+        raw=db(TABLE,params)
+        cards=[];seen=set()
+        for row in raw[:PAGE_SIZE]:
+            item=public_demand(row,key)
+            if item and item['column']==column and item['ticket_no'] not in seen:
+                cards.append(item);seen.add(item['ticket_no'])
+        result.append(dict(key=column,label=label,cards=cards,page=page,more=len(raw)>PAGE_SIZE))
+    return result
