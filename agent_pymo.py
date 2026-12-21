@@ -162,13 +162,17 @@ def trello_role(*, write=False):
 @bp.get('/trello/demandes')
 def trello_work():
     can_manage = trello_role()
-    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, KINDS, STATUS_LABEL, get_hook, write_enabled
-    cards=[]; load_error=False; overflow=False; hook_state=None
+    from pymo_trello_workflow import TABLE, HOOK_TABLE, board_filter, board_key, KINDS, STATUS_LABEL, get_hook, write_enabled
+    cards=[]; load_error=False; overflow=False; hook_state=None; column_counts={}; history_page=1
+    try: history_page=max(1,min(1000,int(request.args.get('history_page','1'))))
+    except (ValueError,TypeError):pass
     try:
         common='select=*&'+board_filter()
-        cards=db('GET',TABLE,common+'&status=in.(a_faire,en_cours)&order=priority.desc,due_at.asc.nullslast,ticket_no.asc&limit=501',timeout=6) or []
+        cards=db('GET',TABLE,common+'&status=in.(a_faire,en_cours)&order=trello_position.asc.nullslast,ticket_no.asc&limit=501',timeout=6) or []
         overflow=len(cards)>500;cards=cards[:500]
-        cards.extend(db('GET',TABLE,common+'&status=eq.termine&order=updated_at.desc&limit=50',timeout=6) or [])
+        cards.extend(db('GET',TABLE,common+'&status=eq.termine&order=trello_position.asc.nullslast,ticket_no.desc&limit=50&offset='+str((history_page-1)*50),timeout=6) or [])
+        column_counts=db('POST','rpc/esi_pymo_trello_counts','',{'p_board_key':board_key()},timeout=6) or {}
+        if not isinstance(column_counts,dict):raise ValueError('Compteurs Trello non confirmés')
         if user().get('profil')=='ADMIN':
             hooks=db('GET',HOOK_TABLE,'select=registration_state,registration_error,callback_url&limit=10',timeout=6) or []
             from pymo_trello_workflow import callback_url
@@ -178,8 +182,11 @@ def trello_work():
         load_error=True
     selected=clean(request.args.get('tab'))
     if selected not in STATUS_LABEL:selected='a_faire'
-    counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
-    return page(view='trello_work',trello_can_manage=can_manage,trello_write_enabled=write_enabled(),trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
+    counts={'a_faire':sum(int(column_counts.get(k,0)) for k in ('a_faire','etiquettes','depart','arrivee')),
+            'en_cours':int(column_counts.get('en_cours',0)),
+            'termine':int(column_counts.get('termine',0))}
+    if load_error:counts={status:sum(c['status']==status for c in cards) for status in STATUS_LABEL}
+    return page(view='trello_work',trello_can_manage=can_manage,trello_write_enabled=write_enabled(),trello_cards=cards,trello_counts=counts,trello_status=STATUS_LABEL,trello_tab=selected,trello_column_counts=column_counts,trello_history_page=history_page,trello_kinds=KINDS,trello_load_error=load_error,trello_overflow=overflow,trello_messages=get_flashed_messages(with_categories=True),trello_hook_state=hook_state,trello_latest=max([int(c['ticket_no']) for c in cards]+[0]))
 
 @bp.get('/trello/demandes/nouvelles')
 def trello_new():
@@ -194,18 +201,26 @@ def trello_new():
 @bp.post('/trello/demandes/importer')
 def trello_import():
     trello_role(write=True)
-    from pymo_trello_workflow import Gateway,ingest,TrelloError
+    from pymo_trello_workflow import Gateway,reconcile,TrelloError
+    paged=request.form.get('paged')=='1'
     try:
-        _,records,errors=Gateway().read_active();ingest(db,records)
-        flash(f'{len(records)} demande(s) lue(s), nouveaux tickets créés sans doublon.'+(' Attention : lecture partielle, '+str(len(errors))+' colonne(s) à vérifier.' if errors else ''),'warning' if errors else 'ok')
-    except TrelloError as e:flash(str(e),'warning')
-    except Exception:flash('Import non confirmé. Vérifiez la migration Supabase.','warning')
+        before=clean(request.form.get('before')) or None
+        _,records,cursor,scanned=Gateway().read_page(before)
+        n=reconcile(db,records)
+        if paged:return jsonify(ok=True,cursor=cursor,scanned=scanned,imported=n)
+        flash(f'{len(records)} demande(s) rapprochée(s).'+(' Actualisation partielle : utilisez le bouton avec JavaScript pour poursuivre.' if cursor else ''),'warning' if cursor else 'ok')
+    except TrelloError as e:
+        if paged:return error(str(e),409)
+        flash(str(e),'warning')
+    except Exception:
+        if paged:return error('Import non confirmé. Vérifiez la migration Supabase.',503)
+        flash('Import non confirmé. Vérifiez la migration Supabase.','warning')
     return redirect(url_for('agent_pymo.trello_work',tab=request.form.get('tab','a_faire')))
 
 @bp.post('/trello/demandes/<card_id>/agir')
 def trello_act(card_id):
     trello_role(write=True)
-    from pymo_trello_workflow import get_entry,transition,sync_entry,qualified,TrelloError,write_enabled
+    from pymo_trello_workflow import get_entry,move_column,sync_entry,qualified,use_trello_status,TrelloError,write_enabled
     action=clean(request.form.get('action')); tab=clean(request.form.get('tab'))
     try:
         if not get_entry(db,card_id):
@@ -213,13 +228,15 @@ def trello_act(card_id):
         revision=int(request.form.get('revision','-1'))
         if action=='qualify':
             qualified(db,card_id,clean(request.form.get('kind')),revision);flash('Type de demande enregistré.','ok')
-        elif action=='advance':
-            row=transition(db,card_id,clean(request.form.get('status')),revision,fullname())
+        elif action=='move':
+            row=move_column(db,card_id,clean(request.form.get('status')),revision,clean(request.form.get('target_column')),fullname())
             if write_enabled():
                 ok=sync_entry(db,card_id)
                 flash('Statut ESI enregistré et carte Trello actualisée.' if ok else 'Statut ESI enregistré. Trello reste à resynchroniser.','ok' if ok else 'warning')
             else:
                 flash('Statut ESI enregistré. Tableau Trello inchangé.','ok')
+        elif action=='use_trello':
+            use_trello_status(db,card_id,revision);flash('Statut Trello repris dans ESI. Aucune carte Trello modifiée.','ok')
         elif action=='retry':
             ok=sync_entry(db,card_id);flash('Carte Trello resynchronisée.' if ok else 'Trello non confirmé. Réessayez.','ok' if ok else 'warning')
         else:abort(400)
