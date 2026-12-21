@@ -1,13 +1,14 @@
-"""Aperçu interne ADMIN / DEMANDEUR, en lecture seule, du portail Pierre Yovanovitch.
+"""Portail Pierre Yovanovitch : client fixé côté serveur.
 
-Le client est fixé côté serveur. Les paramètres de navigation ne peuvent pas
-changer le périmètre. Aucun compte externe et aucune route d'écriture.
+Les demandeurs internes restent en lecture seule ; le profil CLIENT_PYMO
+et les administrateurs peuvent créer des demandes, sans accès opérationnel.
 """
-import re
+import re, hmac, secrets
+from uuid import uuid4
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlencode
-from flask import Blueprint, current_app, g, request, abort, render_template, send_file, url_for
+from flask import Blueprint, current_app, g, request, abort, render_template, send_file, url_for, session, redirect, flash, get_flashed_messages
 from PIL import Image, ImageOps
 from pymo_scope import is_pymo
 
@@ -33,10 +34,23 @@ def register_client_pymo(app, db_request, article_public, download_bytes):
 def internal_preview_only():
     # Fail closed, even if the global authentication feature is disabled.
     user = getattr(g, "esi_user", None)
-    if not user or user.get("profil") not in ("ADMIN", "DEMANDEUR"):
+    if not user or user.get("profil") not in ("ADMIN", "DEMANDEUR", "CLIENT_PYMO"):
         abort(403)
     if request.method not in ("GET", "HEAD"):
-        abort(405)
+        if request.endpoint != "client_pymo.nouvelle_demande" or request.method != "POST":
+            abort(405)
+        from client_pymo_create import can_create
+        if not can_create(user): abort(403)
+        if request.content_length is None or request.content_length>6*1024*1024:abort(413)
+        token=session.get("esi_csrf")
+        if not token or not hmac.compare_digest(token,request.form.get("csrf","")):abort(403)
+
+@bp.context_processor
+def portal_context():
+    from client_pymo_create import can_create
+    from pymo_trello_workflow import write_enabled
+    return {'can_create':can_create(getattr(g,'esi_user',None)) and write_enabled(),
+            'client_csrf':session.get('esi_csrf','')}
 
 @bp.after_request
 def no_cache(response):
@@ -177,19 +191,69 @@ def home():
 
 @bp.get("/demandes")
 def demandes():
-    from client_pymo_demands import list_demands, STATUS_LABEL
-    q, page = _page_args()
-    status = _text(request.args.get("statut"))
-    if status not in STATUS_LABEL:
-        status = "a_faire"
+    from client_pymo_demands import list_demands, STATUS_LABEL, COLUMNS, board_demands
+    from client_pymo_create import pending_requests
+    from pymo_trello_workflow import board_key
+    q,page=_page_args()
+    status=_text(request.args.get("statut"))
+    if status not in STATUS_LABEL:status="a_faire"
+    mode="liste" if request.args.get("mode")=="liste" else "kanban"
+    records=[];has_next=False;columns=[];counts={};pending=[]
     try:
-        records, has_next = list_demands(_db, status, q, page, _search_filter)
-        unavailable = False
+        if mode=="liste":
+            records,has_next=list_demands(_db,status,q,page,_search_filter)
+        else:
+            pages={}
+            for key in COLUMNS:
+                try:pages[key]=max(1,min(1000,int(request.args.get("p_"+key,1))))
+                except (ValueError,TypeError):pages[key]=1
+            columns=board_demands(_db,q,pages,_search_filter)
+            if not q:
+                counts=_services()["db"]("POST","rpc/esi_pymo_trello_counts","",{"p_board_key":board_key()},timeout=6) or {}
+            for col in columns:
+                col['count']=counts.get(col['key'])
+                col['previous']=url_for('client_pymo.demandes',q=q,**{'p_'+k:(v-1 if k==col['key'] else v) for k,v in pages.items()})
+                col['next']=url_for('client_pymo.demandes',q=q,**{'p_'+k:(v+1 if k==col['key'] else v) for k,v in pages.items()})
+        unavailable=False
     except Exception:
-        records, has_next, unavailable = [], False, True
-    return render_template("client_pymo.html", view="demandes", records=records,
-                           statuses=STATUS_LABEL, status=status, q=q, page=page,
-                           has_next=has_next, unavailable=unavailable), 503 if unavailable else 200
+        unavailable=True
+    # Outbox unavailable must not hide existing historical cards.
+    try:pending=pending_requests(_services()["db"],g.esi_user)
+    except Exception:pending=[]
+    return render_template("client_pymo.html",view="demandes",records=records,columns=columns,
+                           statuses=STATUS_LABEL,status=status,q=q,page=page,mode=mode,
+                           pending=pending,messages=get_flashed_messages(with_categories=True),
+                           has_next=has_next,unavailable=unavailable),503 if unavailable else 200
+
+@bp.route("/demandes/nouvelle", methods=["GET","POST"])
+def nouvelle_demande():
+    from client_pymo_create import can_create,validate,validate_attachment,create_request,INCOMING,PRIORITIES
+    from pymo_trello_workflow import write_enabled
+    if not can_create(g.esi_user):abort(403)
+    if not write_enabled():abort(503)
+    token=session.setdefault('esi_csrf',secrets.token_urlsafe(32))
+    values={}
+    error=''
+    if request.method=='POST':
+        values=request.form.to_dict()
+        try:
+            identifier,payload=validate(request.form)
+            attachment=validate_attachment(request.files.get("document"))
+            state=create_request(_services()["db"],g.esi_user,identifier,payload,attachment=attachment)
+            if state=='synced':
+                flash('Demande créée et synchronisée avec Trello.','ok')
+            elif state=='refused':
+                flash('Demande non transmise : vérifiez la configuration ou la priorité avec ESI.','warning')
+            else:
+                flash('Transmission à vérifier. Ne créez pas une seconde demande : contactez ESI avec la référence '+identifier+'.','warning')
+            return redirect(url_for('client_pymo.demandes'),code=303)
+        except ValueError as exc:error=str(exc)
+        except Exception:error='Transmission non confirmée. Ne renvoyez pas la demande sans vérifier avec ESI.'
+    else:
+        selected=request.args.get('colonne','a_faire')
+        values={'column':selected if selected in INCOMING else 'a_faire','priority':'normal'}
+    return render_template('client_pymo.html',view='nouvelle_demande',incoming=INCOMING,priorities=PRIORITIES,
+                           form_values=values,request_id=values.get('request_id') or str(uuid4()),csrf=token,error=error)
 
 @bp.get("/demandes/<int:ticket_no>")
 def demande_detail(ticket_no):
@@ -283,3 +347,4 @@ def constat_pdf(rid):
                        url_for("client_pymo.constat_detail", rid=rid, _external=True))
     return send_file(output, mimetype="application/pdf", as_attachment=True,
                      download_name=constat_ref(row) + ".pdf")
+
