@@ -47,16 +47,16 @@
   });
   const media = matchMedia('(orientation: landscape) and (min-width: 760px)');
   const key = 'esi-pymo-demandes-view-v1';
-  const next = Object.freeze({a_faire: 'en_cours', en_cours: 'termine'});
+  
   const sourceColumns = {
     'etiquettes a changer': 'etiquettes',
     'depart enlevement client fournisseur dhl': 'depart',
     'avis d arrivee': 'arrivee'
   };
   const normalize = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const group = card => card.dataset.twStatus === 'a_faire'
+  const group = card => card.dataset.twKey || (card.dataset.twStatus === 'a_faire'
     ? (sourceColumns[normalize(card.dataset.twSource)] || 'a_faire')
-    : card.dataset.twStatus;
+    : card.dataset.twStatus);
   let preference = null, mode = 'list', drag = null, submitted = false;
   try { preference = localStorage.getItem(key); } catch (_) {}
   if (!['list', 'board'].includes(preference)) preference = null;
@@ -75,7 +75,8 @@
     for (const col of columns) {
       const all = [...col.querySelectorAll('[data-tw-search]')];
       const visible = all.filter(c => !c.hidden).length;
-      col.querySelector('[data-tw-count]').textContent = term ? visible + '/' + all.length : all.length + (col.dataset.twColumn === 'termine' && all.length === 50 ? '+' : '');
+      const total = Number(col.dataset.twTotal) || all.length;
+      col.querySelector('[data-tw-count]').textContent = term ? visible + '/' + total : total;
       const empty = col.querySelector('.tw-column-empty');
       empty.hidden = visible > 0;
       empty.textContent = term && all.length ? 'Aucun résultat' : 'Aucune demande';
@@ -94,6 +95,7 @@
     board.hidden = mode !== 'board';
     list.hidden = tabs.hidden = mode === 'board';
     hint.hidden = mode !== 'board';
+    const historyList=document.getElementById('tw-list-history');if(historyList)historyList.hidden=mode==='board';
     toggle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.twView === mode)));
     filter();
   }
@@ -108,17 +110,45 @@
   // The ordinary buttons and the drop both submit the SAME form, carrying the
   // server-issued revision, CSRF token and expected status. No optimistic move.
   document.querySelectorAll('.tw-work form').forEach(form => form.addEventListener('submit', e => {
+    if (form.hasAttribute('data-tw-import')) return;
     if (submitted) { e.preventDefault(); return; }
-    if (form.dataset.twComplete === '1' && !confirm('Confirmer que cette demande est terminée ? Cela ne valide aucun mouvement de stock.')) {
+    if (form.hasAttribute('data-tw-use-trello') && !confirm('Reprendre le statut actuel de Trello et abandonner le déplacement ESI non synchronisé ?')){e.preventDefault();return;}
+    if (form.elements.target_column?.value === 'termine' && !confirm('Confirmer que cette demande est terminée ? Cela ne valide aucun mouvement de stock.')) {
       e.preventDefault(); return;
     }
     submitted = true;
     const button = form.querySelector('button[type=submit]');
     if (button) { button.disabled = true; button.textContent = 'Enregistrement…'; }
   }));
+  const importForm=document.querySelector('[data-tw-import]');
+  if(importForm)importForm.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(submitted)return;
+    submitted=true;
+    const b=importForm.querySelector('button'),progress=document.getElementById('tw-import-progress');
+    b.disabled=true;progress.hidden=false;
+    let before='',scanned=0,imported=0;
+    try{
+      for(let page=0;page<500;page++){
+        const form=new FormData(importForm);form.set('paged','1');form.set('before',before);
+        progress.textContent='Synchronisation Trello… '+scanned+' cartes lues.';
+        const r=await fetch(importForm.action,{method:'POST',body:form,cache:'no-store'});
+        const data=await r.json();
+        if(!r.ok||!data.ok)throw Error(data.error||'Synchronisation interrompue.');
+        scanned+=Number(data.scanned)||0;imported+=Number(data.imported)||0;
+        if(!data.cursor){progress.textContent=scanned+' cartes lues · '+imported+' traitées. Actualisation…';location.reload();return;}
+        if(before===data.cursor)throw Error('Curseur inchangé.');
+        before=data.cursor;
+      }
+      throw Error('Limite de pages atteinte.');
+    }catch(err){
+      progress.textContent=scanned+' cartes lues avant interruption : '+err.message+' Relancez la synchronisation (sans doublons).';
+      b.disabled=false;submitted=false;
+    }
+  });
   function highlight(x, y) {
     const target = document.elementFromPoint(x, y)?.closest('[data-tw-column]');
-    columns.forEach(c => c.classList.toggle('tw-drop-hover', c === target && c.dataset.twColumn === drag.target));
+    columns.forEach(c => c.classList.toggle('tw-drop-hover', c === target && c.dataset.twColumn !== drag.source));
     return target;
   }
   function animate() {
@@ -148,10 +178,10 @@
     if (!handle || !e.isPrimary || e.button !== 0 || submitted || drag) return;
     const card = handle.closest('[data-tw-status]');
     const form = card.querySelector('form[data-tw-advance]');
-    const target = next[card.dataset.twStatus];
-    if (!target || !form || form.querySelector('button').disabled) return;
+    const source = group(card);
+    if (!source || !form || form.querySelector('button').disabled) return;
     e.preventDefault();
-    drag = {handle, card, form, target, id:e.pointerId, x:e.clientX, y:e.clientY, startX:e.clientX, startY:e.clientY, active:false};
+    drag = {handle, card, form, source, id:e.pointerId, x:e.clientX, y:e.clientY, startX:e.clientX, startY:e.clientY, active:false};
     handle.setPointerCapture(e.pointerId);
   });
   board.addEventListener('pointermove', e => {
@@ -165,7 +195,7 @@
       drag.ghost.className = 'tw-drag-ghost';
       drag.ghost.textContent = drag.card.querySelector('h3').textContent;
       document.body.append(drag.ghost);
-      columns.forEach(c => c.classList.toggle('tw-drop-allowed', c.dataset.twColumn === drag.target));
+      columns.forEach(c => c.classList.toggle('tw-drop-allowed', c.dataset.twColumn !== drag.source));
       status.textContent = 'Déposez vers la colonne mise en évidence.';
       status.hidden = false;
       drag.frame = requestAnimationFrame(animate);
@@ -177,7 +207,10 @@
     if (!drag || e.pointerId !== drag.id) return;
     const target = drag.active ? highlight(e.clientX, e.clientY) : null;
     const old = finish();
-    if (target?.dataset.twColumn === old.target && !submitted) old.form.requestSubmit();
+    if (target?.dataset.twColumn && target.dataset.twColumn !== old.source && !submitted) {
+      const field=old.form.elements.target_column;
+      if ([...field.options].some(o=>o.value===target.dataset.twColumn)) {field.value=target.dataset.twColumn;old.form.requestSubmit();}
+    }
   });
   board.addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) finish(); });
   board.addEventListener('lostpointercapture', e => { if (drag?.id === e.pointerId) finish(); });
