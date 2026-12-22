@@ -564,7 +564,14 @@ def arrival_receive(ticket_id):
     ticket,info=scoped_arrival(ticket_id)
     from reception_article_details import FIELDS
     general=general_reception()
-    return page(view='arrival_receive',arrival=info,event=ticket_summary(ticket,today(),all_clients=general),documents=active_arrival_documents(ticket),general_reception=general,article_fields=FIELDS)
+    from pymo_scope import ticket_data
+    notice=ticket_data(ticket)
+    items=notice.get('items') or []
+    for row in info['rows']:
+        item=items[row['index']]
+        dims=[clean(item.get(k)) for k in ('longueur_cm','largeur_cm','hauteur_cm')]
+        row['dimensions']=' × '.join(v or '—' for v in dims)+' cm' if any(dims) else ''
+    return page(view='arrival_receive',arrival=info,sender=clean(obj(notice.get('expediteur')).get('nom')),event=ticket_summary(ticket,today(),all_clients=general),documents=active_arrival_documents(ticket),general_reception=general,article_fields=FIELDS)
 
 @bp.get('/receptions/<ticket_id>/document/<filename>')
 def arrival_document(ticket_id,filename):
