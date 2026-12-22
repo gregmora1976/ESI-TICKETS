@@ -340,8 +340,8 @@ html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-
 #ticketModalBackdrop .rd-fields dt{font-size:11px;color:var(--sub);margin:0 0 3px}
 #ticketModalBackdrop .rd-fields dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
 #ticketModalBackdrop .rd-transport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#ticketModalBackdrop .rd-transport section{display:grid;align-content:start;gap:7px;min-width:0}
-#ticketModalBackdrop .rd-transport section+section{padding-left:10px;border-left:1px solid var(--line)}
+#ticketModalBackdrop .rd-transport .rd-party{border:0;border-radius:0;padding:0;display:grid;align-content:start;gap:7px;min-width:0}
+#ticketModalBackdrop .rd-transport .rd-party+.rd-party{padding-left:10px;border-left:1px solid var(--line)}
 #ticketModalBackdrop .rd-transport h3{color:var(--blue);margin:0}
 #ticketModalBackdrop .rd-transport dl{display:grid;gap:7px}
 #ticketModalBackdrop .rd-transport .rd-fields dd{font-size:12px}
@@ -372,7 +372,7 @@ html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-
 #ticketModalBackdrop .rd-reopen{display:block;margin:auto}
 #ticketModalBackdrop [hidden]{display:none!important}
 @media(max-width:620px){ #ticketModalBackdrop .rd-cols{grid-template-columns:1fr}#ticketModalBackdrop .rd-main{padding:10px}#ticketModalBackdrop .rd-header{padding:14px 12px}#ticketModalBackdrop .rd-summary,#ticketModalBackdrop .rd-footer{padding:10px 12px}#ticketModalBackdrop h1{font-size:18px}#ticketModalBackdrop .rd-table{font-size:11px}#ticketModalBackdrop .rd-table td{font-size:11px}#ticketModalBackdrop .rd-table :is(td,th){padding:7px 5px}#ticketModalBackdrop .rd-table thead{display:none}#ticketModalBackdrop .rd-table tbody{display:block}#ticketModalBackdrop .rd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 12px;border-bottom:1px solid var(--line)}#ticketModalBackdrop .rd-table td{display:block;padding:4px 0!important;border:0!important}#ticketModalBackdrop .rd-table td:before{content:attr(data-label);display:block;color:var(--sub);font-weight:400;font-size:11px;margin-bottom:3px}#ticketModalBackdrop .rd-table td.rd-description{grid-column:1/-1;order:-1}}
-@media(max-width:400px){ #ticketModalBackdrop .rd-transport{grid-template-columns:1fr}#ticketModalBackdrop .rd-transport section+section{padding:9px 0 0;border-left:0;border-top:1px solid var(--line)}#ticketModalBackdrop .rd-footerbuttons{width:100%}#ticketModalBackdrop .rd-footerbuttons button{flex:1}}
+@media(max-width:400px){ #ticketModalBackdrop .rd-transport{grid-template-columns:1fr}#ticketModalBackdrop .rd-transport .rd-party+.rd-party{padding:9px 0 0;border-left:0;border-top:1px solid var(--line)}#ticketModalBackdrop .rd-footerbuttons{width:100%}#ticketModalBackdrop .rd-footerbuttons button{flex:1}}
 @media(pointer:coarse){ #ticketModalBackdrop button{min-height:44px}}
 #ticketModalBackdrop .rd-window{display:flex;flex-direction:column;max-height:94vh;max-height:94dvh;overflow:hidden}
 #ticketModalBackdrop .rd-main{min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start}
@@ -861,7 +861,7 @@ function renderTicketModal(editing=false){
     const a=avisData(t), exp=a.expediteur||{}, tr=a.transporteur||{}, aitems=Array.isArray(a.items)?a.items:[];
     const arrivalAllReceived=aitems.length>0&&aitems.every(i=>receivedQty(i)>=plannedQty(i));
     const receptionsAvis=(t.receptionsAvisArrivee||[]).filter(r=>!r.annulee);
-    const party=(title,p,extra=[])=>'<section><h3>'+title+'</h3>'+rdFields([['Nom',p.nom,true],['Adresse',p.adresse,true],['Contact',p.contact,true],...extra])+'</section>';
+    const party=(title,p,extra=[])=>'<div class="rd-party"><h3>'+title+'</h3>'+rdFields([['Nom',p.nom,true],['Adresse',p.adresse,true],['Contact',p.contact,true],...extra])+'</div>';
     const html='<div class="rd-cols">'+rdPanel('Informations dossier',`{{ ricon('book') }}`,rdFields([
       ['N° dossier principal',a.dossier_ref||t.dossier],['Client',a.client],['Projet / Expo',a.projet||t.expo||t.objet],
       ['Réception prévue',rdDate(a.date_reception_prevue||t.dateEmballage)],['Coordinateur',a.coordinateur||t.chargeProjet,true]
