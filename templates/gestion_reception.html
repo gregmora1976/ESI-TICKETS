@@ -298,6 +298,120 @@ html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-
   #gestion-reception-app .r-daycount{font-size:10px}
 }
 
+
+#ticketModalBackdrop{--navy:#172e43;--ink:#172a3a;--blue:#075e8a;--sub:#546677;--line:#dce3e9;--bg:#f3f5f7;--green:#177446;color-scheme:light;color:var(--ink);font:13px/1.45 Arial,Helvetica,sans-serif;padding:clamp(5px,2vw,20px)}
+#ticketModalBackdrop *{box-sizing:border-box}
+#ticketModalBackdrop :is(h1,h2,h3,p){margin:0;color:inherit;font-family:inherit;line-height:1.35}
+#ticketModalBackdrop h1{font-size:20px;font-weight:700;letter-spacing:-.25px}
+#ticketModalBackdrop h2{font-size:14px;font-weight:700}
+#ticketModalBackdrop h3{font-size:12px;font-weight:700}
+#ticketModalBackdrop button{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border:1px solid #cbd9e2;border-radius:6px;background:#fff;color:var(--ink);padding:7px 10px;font-weight:600;white-space:normal;text-align:center;cursor:pointer}
+#ticketModalBackdrop button:hover{filter:brightness(.96)}
+#ticketModalBackdrop button:focus-visible{outline:2px solid #087db3;outline-offset:2px}
+#ticketModalBackdrop button.rd-primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+#ticketModalBackdrop button.rd-link{color:var(--blue);border:0;background:transparent;padding:5px 7px;min-height:27px;font-size:12px}
+#ticketModalBackdrop button.rd-danger{color:#963c3c;background:#fff;border-color:#efc9c9;font-size:12px}
+#ticketModalBackdrop i,#ticketModalBackdrop svg{width:16px;height:16px;flex-shrink:0;vertical-align:middle}
+#ticketModalBackdrop .rd-window{width:min(960px,100%);margin:auto;background:#fff;border:1px solid #d5dfe6;border-radius:10px;overflow:hidden;box-shadow:0 12px 28px #172e4324}
+#ticketModalBackdrop .rd-header{background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:flex-start;gap:13px;padding:18px 19px}
+#ticketModalBackdrop .rd-headergroup{display:flex;align-items:center;gap:11px;min-width:0}
+#ticketModalBackdrop .rd-headicon{width:40px;height:40px;background:#ffffff16;border:1px solid #ffffff24;border-radius:6px;display:grid;place-items:center;flex:none}
+#ticketModalBackdrop .rd-headicon svg{width:21px;height:21px}
+#ticketModalBackdrop .rd-header p{margin-top:4px;color:#cad9e5;font-size:12px}
+#ticketModalBackdrop .rd-close{width:34px;height:34px;min-height:34px;padding:6px;background:transparent;border-color:#ffffff36;color:white;flex:none}
+#ticketModalBackdrop .rd-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 19px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#ticketModalBackdrop .rd-client{display:flex;align-items:center;gap:10px}
+#ticketModalBackdrop .rd-client b{font-size:15px}
+#ticketModalBackdrop .rd-muted{color:var(--sub);font-size:12px}
+#ticketModalBackdrop .rd-status{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:5px 8px;font-size:12px;font-weight:600;background:#fff4db;color:#765016}
+#ticketModalBackdrop .rd-status:before{content:'';width:7px;height:7px;background:#d6a53c;border-radius:50%}
+#ticketModalBackdrop .rd-progress{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#ticketModalBackdrop .rd-progress b{font-size:12px}
+#ticketModalBackdrop .rd-main{display:grid;gap:12px;padding:15px 18px;background:var(--bg)}
+#ticketModalBackdrop .rd-cols{display:grid;grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr);gap:10px}
+#ticketModalBackdrop .rd-panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+#ticketModalBackdrop .rd-panelhead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #e6ebef}
+#ticketModalBackdrop .rd-icon{width:27px;height:27px;display:grid;place-items:center;background:#eaf1f6;color:#35566e;border-radius:5px;flex:none}
+#ticketModalBackdrop .rd-panelhead>h2{flex:1}
+#ticketModalBackdrop .rd-panelbody{padding:11px 12px}
+#ticketModalBackdrop .rd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:0}
+#ticketModalBackdrop .rd-fields>div{min-width:0}
+#ticketModalBackdrop .rd-fields .rd-wide{grid-column:1/-1}
+#ticketModalBackdrop .rd-fields dt{font-size:11px;color:var(--sub);margin:0 0 3px}
+#ticketModalBackdrop .rd-fields dd{margin:0;font-size:13px;font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+#ticketModalBackdrop .rd-transport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#ticketModalBackdrop .rd-transport section{display:grid;align-content:start;gap:7px;min-width:0}
+#ticketModalBackdrop .rd-transport section+section{padding-left:10px;border-left:1px solid var(--line)}
+#ticketModalBackdrop .rd-transport h3{color:var(--blue);margin:0}
+#ticketModalBackdrop .rd-transport dl{display:grid;gap:7px}
+#ticketModalBackdrop .rd-transport .rd-fields dd{font-size:12px}
+#ticketModalBackdrop .rd-count{font-size:11px;color:var(--sub);white-space:nowrap}
+#ticketModalBackdrop .rd-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:11px}
+#ticketModalBackdrop .rd-table th{background:#f1f5f7;color:#526476;padding:8px 7px;text-align:left;font-weight:600;border-bottom:1px solid var(--line);vertical-align:middle;line-height:1.25}
+#ticketModalBackdrop .rd-table td{padding:10px 7px;border-bottom:1px solid #e8edf0;vertical-align:top;overflow-wrap:anywhere;font-size:12px}
+#ticketModalBackdrop .rd-table tbody tr:last-child td{border-bottom:0}
+#ticketModalBackdrop .rd-table :is(td,th):first-child{padding-left:12px}
+#ticketModalBackdrop .rd-table :is(td,th):last-child{padding-right:12px}
+#ticketModalBackdrop .rd-table .rd-qty{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ticketModalBackdrop .rd-table .rd-received{color:#177446}
+#ticketModalBackdrop .rd-table .rd-wait{color:#8a5b16}
+#ticketModalBackdrop .rd-table .rd-ref{color:var(--blue);font-weight:700;white-space:nowrap}
+#ticketModalBackdrop .rd-doc{display:flex;align-items:center;gap:8px;color:var(--blue);justify-content:flex-start;background:#f1f7fa;border:1px solid #e0ebf2;border-radius:5px;padding:7px 8px;width:100%;text-align:left}
+#ticketModalBackdrop .rd-doc span{flex:1;overflow-wrap:anywhere;min-width:0}
+#ticketModalBackdrop .rd-receiptline{display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap}
+#ticketModalBackdrop .rd-receiptinfo{display:flex;gap:8px;align-items:center;min-width:0;flex:1}
+#ticketModalBackdrop .rd-check{display:grid;place-items:center;width:30px;height:30px;border-radius:5px;background:#e7f5eb;color:var(--green);flex:none}
+#ticketModalBackdrop .rd-receiptinfo b{font-size:13px;color:var(--blue)}
+#ticketModalBackdrop .rd-receiptinfo small{display:block;color:var(--sub);font-size:11px}
+#ticketModalBackdrop .rd-receiptlinks{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#ticketModalBackdrop .rd-receiptlinks button{font-size:12px;min-height:32px}
+#ticketModalBackdrop .rd-receiptmeta{margin-top:9px;color:var(--sub);font-size:12px}
+#ticketModalBackdrop .rd-footer{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:13px 18px;background:#fff;border-top:1px solid var(--line);flex-wrap:wrap}
+#ticketModalBackdrop .rd-footerbuttons{display:flex;gap:7px;flex-wrap:wrap}
+#ticketModalBackdrop .rd-message{border-top:1px solid var(--line);padding:8px 18px;background:#f1f7fa;color:var(--blue);font-size:12px}
+#ticketModalBackdrop .rd-reopen{display:block;margin:auto}
+#ticketModalBackdrop [hidden]{display:none!important}
+@media(max-width:620px){ #ticketModalBackdrop .rd-cols{grid-template-columns:1fr}#ticketModalBackdrop .rd-main{padding:10px}#ticketModalBackdrop .rd-header{padding:14px 12px}#ticketModalBackdrop .rd-summary,#ticketModalBackdrop .rd-footer{padding:10px 12px}#ticketModalBackdrop h1{font-size:18px}#ticketModalBackdrop .rd-table{font-size:11px}#ticketModalBackdrop .rd-table td{font-size:11px}#ticketModalBackdrop .rd-table :is(td,th){padding:7px 5px}#ticketModalBackdrop .rd-table thead{display:none}#ticketModalBackdrop .rd-table tbody{display:block}#ticketModalBackdrop .rd-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 12px;border-bottom:1px solid var(--line)}#ticketModalBackdrop .rd-table td{display:block;padding:4px 0!important;border:0!important}#ticketModalBackdrop .rd-table td:before{content:attr(data-label);display:block;color:var(--sub);font-weight:400;font-size:11px;margin-bottom:3px}#ticketModalBackdrop .rd-table td.rd-description{grid-column:1/-1;order:-1}}
+@media(max-width:400px){ #ticketModalBackdrop .rd-transport{grid-template-columns:1fr}#ticketModalBackdrop .rd-transport section+section{padding:9px 0 0;border-left:0;border-top:1px solid var(--line)}#ticketModalBackdrop .rd-footerbuttons{width:100%}#ticketModalBackdrop .rd-footerbuttons button{flex:1}}
+@media(pointer:coarse){ #ticketModalBackdrop button{min-height:44px}}
+#ticketModalBackdrop .rd-window{display:flex;flex-direction:column;max-height:94vh;max-height:94dvh;overflow:hidden}
+#ticketModalBackdrop .rd-main{min-height:0;overflow:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start}
+#ticketModalBackdrop :is(.rd-header,.rd-footer,.rd-summary){flex:none}
+#ticketModalBackdrop .rd-summary{padding-block:10px}
+#ticketModalBackdrop .rd-header{padding-block:13px}
+#ticketModalBackdrop .rd-panelbody:has(>.rd-table){padding:0}
+#ticketModalBackdrop .rd-doc{display:flex;text-decoration:none;margin-bottom:5px}
+#ticketModalBackdrop :is(.rd-note,dd){white-space:pre-wrap;overflow-wrap:anywhere}
+#ticketModalBackdrop .rd-status.rd-done{color:#177446;background:#e7f5eb}
+#ticketModalBackdrop .rd-done:before,#ticketModalBackdrop .rd-out:before,#ticketModalBackdrop .rd-cancelled:before{background:currentColor}
+#ticketModalBackdrop .rd-status.rd-out,#ticketModalBackdrop .rd-chips b{color:#654783;background:#f0eafa}
+#ticketModalBackdrop .rd-status.rd-cancelled{color:#963c3c;background:#fce8e8}
+#ticketModalBackdrop .rd-chips{display:flex;gap:7px;flex-wrap:wrap}
+#ticketModalBackdrop .rd-chips b{border-radius:5px;padding:6px 9px}
+#ticketModalBackdrop .rd-edit{overflow:auto}
+#ticketModalBackdrop .rd-receipt+.rd-receipt{border-top:1px solid #dce3e9;margin-top:12px;padding-top:12px}
+#ticketModalBackdrop .rd-receiptinfo{min-width:min(210px,100%);overflow-wrap:anywhere}
+#ticketModalBackdrop .rd-receiptlinks .generated-links{margin:0!important}
+#ticketModalBackdrop .rd-receiptlinks .file-link{display:inline-flex;align-items:center;gap:5px;margin:0;text-decoration:none;overflow-wrap:anywhere}
+#ticketModalBackdrop .rd-footerbuttons{margin-left:auto}
+#ticketModalBackdrop #ticketModalCloseBottom{order:-2}
+#ticketModalBackdrop #ticketEditBtn{order:-1}
+#ticketModalBackdrop :is(#ticketSaveBtn,#ticketReceptionBtn,#ticketDeliveryBtn,#ticketSortieBtn){order:2}
+html body.gestion-reception-pilot #ticketModalBackdrop :is(button,.file-link){border-radius:6px!important;font-weight:600;box-shadow:none}
+html body.gestion-reception-pilot #ticketModalBackdrop button:not(.rd-close,.rd-danger,.danger,.success,.rd-doc){background:white!important;color:#172a3a!important;border:1px solid #cbd9e2!important}
+html body.gestion-reception-pilot #ticketModalBackdrop #ticketModalClose{background:transparent!important;color:white!important;border-color:#ffffff36!important}
+html body.gestion-reception-pilot #ticketModalBackdrop :is(#ticketReceptionBtn,#ticketDeliveryBtn,#ticketSortieBtn){background:#172e43!important;border-color:#172e43!important;color:white!important}
+#ticketModalBackdrop .rd-footer button svg{margin-right:4px}
+#ticketModalBackdrop .rd-footer button:disabled{opacity:.55}
+#ticketModalBackdrop .rd-table .rd-ref{white-space:normal}
+#ticketModalBackdrop .rd-table{table-layout:fixed}
+#ticketModalBackdrop .rd-table :is(th,td){overflow-wrap:anywhere}
+#ticketModalBackdrop .rd-table th:nth-last-child(4){width:29%}
+#ticketModalBackdrop .rd-table th:nth-last-child(3){width:20%}
+#ticketModalBackdrop .rd-table th:last-child{width:14%}
+@media(max-height:540px){ #ticketModalBackdrop .rd-window{overflow:auto}#ticketModalBackdrop .rd-main{overflow:visible;flex:none}}
+@media(max-width:620px){ #ticketModalBackdrop .rd-footerbuttons{flex:1 1 100%;justify-content:flex-end}#ticketModalBackdrop .rd-header{padding:10px}#ticketModalBackdrop .rd-headicon{display:none}#ticketModalBackdrop .rd-footer{padding:8px}#ticketModalBackdrop .rd-summary{gap:5px}}
+
 </style>
 </head>
 <body class="gestion-reception-pilot">
@@ -350,23 +464,23 @@ html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-
 </div>
 
 <div class="modal-backdrop" id="ticketModalBackdrop" aria-hidden="true">
-  <div class="ticket-modal" role="dialog" aria-modal="true">
-    <div class="ticket-modal-head">
+  <div class="ticket-modal rd-window" role="dialog" aria-labelledby="ticketModalTitle" aria-modal="true">
+    <div class="rd-header"><div class="rd-headergroup"><span class="rd-headicon">{{ ricon('receive') }}</span>
       <div>
-        <div class="ticket-modal-title" id="ticketModalTitle">Demande d'enlèvement</div>
-        <div class="ticket-modal-sub" id="ticketModalSub">-</div>
+        <h1 id="ticketModalTitle"></h1>
+        <p id="ticketModalSub"></p></div>
       </div>
-      <button class="modal-close" id="ticketModalClose" type="button">×</button>
+      <button class="rd-close" aria-label="Fermer" id="ticketModalClose" type="button">{{ ricon('close') }}</button>
     </div>
-    <div class="ticket-modal-body" id="ticketModalBody"></div>
-    <div class="ticket-modal-foot" style="justify-content:space-between;gap:10px">
+    <div class="rd-summary" id="rdSummary"></div><div class="rd-main" id="ticketModalBody"></div>
+    <div class="rd-footer" style="justify-content:space-between;gap:10px">
       <button class="btn danger" id="ticketCancelBtn" type="button">Annuler le ticket</button>
-      <div class="edit-actions">
-        <button class="btn" id="ticketAvisPdfBtn" type="button" style="display:none">Exporter l’avis PDF</button>
-        <button class="btn primary" id="ticketReceptionBtn" type="button" style="display:none">RECEPTION</button>
-        <button class="btn delivery" id="ticketDeliveryBtn" type="button">Bon de réception</button>
-        <button class="btn primary" id="ticketSortiePdfBtn" type="button" style="display:none">Éditer le bon de sortie PDF</button>
-        <button class="btn delivery" id="ticketSortieBtn" type="button" style="display:none">VALIDER LA SORTIE</button>
+      <div class="rd-footerbuttons">
+        <button class="btn" id="ticketAvisPdfBtn" type="button" style="display:none">{{ ricon('download') }} Avis PDF</button>
+        <button class="btn primary" id="ticketReceptionBtn" type="button" style="display:none">{{ ricon('receive') }} Réceptionner</button>
+        <button class="btn delivery" id="ticketDeliveryBtn" type="button">Générer le bon de réception</button>
+        <button class="btn primary" id="ticketSortiePdfBtn" type="button" style="display:none">Bon de sortie PDF</button>
+        <button class="btn delivery" id="ticketSortieBtn" type="button" style="display:none">Valider la sortie</button>
         <button class="btn" id="ticketEditBtn" type="button">Modifier</button>
         <button class="btn success" id="ticketSaveBtn" type="button" style="display:none">Enregistrer</button>
         <button class="btn" id="ticketEditCancelBtn" type="button" style="display:none">Annuler les modifications</button>
@@ -637,9 +751,81 @@ function editControl(key,value,multiline=false){
   if(multiline) return `<textarea class="edit-textarea" data-field="${esc(key)}">${esc(value||'')}</textarea>`;
   return `<input class="edit-input" data-field="${esc(key)}" value="${esc(value||'')}"${key==='date_enlevement'?' placeholder="JJ/MM/AAAA"':''}>`;
 }
+function rdDate(v){
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m?m[3]+'/'+m[2]+'/'+m[1]:val(v);
+}
+function rdPanel(title,icon,content,count=''){
+  return `<section class="rd-panel"><div class="rd-panelhead"><span class="rd-icon">${icon}</span><h2>${esc(title)}</h2><span class="rd-count">${esc(count)}</span></div><div class="rd-panelbody">${content}</div></section>`;
+}
+function rdFields(fields){
+  return '<dl class="rd-fields">'+fields.map(([label,value,wide])=>`<div class="${wide?'rd-wide':''}"><dt>${esc(label)}</dt><dd>${esc(val(value))}</dd></div>`).join('')+'</dl>';
+}
+function rdSummary(t,editing){
+  const out=isSortie(t),arrival=isAvisArrivee(t),a=avisData(t),s=sortieData(t);
+  const rows=out?[]:arrival?(a.items||[]):items(t);
+  const total=rows.reduce((n,i)=>n+plannedQty(i),0);
+  const received=rows.reduce((n,i)=>n+receivedQty(i),0);
+  const done=out?isSortieFinalisee(t):isReceptionFinalisee(t);
+  const partial=!out&&!done&&(received>0||hasValidatedReception(t));
+  const status=isCancelled(t)?'Annulé':out?(done?'Sortie validée':'À sortir'):done?'Réception clôturée':partial?'Réception partielle':'À réceptionner';
+  const info=out?[s.dossier||t.dossier,s.projet||t.expo||t.objet]:arrival?[a.dossier_ref||t.dossier,a.projet||t.expo||t.objet]:[extraction(t).numero_dossier||t.numeroDossier,fieldValue(t,'exhibition')];
+  const subtitle=[usable(info[0])?'Dossier '+info[0]:'',info[1]].filter(usable).join(' · ');
+  const qty=out?(s.esi_ids||[]).length:total;
+  const progress=out?qty+' élément'+(qty===1?'':'s'):total?received+' / '+total+' unité'+(total===1?' reçue':'s reçues'):'';
+  const kind=out?'out':arrival?'arrival':'pickup';
+  const modal=document.getElementById('ticketModalBackdrop');
+  modal.dataset.kind=kind;
+  document.getElementById('ticketModalTitle').textContent=planningTicketType(t)+' · '+(t.id||planningTicketRef(t));
+  document.getElementById('ticketModalSub').textContent=editing?'Gestion Réception · Modification':'Gestion Réception';
+  document.getElementById('rdSummary').innerHTML=`<div class="rd-client"><div><b>${esc(planningClient(t))}</b><p class="rd-muted">${esc(subtitle)}</p></div></div><div class="rd-progress"><span class="rd-status ${isCancelled(t)?'rd-cancelled':done?'rd-done':out?'rd-out':''}">${esc(status)}</span><b>${esc(progress)}</b></div>`;
+  document.getElementById('ticketModalBody').scrollTop=0;
+}
+function rdGoods(t,rows,arrival){
+  const headings=arrival?['Dossier','Projet','Référence / Description','Dimensions (cm)','Poids','Reçu / prévu']:['Référence / Désignation','Dimensions','Reçu / prévu'];
+  const total=rows.reduce((n,i)=>n+plannedQty(i),0);
+  const lines=rows.map(i=>{
+    const ref=i.reference||i.ref,desc=i.description||i.designation;
+    const dims=[i.longueur_cm,i.largeur_cm,i.hauteur_cm];
+    const sizes=dims.some(usable)?dims.map(val).join(' × '):'—';
+    const cells=arrival?[esc(val(avisItemDossier(t,i))),esc(val(avisItemProject(t,i)))]:[];
+    const n=receivedQty(i),q=plannedQty(i);
+    cells.push(`<b class="rd-ref">${esc(val(ref))}</b><br>${esc(val(desc))}`,esc(arrival?sizes:val(i.dimensions)));
+    if(arrival)cells.push(usable(i.poids_kg)?esc(i.poids_kg)+' kg':'—');
+    cells.push(`<span class="rd-qty ${n>=q?'rd-received':'rd-wait'}">${n} / ${q}</span>`);
+    return '<tr>'+cells.map((v,k)=>`<td class="${k===(arrival?2:0)?'rd-description':''}" data-label="${headings[k]}">${v}</td>`).join('')+'</tr>';
+  }).join('');
+  return rdPanel(arrival?'Articles prévus à la réception':'Articles à enlever',`{{ ricon('box') }}`,rows.length?`<table class="rd-table"><thead><tr>${headings.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${lines}</tbody></table>`:'Aucun article renseigné.',total+' unité'+(total===1?'':'s'));
+}
+function rdFiles(t){
+  return (t.files||[]).filter(f=>f&&f.name).map(f=>`<a class="rd-doc" target="_blank" rel="noopener" href="/api/tickets/${encodeURIComponent(t.id)}/download/${encodeURIComponent(f.name)}">{{ ricon('file') }}<span>${esc(f.name)}</span>{{ ricon('download') }}</a>`).join('')||'Aucun document.';
+}
+function rdReceipts(t,receipts,arrival){
+  if(!receipts.length)return '';
+  const names=new Set((t.managerSheets||[]).map(f=>f?.name));
+  const content=receipts.slice().reverse().map(r=>{
+    const ref=String(r.reference||'Réception');
+    const file=(suffix)=>names.has(ref+suffix)?ref+suffix:'';
+    const pdf=arrival?r.bon_reception_filename||file('.pdf'):r.filename||ref+'.pdf';
+    const articles=r.etiquettes_articles_filename||file('_etiquettes_articles.pdf');
+    const packs=r.etiquettes_colis_filename||file('_etiquettes_colis.pdf');
+    const link=(name,label)=>name?`<a class="file-link" target="_blank" rel="noopener" href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(name)}">{{ ricon('download') }} ${esc(label)}</a>`:'';
+    const meta=[r.date_reception?rdDate(r.date_reception):'',r.receptionne_par,r.lieu_stockage].filter(usable).join(' · ');
+    return `<div class="rd-receipt"><div class="rd-receiptline"><div class="rd-receiptinfo"><span class="rd-check">{{ ricon('check') }}</span><div><b>${esc(ref)}</b><small>${esc(meta)}</small></div></div><button type="button" class="rd-danger" data-rd-cancel="${esc(r.reference||'')}">Annuler cette réception</button></div>
+      ${r.colis?.length?'<div class="rd-receiptmeta">Pre-Packing : '+esc(colisDisplayList(r.colis,r.colis_types))+'</div>':''}
+      <div class="rd-receiptlinks">${link(pdf,'Bon de réception PDF')}${reeditionBrControls(t,r)}${link(articles,'Étiquettes articles')}${link(packs,'Étiquettes Pre-Packing')}</div></div>`;
+  }).join('');
+  return rdPanel('Bons de réception générés',`{{ ricon('clipboard') }}`,content,receipts.length+' réception'+(receipts.length>1?'s':''));
+}
+document.getElementById('ticketModalBody').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-rd-cancel]');
+  if(button)cancelSpecificReception(button.dataset.rdCancel);
+});
+
 function renderTicketModal(editing=false){
   if(!openedTicket) return;
   const t=openedTicket, its=items(t);
+  rdSummary(t,editing);
   document.getElementById('ticketAvisPdfBtn').style.display='none';
   document.getElementById('ticketSortiePdfBtn').style.display='none';
   document.getElementById('ticketSaveBtn').disabled=false;
@@ -650,30 +836,14 @@ function renderTicketModal(editing=false){
     const locked=isSortieFinalisee(t)||isCancelled(t);
     if(editing&&!locked){renderSortieEdit(t,s,selected);return;}
 
-    document.getElementById('ticketModalTitle').textContent='Bon de sortie';
-    document.getElementById('ticketModalSub').textContent=`${val(s.dossier||t.dossier)} — ${val(s.client||t.preteur||'')}`;
-    let html=`<div class="detail-grid">
-      <div class="detail-label">N° bon</div><div class="detail-value">${esc(val(t.id))}</div>
-      <div class="detail-label">N° dossier</div><div class="detail-value">${esc(val(s.dossier||t.dossier))}</div>
-      <div class="detail-label">Client</div><div class="detail-value">${esc(val(s.client||t.preteur))}</div>
-      <div class="detail-label">Projet / expo</div><div class="detail-value">${esc(val(s.projet||t.expo||t.objet))}</div>
-      <div class="detail-label">Chargé de projet</div><div class="detail-value">${esc(val(s.charge_projet||t.chargeProjet))}</div>
-      <div class="detail-label">Date de sortie prévue</div><div class="detail-value">${esc(val(sortieDate(t)))}</div>
-      <div class="detail-label">Heure</div><div class="detail-value">${esc(val(s.heure_sortie||t.heureRdv))}</div>
-      <div class="detail-label">Type de sortie</div><div class="detail-value">${esc(val(s.type_sortie))}</div>
-      <div class="detail-label">Destination</div><div class="detail-value">${esc(val(s.destination||t.lieuRdv))}</div>
-      <div class="detail-label">Transporteur</div><div class="detail-value">${esc(val(s.transporteur))}</div>
-      <div class="detail-label">Contact / destinataire</div><div class="detail-value">${esc(val(s.contact_destinataire))}</div>
-      <div class="detail-label">Référence transport / BL</div><div class="detail-value">${esc(val(s.reference_transport))}</div>
-      <div class="detail-label">Notes / instructions</div><div class="detail-value" style="white-space:pre-wrap">${esc(val(s.notes))}</div>
-      <div class="detail-label">Validée par</div><div class="detail-value">${esc(val(s.validee_par))}</div>
-      <div class="detail-label">Sortie réelle</div><div class="detail-value">${esc(val(s.date_sortie_reelle||s.sortie_validee_le))}</div>
-      <div class="detail-label">Statut</div><div class="detail-value">${esc(isSortieFinalisee(t)?'SORTIE VALIDÉE':'À SORTIR')}</div>
-    </div>`;
-    html+=`<div class="section"><div class="section-title">Éléments prévus à la sortie</div>`;
-    if(selected.length){html+=`<div style="display:flex;gap:7px;flex-wrap:wrap">${selected.map(x=>`<span style="background:#ede9fe;color:#5b21b6;border-radius:999px;padding:7px 10px;font-size:12px;font-weight:900">${esc(x)}</span>`).join('')}</div>`;}else html+='<div>Aucun élément renseigné.</div>';
-    html+=`</div>`;
-    if(isSortieFinalisee(t)) html+=`<div class="section" style="background:#f3f4f6;border-color:#d1d5db"><div class="section-title">Sortie terminée</div><div style="font-weight:900;color:#374151">La sortie physique a été validée et les éléments sont passés au statut SORTI dans la Base Articles.</div></div>`;
+    const html='<div class="rd-cols">'+rdPanel('Informations dossier',`{{ ricon('book') }}`,rdFields([
+      ['N° dossier',s.dossier||t.dossier],['Client',s.client||t.preteur],['Projet / Expo',s.projet||t.expo||t.objet],['Chargé de projet',s.charge_projet||t.chargeProjet],
+      ['Sortie prévue',rdDate(sortieDate(t))],['Heure',s.heure_sortie||t.heureRdv],['Type de sortie',s.type_sortie,true]
+    ]))+rdPanel('Destination et transport',`{{ ricon('truck') }}`,rdFields([
+      ['Destination',s.destination||t.lieuRdv,true],['Transporteur',s.transporteur],['Contact / Destinataire',s.contact_destinataire],
+      ['Référence transport / BL',s.reference_transport,true],['Notes / Instructions',s.notes,true]
+    ]))+'</div>'+rdPanel('Éléments prévus à la sortie',`{{ ricon('boxes') }}`,selected.length?'<div class="rd-chips">'+selected.map(id=>'<b>'+esc(id)+'</b>').join('')+'</div>':'Aucun élément renseigné.')+
+      (isSortieFinalisee(t)||s.validee_par||s.date_sortie_reelle?rdPanel('Suivi de la sortie',`{{ ricon('check') }}`,rdFields([['Validée par',s.validee_par],['Sortie réelle',rdDate(s.date_sortie_reelle||s.sortie_validee_le)]])):'');
     document.getElementById('ticketModalBody').innerHTML=html;
     document.getElementById('ticketEditBtn').style.display=locked?'none':'inline-block';
     document.getElementById('ticketSortiePdfBtn').style.display=isCancelled(t)?'none':'inline-block';
@@ -689,101 +859,15 @@ function renderTicketModal(editing=false){
 
   if(isAvisArrivee(t)){
     const a=avisData(t), exp=a.expediteur||{}, tr=a.transporteur||{}, aitems=Array.isArray(a.items)?a.items:[];
-    document.getElementById('ticketModalTitle').textContent="Avis d'arrivée";
-    document.getElementById('ticketModalSub').textContent=`${val(a.client||t.dossier)} — ${val(a.projet||t.expo||t.objet)}`;
-    let html=`<div class="detail-grid">
-      <div class="detail-label">Dossier principal</div><div class="detail-value">${esc(val(a.dossier_ref||t.dossier))}</div>
-      <div class="detail-label">Client</div><div class="detail-value">${esc(val(a.client))}</div>
-      <div class="detail-label">Projet / expo</div><div class="detail-value">${esc(val(a.projet||t.expo||t.objet))}</div>
-      <div class="detail-label">Réception prévue</div><div class="detail-value">${esc(val(a.date_reception_prevue||t.dateEmballage))}</div>
-      <div class="detail-label">Coordinateur</div><div class="detail-value">${esc(val(a.coordinateur||t.chargeProjet))}</div>
-      <div class="detail-label">Expéditeur</div><div class="detail-value">${esc(val(exp.nom))}</div>
-      <div class="detail-label">Adresse expéditeur</div><div class="detail-value">${esc(val(exp.adresse))}</div>
-      <div class="detail-label">Contact expéditeur</div><div class="detail-value">${esc(val(exp.contact))}</div>
-      <div class="detail-label">Transporteur</div><div class="detail-value">${esc(val(tr.nom))}</div>
-      <div class="detail-label">Adresse transporteur</div><div class="detail-value">${esc(val(tr.adresse))}</div>
-      <div class="detail-label">Contact transporteur</div><div class="detail-value">${esc(val(tr.contact))}</div>
-      <div class="detail-label">Référence transporteur</div><div class="detail-value">${esc(val(tr.reference||t.ref))}</div>
-    </div>`;
-    html+=`<div class="section"><div class="section-title">Marchandise</div>`;
-    if(aitems.length){
-      html+=`<div style="overflow-x:auto"><table class="items-table"><thead><tr><th>N° dossier</th><th>Projet / expo</th><th>Qté</th><th>Description</th><th>Référence</th><th>Dimensions</th><th>Poids</th></tr></thead><tbody>`;
-      aitems.forEach(i=>{
-        const dims=[i.longueur_cm,i.largeur_cm,i.hauteur_cm].filter(v=>v!==undefined&&v!==null&&String(v).trim()!=='').join(' x ');
-        html+=`<tr><td>${esc(val(avisItemDossier(t,i)))}</td><td>${esc(val(avisItemProject(t,i)))}</td><td>${esc(val(i.quantite))}</td><td>${esc(val(i.description))}</td><td><strong>${esc(val(i.reference))}</strong></td><td>${esc(val(dims))}</td><td>${esc(val(i.poids_kg))}</td></tr>`;
-      });
-      html+=`</tbody></table></div>`;
-    }else html+=`<div>Aucune marchandise renseignée.</div>`;
-    html+=`</div><div class="section"><div class="section-title">Commentaire</div>${esc(val(a.commentaire||t.commentaire))}</div>`;
-
-    const files=(t.files||[]).filter(f=>f&&f.name);
-    html+=`<div class="section"><div class="section-title">Documents joints</div>${files.length?files.map(f=>`<a class="file-link" target="_blank" href="/api/tickets/${encodeURIComponent(t.id)}/download/${encodeURIComponent(f.name)}">${esc(f.name)}</a>`).join(''):'<div>Aucun document.</div>'}</div>`;
-
     const arrivalAllReceived=aitems.length>0&&aitems.every(i=>receivedQty(i)>=plannedQty(i));
-    if(arrivalAllReceived){
-      html+=`<div class="section" style="background:#f0fdf4;border-color:#bbf7d0">
-        <div class="section-title" style="color:#166534">Réception clôturée</div>
-        <div style="font-weight:900;color:#166534">Tous les articles de cet avis d'arrivée ont été réceptionnés.</div>
-      </div>`;
-    }
-
     const receptionsAvis=(t.receptionsAvisArrivee||[]).filter(r=>!r.annulee);
-    if(receptionsAvis.length){
-      html+=`<div class="section"><div class="section-title">Bons de réception générés</div>`;
-      receptionsAvis.slice().reverse().forEach(r=>{
-        const ref=String(r.reference||'Réception');
-        const expectedBon=`${ref}.pdf`;
-        const expectedArticles=`${ref}_etiquettes_articles.pdf`;
-        const expectedColis=`${ref}_etiquettes_colis.pdf`;
-        const managerNames=(t.managerSheets||[]).map(f=>f&&f.name).filter(Boolean);
-
-        const bonFilename=r.bon_reception_filename||
-          (managerNames.includes(expectedBon)?expectedBon:'');
-        const articlesFilename=r.etiquettes_articles_filename||
-          (managerNames.includes(expectedArticles)?expectedArticles:'');
-        const colisFilename=r.etiquettes_colis_filename||
-          (managerNames.includes(expectedColis)?expectedColis:'');
-
-        html+=`<div style="margin:10px 0 14px">
-          <div>`;
-
-        if(bonFilename){
-          html+=`<a class="file-link" target="_blank"
-            href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(bonFilename)}">
-            <strong>${esc(ref)}</strong>
-          </a>`;
-        }else{
-          html+=`<strong>${esc(ref)}</strong>`;
-        }
-
-        html+=` — ${esc(r.date_reception||'')} — ${esc(r.receptionne_par||'')} — ${esc(r.lieu_stockage||'')} <button class="btn danger" type="button" style="padding:5px 8px;margin-left:8px" onclick="cancelSpecificReception('${esc(r.reference||'')}')">Annuler cette réception</button></div>`;
-
-        if(r.colis&&r.colis.length){
-          html+=`<div class="delivery-meta">Pre-Packing : ${esc(colisDisplayList(r.colis,r.colis_types))}</div>`;
-        }
-
-        html+=reeditionBrControls(t,r);
-        if(articlesFilename||colisFilename){
-          html+=`<div class="generated-links">`;
-          if(articlesFilename){
-            html+=`<a class="file-link" target="_blank"
-              href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(articlesFilename)}">
-              Étiquettes articles
-            </a>`;
-          }
-          if(colisFilename){
-            html+=`<a class="file-link" target="_blank"
-              href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(colisFilename)}">
-              Étiquettes Pre-Packing
-            </a>`;
-          }
-          html+=`</div>`;
-        }
-        html+=`</div>`;
-      });
-      html+=`</div>`;
-    }
-
+    const party=(title,p,extra=[])=>'<section><h3>'+title+'</h3>'+rdFields([['Nom',p.nom,true],['Adresse',p.adresse,true],['Contact',p.contact,true],...extra])+'</section>';
+    const html='<div class="rd-cols">'+rdPanel('Informations dossier',`{{ ricon('book') }}`,rdFields([
+      ['N° dossier principal',a.dossier_ref||t.dossier],['Client',a.client],['Projet / Expo',a.projet||t.expo||t.objet],
+      ['Réception prévue',rdDate(a.date_reception_prevue||t.dateEmballage)],['Coordinateur',a.coordinateur||t.chargeProjet,true]
+    ]))+rdPanel('Expédition et transport',`{{ ricon('truck') }}`,'<div class="rd-transport">'+party('Expéditeur',exp)+party('Transporteur',tr,[['Référence transporteur',tr.reference||t.ref,true]])+'</div>')+'</div>'+
+      rdGoods(t,aitems,true)+'<div class="rd-cols">'+rdPanel('Commentaire',`{{ ricon('chat') }}`,'<p class="rd-note">'+esc(val(a.commentaire||t.commentaire))+'</p>')+
+      rdPanel('Documents joints',`{{ ricon('file') }}`,rdFiles(t))+'</div>'+rdReceipts(t,receptionsAvis,true);
     document.getElementById('ticketModalBody').innerHTML=html;
     document.getElementById('ticketEditBtn').style.display='none';
     document.getElementById('ticketAvisPdfBtn').style.display=isCancelled(t)?'none':'inline-block';
@@ -797,9 +881,6 @@ function renderTicketModal(editing=false){
     return;
   }
 
-  document.getElementById('ticketModalTitle').textContent="Demande d'enlèvement";
-  document.getElementById('ticketModalSub').textContent=`${val(client(t))} — ${val(bonRef(t))}`;
-
   const rows=[
     ['Client','client',false],['Référence du bon','numero_bon',false],
     ['Date enlèvement','date_enlevement',false],
@@ -809,93 +890,20 @@ function renderTicketModal(editing=false){
     ['Notes','notes',true],['Instructions','instructions',true]
   ];
 
-  let html='<div class="detail-grid">';
-  rows.forEach(([label,key,multiline])=>{
-    const value=fieldValue(t,key);
-    html+=`<div class="detail-label">${esc(label)}</div><div class="detail-value">${editing?editControl(key,value,multiline):esc(val(value))}</div>`;
-  });
-  html+=`<div class="detail-label">État de l'analyse</div><div class="detail-value">${esc(val(pick(t,['analysis_status','analyse_status','ocr_status'])))}</div>`;
-  html+=`<div class="detail-label">Erreur d'analyse</div><div class="detail-value">${esc(val(pick(t,['analysis_error','analyse_error','ocr_error'])))}</div></div>`;
-
-  html+=`<div class="section"><div class="section-title">Articles à enlever</div>`;
-  if(its.length){
-    html+=`<table class="items-table"><thead><tr><th>Qté</th><th>Désignation</th><th>Référence</th><th>Dimensions</th></tr></thead><tbody>`;
-    its.forEach((i,index)=>{
-      if(editing){
-        html+=`<tr data-item-index="${index}">
-          <td><input class="edit-input item-field" data-item-field="quantite" value="${esc(i.quantite||i.qty||'')}"></td>
-          <td><input class="edit-input item-field" data-item-field="designation" value="${esc(i.designation||i.description||'')}"></td>
-          <td><input class="edit-input item-field" data-item-field="reference" value="${esc(i.reference||i.ref||'')}"></td>
-          <td><input class="edit-input item-field" data-item-field="dimensions" value="${esc(i.dimensions||'')}"></td>
-        </tr>`;
-      }else{
-        html+=`<tr><td>${esc(val(i.quantite||i.qty))}</td><td>${esc(val(i.designation||i.description))}</td><td><strong>${esc(val(i.reference||i.ref))}</strong></td><td>${esc(val(i.dimensions))}</td></tr>`;
-      }
-    });
-    html+=`</tbody></table>`;
-  }else html+=`<div>Aucun article extrait pour le moment.</div>`;
-  html+=`</div>`;
-
-  const files=(t.files||[]).filter(f=>f&&f.name);
-  html+=`<div class="section"><div class="section-title">Bon d'enlèvement PDF</div>`;
-  html+=files.length?files.map(f=>`<a class="file-link" target="_blank" href="/api/tickets/${encodeURIComponent(t.id)}/download/${encodeURIComponent(f.name)}">${esc(f.name)}</a>`).join(''):`<div>Aucun PDF disponible.</div>`;
-  html+=`</div>`;
-
   const allItemsReceivedForNotice=its.length>0&&its.every(i=>receivedQty(i)>=plannedQty(i));
-  if(allItemsReceivedForNotice){
-    html+=`<div class="section" style="background:#f0fdf4;border-color:#bbf7d0">
-      <div class="section-title" style="color:#166534">Réception clôturée</div>
-      <div style="font-weight:900;color:#166534">Tous les articles ont été réceptionnés.</div>
-    </div>`;
-  }
-
   const bons=(extraction(t).bons_livraison||[]).filter(b=>!b.annulee);
-  if(bons.length){
-    html+=`<div class="section"><div class="section-title">Bons de réception générés</div>`;
-    bons.slice().reverse().forEach(b=>{
-      const filename=b.filename||((b.reference||'')+'.pdf');
-      const href=`/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(filename)}`;
-
-      const expectedArticles=`${b.reference||''}_etiquettes_articles.pdf`;
-      const expectedColis=`${b.reference||''}_etiquettes_colis.pdf`;
-      const managerNames=(t.managerSheets||[]).map(f=>f&&f.name).filter(Boolean);
-
-      const articlesFilename=b.etiquettes_articles_filename||
-        (managerNames.includes(expectedArticles)?expectedArticles:'');
-      const colisFilename=b.etiquettes_colis_filename||
-        (managerNames.includes(expectedColis)?expectedColis:'');
-
-      html+=`<div style="margin:10px 0 14px">
-        <div>
-          <a class="file-link" target="_blank" href="${href}"><strong>${esc(b.reference||filename)}</strong></a>
-          — ${esc(b.date_reception||'')} — ${esc(b.receptionne_par||'')} — ${esc(b.lieu_stockage||'')} <button class="btn danger" type="button" style="padding:5px 8px;margin-left:8px" onclick="cancelSpecificReception('${esc(b.reference||'')}')">Annuler cette réception</button>
-        </div>`;
-
-      if(b.colis&&b.colis.length){
-        html+=`<div class="delivery-meta">Pre-Packing : ${esc(colisDisplayList(b.colis,b.colis_types))}</div>`;
-      }
-      html+=reeditionBrControls(t,b);
-      if(articlesFilename||colisFilename){
-        html+=`<div class="generated-links">`;
-        if(articlesFilename){
-          html+=`<a class="file-link" target="_blank"
-            href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(articlesFilename)}">
-            Étiquettes articles
-          </a>`;
-        }
-        if(colisFilename){
-          html+=`<a class="file-link" target="_blank"
-            href="/api/tickets/${encodeURIComponent(t.id)}/download-sheet/${encodeURIComponent(colisFilename)}">
-            Étiquettes Pre-Packing
-          </a>`;
-        }
-        html+=`</div>`;
-      }
-      html+=`</div>`;
-    });
-    html+=`</div>`;
-  }
-
+  const fields=group=>'<dl class="rd-fields">'+group.map(([label,key,multi])=>{
+    const value=fieldValue(t,key);
+    return `<div class="${multi?'rd-wide':''}"><dt>${esc(label)}</dt><dd>${editing?editControl(key,value,multi):esc(val(key==='date_enlevement'?rdDate(value):value))}</dd></div>`;
+  }).join('')+'</dl>';
+  let html='<div class="rd-cols">'+rdPanel('Informations dossier',`{{ ricon('book') }}`,fields(rows.slice(0,5)))+
+    rdPanel('Trajet et instructions',`{{ ricon('truck') }}`,fields(rows.slice(5)))+'</div>';
+  if(editing&&its.length){
+    const body=its.map((item,index)=>`<tr data-item-index="${index}">${[['quantite',item.quantite||item.qty],['designation',item.designation||item.description],['reference',item.reference||item.ref],['dimensions',item.dimensions]].map(([key,v])=>`<td><input aria-label="${key}" class="edit-input item-field" data-item-field="${key}" value="${esc(v||'')}"></td>`).join('')}</tr>`).join('');
+    html+=rdPanel('Articles à enlever',`{{ ricon('box') }}`,'<div class="rd-edit"><table class="items-table"><thead><tr><th>Qté</th><th>Désignation</th><th>Référence</th><th>Dimensions</th></tr></thead><tbody>'+body+'</tbody></table></div>');
+  }else html+=rdGoods(t,its,false);
+  html+='<div class="rd-cols">'+rdPanel("Bon d’enlèvement PDF",`{{ ricon('file') }}`,rdFiles(t))+
+    rdPanel('Analyse du document',`{{ ricon('clipboard') }}`,rdFields([["État de l’analyse",pick(t,['analysis_status','analyse_status','ocr_status']),true],["Erreur d’analyse",pick(t,['analysis_error','analyse_error','ocr_error']),true]]))+'</div>'+rdReceipts(t,bons,false);
   document.getElementById('ticketModalBody').innerHTML=html;
   const allItemsReceived=its.length>0&&its.every(i=>receivedQty(i)>=plannedQty(i));
   document.getElementById('ticketReceptionBtn').style.display='none';
