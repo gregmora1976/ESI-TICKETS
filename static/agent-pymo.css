@@ -422,3 +422,46 @@ body.pymo-home>main.wrap{padding:0;max-width:1450px;width:100%;margin:auto}
  .pymo-home .pymo-dash-brand-name{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.pymo-home .pymo-dash-tile{transition:none}}
+
+/* Isolation du pilote : le serveur n'injecte plus les thèmes visuels globaux
+   pour l'accueil marqué. La barre fonctionnelle ESI conserve ses liens et sa
+   session ; elle est intégrée au bandeau marine, jamais masquée en bloc. */
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]{
+  padding-top:0!important;
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
+  position:static!important;inset:auto!important;z-index:auto;display:flex!important;
+  min-height:44px;background:transparent!important;color:#fff!important;
+  border:0!important;border-radius:0!important;box-shadow:none;padding:0;gap:7px;
+  margin:0;flex-wrap:wrap;font-size:13px;
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell .esi-shell-role{
+  display:none; /* Le même rôle est déjà affiché dans l'identité utilisateur. */
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell a,
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell button{
+  min-height:44px;min-width:44px;background:transparent!important;color:#fff!important;
+  border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;
+  font-size:13px!important;font-weight:600!important;
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell a:hover,
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell button:hover{
+  background:#ffffff18!important;
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell .esi-shell-expired{
+  background:#fff3d2!important;color:#854d0e!important;
+}
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell-logout{
+  margin:0!important;
+}
+.pymo-home #pymo-dash-shell-slot:empty{display:none}
+@media(max-width:850px){
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
+    flex-wrap:wrap;margin-left:auto;
+  }
+}
+@media(max-width:660px){
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
+    flex-basis:100%;justify-content:flex-end;
+  }
+}
