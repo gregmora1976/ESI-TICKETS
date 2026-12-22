@@ -423,45 +423,116 @@ body.pymo-home>main.wrap{padding:0;max-width:1450px;width:100%;margin:auto}
 }
 @media(prefers-reduced-motion:reduce){.pymo-home .pymo-dash-tile{transition:none}}
 
-/* Isolation du pilote : le serveur n'injecte plus les thèmes visuels globaux
-   pour l'accueil marqué. La barre fonctionnelle ESI conserve ses liens et sa
-   session ; elle est intégrée au bandeau marine, jamais masquée en bloc. */
+/* Correctif visuel de l'accueil pilote uniquement.
+   Le serveur injecte les thèmes communs après cette feuille : les exceptions
+   sont donc ancrées au marqueur et aux identifiants du seul accueil Agent PYMO.
+   Les thèmes, la navigation et les feuilles des autres pages restent intacts. */
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"]{
+  background:#f3f5f7!important;color:#172a3a!important;font:15px/1.45 Arial,Helvetica,sans-serif!important;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"]>main.wrap{
+  padding:0!important;max-width:1450px;width:100%;margin:0 auto;
+}
+/* Le double ancrage identique est volontaire : la règle globale de contour
+   porte des sélecteurs ID et !important. Ne la neutraliser que sur cet en-tête. */
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header#pymo-dashboard-header{
+  background:#172e43!important;background-color:#172e43!important;color:#fff!important;
+  border:0!important;border-radius:0!important;outline:none!important;box-shadow:none;
+  padding:10px 24px;gap:14px;min-height:62px;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header .pymo-dash-logo img{
+  width:60px!important;height:35px!important;max-width:60px!important;object-fit:contain;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header .pymo-dash-nav a,
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header .pymo-dash-logout{
+  color:#fff!important;background:transparent!important;border-radius:6px!important;
+  min-height:44px;font-size:13px;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header .pymo-dash-nav a:hover,
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header .pymo-dash-logout:hover{
+  background:#ffffff18!important;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard .pymo-dash-task-button{
+  border-radius:6px!important;background:#fff!important;color:#177446!important;border-color:#a9cab7!important;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard .pymo-dash-task-button:hover:not(:disabled){
+  background:#e6f4eb!important;
+}
+/* Les sections sont nommées pour ne pas appartenir à la vieille famille
+   section:not([class]). Pas de liseré/arrondi sur leur conteneur de disposition. */
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard#pymo-dashboard .pymo-dash-section{
+  border:0!important;outline:none!important;border-radius:0!important;box-shadow:none;background:transparent;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard .pymo-dash-section-head{
+  margin-bottom:10px;
+}
+html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard .pymo-dash-refresh{
+  border-radius:6px!important;background:#fff!important;color:#172e43!important;border-color:#dce3e9!important;
+}
+/* Conserver la barre de navigation fonctionnelle, ses liens, même CSRF et
+   gestion de session. Le thème pilote en change uniquement la présentation.
+   Sur grand écran elle rejoint visuellement le bandeau ; sur écran étroit,
+   elle reste une ligne compacte au-dessus du bandeau, sans chevauchement. */
 html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]{
   padding-top:0!important;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
-  position:static!important;inset:auto!important;z-index:auto;display:flex!important;
-  min-height:44px;background:transparent!important;color:#fff!important;
-  border:0!important;border-radius:0!important;box-shadow:none;padding:0;gap:7px;
-  margin:0;flex-wrap:wrap;font-size:13px;
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell#esi-shell{
+  position:relative!important;inset:auto!important;display:flex!important;min-height:44px;
+  max-width:1450px;margin:0 auto;padding:5px 24px;justify-content:flex-end;
+  background:#172e43!important;color:#fff!important;border:0!important;
+  border-radius:0!important;box-shadow:none;gap:7px;z-index:1;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell .esi-shell-role{
-  display:none; /* Le même rôle est déjà affiché dans l'identité utilisateur. */
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell .esi-shell-role{
+  display:none;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell a,
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell button{
-  min-height:44px;min-width:44px;background:transparent!important;color:#fff!important;
-  border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;
-  font-size:13px!important;font-weight:600!important;
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell a,
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell button{
+  min-height:44px;background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;
+  border-radius:6px!important;padding:8px 10px!important;font-size:13px!important;font-weight:600!important;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell a:hover,
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell button:hover{
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell a:hover,
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell button:hover{
   background:#ffffff18!important;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell .esi-shell-expired{
+html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell .esi-shell-expired{
   background:#fff3d2!important;color:#854d0e!important;
 }
-html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell-logout{
-  margin:0!important;
+@media(min-width:1050px){
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]{
+    display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]>main.wrap{
+    grid-column:1;grid-row:1;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell#esi-shell{
+    grid-column:1;grid-row:1;justify-self:end;align-self:start;width:auto;
+    padding:9px 24px;margin:0 max(0px,calc((100vw - 1450px)/2)) 0 0;background:transparent!important;
+    max-width:360px;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header#pymo-dashboard-header{
+    min-height:62px;padding-right:365px;
+  }
+  /* Si une session expire, le message reste visible, sans recouvrir l'identité. */
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]:has(#esi-shell-expired){
+    display:block;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]:has(#esi-shell-expired) #esi-shell#esi-shell{
+    position:relative!important;margin:0 auto;max-width:1450px;background:#172e43!important;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"]:has(#esi-shell-expired) #pymo-dashboard-header#pymo-dashboard-header{
+    padding-right:24px;
+  }
 }
-.pymo-home #pymo-dash-shell-slot:empty{display:none}
 @media(max-width:850px){
-  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
-    flex-wrap:wrap;margin-left:auto;
+  html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header#pymo-dashboard-header{
+    padding:10px 20px;gap:10px;
   }
 }
 @media(max-width:660px){
-  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home #esi-shell{
-    flex-basis:100%;justify-content:flex-end;
+  html body.pymo-home[data-esi-visual-pilot="agent-pymo"] #pymo-dashboard-header#pymo-dashboard-header{
+    padding:10px 15px;gap:8px;
+  }
+  html[data-esi-shell][data-esi-page="/agent-pymo"] body.pymo-home[data-esi-visual-pilot="agent-pymo"] #esi-shell#esi-shell{
+    padding:5px 15px;flex-wrap:wrap;
   }
 }
