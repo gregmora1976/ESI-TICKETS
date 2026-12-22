@@ -141,3 +141,28 @@ a.receipt-card:hover{background:#edf7fd;border-color:#a2cde6}
 .arrival-doc-links{display:flex;gap:8px;flex-wrap:wrap}
 .arrival-doc{flex-wrap:wrap}
 @media(max-width:600px){.arrival-receive-fields{grid-template-columns:1fr 1fr}.arrival-receive-fields label:nth-child(2){grid-column:span 2;grid-row:2}.arrival-doc-links{width:100%}#arrival-plan .receipt-card select{max-width:none}}
+
+/* ESI-TICKETS — ergonomie Agent PYMO : priorité aux opérations sur tablette. */
+.hero,.panel,.tile,.receipt-card,.arrival-receive-row{border-left:4px solid var(--ink)}
+.hero .home-link{background:var(--ink);border-color:var(--ink);color:#fff}
+.hero .user strong{overflow-wrap:anywhere}
+.hero .quiet,.task-next,.tile,.receipt-card{min-height:48px}
+.pymo-home .panel-head{background:#f4f6f8}
+.pymo-home .event-item{color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
+.pymo-home .event-date{flex-shrink:0}
+.pymo-home .event>.badge{white-space:normal;text-align:center;flex-shrink:0;max-width:95px}
+.pymo-home .events,.pymo-home .tasks{max-height: none;overflow:visible}
+.pymo-home .tiles{gap:10px}
+.pymo-home .tile{min-height:84px;display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:2px;text-align:left;align-content:center;justify-content:stretch;padding:13px}
+.pymo-home .tile-icon{grid-row:1/3;width:42px;height:42px;font-size:26px}
+.pymo-home .tile strong,.pymo-home .tile small{grid-column:2;overflow-wrap:anywhere}
+.pymo-home .tile small{line-height:1.35}
+.task-history{border-top:1px solid var(--line);background:#f4f6f8}
+.task-history summary{cursor:pointer;padding:14px 16px;font-weight:700;color:var(--ink);min-height:48px}
+.task-history .tasks{max-height:320px;overflow:auto;background:white}
+.admin-tools{display:flex;justify-content:flex-end;margin-top:18px}
+.receipt-item-preview{padding-top:5px;border-top:1px solid var(--line)}
+.receipt-item-preview strong{color:var(--ink)}
+@media(min-width:700px){.pymo-home .events{max-height:360px;overflow-y:auto}.pymo-home .tasks{max-height:420px;overflow-y:auto}}
+@media(max-width:699px){.pymo-home .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pymo-home .event{align-items:flex-start}.pymo-home .event-body{min-width:0}.pymo-home .event>.badge{max-width:86px}.pymo-home .tile{padding:10px;column-gap:8px;grid-template-columns:32px minmax(0,1fr)}.pymo-home .tile-icon{width:32px;height:36px;font-size:24px}}
+@media(max-width:380px){.pymo-home .tiles{grid-template-columns:1fr}.pymo-home .event{display:grid;grid-template-columns:72px minmax(0,1fr)}.pymo-home .event>.badge{grid-column:2;max-width:none;justify-self:start}}
