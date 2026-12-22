@@ -161,54 +161,228 @@
     .caisse-circuit-tabs input:checked + span{background:var(--blue);border-color:var(--blue);color:#fff}
     .caisse-circuit-tabs input:focus-visible + span{outline:2px solid var(--blue-dark);outline-offset:3px}
 </style>
+<style id="demandeur-pilot-style">
+/* Espace Demandeur — charte Agent PYMO.
+   CSS exclusivement ancré au gabarit Demandeur. Les styles transversaux
+   sont chargés après ce fichier : priorité locale explicite, sans les modifier. */
+@media screen {
+html body.demandeur-pilot[data-esi-visual-pilot="demandeur"] {
+  --d-navy:#172e43;--d-ink:#172a3a;--d-blue:#075e8a;--d-muted:#546677;
+  --d-line:#dce3e9;--d-field:#f8fafb;--d-bg:#f3f5f7;--d-green:#177446;
+  background:var(--d-bg)!important;color:var(--d-ink)!important;font:14px/1.45 Arial,Helvetica,sans-serif!important;
+}
+html body.demandeur-pilot:has(#demandeur-header #esi-shell) {padding-top:0!important}
+html body.demandeur-pilot #demandeur-app {max-width:1450px;width:100%;margin:0 auto;padding:0!important}
+html body.demandeur-pilot #demandeur-app .d-shell {min-width:0;background:transparent}
+html body.demandeur-pilot #demandeur-header {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:var(--d-navy)!important;color:#fff!important;padding:10px 24px;min-height:62px;
+}
+#demandeur-app .d-icon {width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+#demandeur-app .d-brand {display:flex;align-items:center;gap:12px;min-width:0;font-size:13px;letter-spacing:.065em;white-space:nowrap}
+#demandeur-app .d-logo {background:#fff;border-radius:4px;padding:3px 6px;display:flex;align-items:center}
+#demandeur-app .d-logo img {width:60px!important;height:35px!important;object-fit:contain;display:block}
+#demandeur-app .d-divider {height:28px;width:1px;background:#ffffff35}
+#demandeur-app .esi-header-session {display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-left:auto;max-width:100%;width:auto;min-width:0;flex-wrap:wrap}
+#demandeur-app .d-account {min-width:0;overflow-wrap:anywhere;line-height:1.35}
+#demandeur-app .d-account strong {display:block;font-size:13px;color:#fff}
+#demandeur-app .d-account small {display:block;color:#c1d0dd;font-size:11px}
+#demandeur-app .d-avatar {width:34px;height:34px;display:grid;place-items:center;border:1px solid #ffffff24;background:#ffffff17;border-radius:50%}
+#demandeur-app .d-account ~ #esiUserEmail {display:none!important}
+#demandeur-app #esiUserEmail {background:transparent;color:#fff;padding:0;border:0}
+html body.demandeur-pilot #demandeur-header #esi-shell {
+  position:relative!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-end;
+  flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%;background:transparent!important;
+  color:#fff!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none;z-index:auto;
+}
+html body.demandeur-pilot #demandeur-header:has(.d-account) #esi-shell .esi-shell-role {display:none}
+html body.demandeur-pilot #demandeur-header #esi-shell :is(a,button),
+html body.demandeur-pilot #demandeur-header #esiLogout {
+  background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;
+  border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important;
+}
+html body.demandeur-pilot #demandeur-header #esi-shell .esi-shell-expired {background:#fff3d2!important;color:#854d0e!important;white-space:normal}
+html body.demandeur-pilot #demandeur-header #esi-shell :is(a,button):hover {background:#ffffff18!important}
+#demandeur-app .content {padding:22px 24px 30px;display:grid;gap:20px;min-width:0;background:transparent}
+#demandeur-app .d-page-heading h1 {font-size:27px;font-weight:700;letter-spacing:-.7px;line-height:1.25;color:var(--d-ink)}
+#demandeur-app .d-page-heading p {font-size:12px;margin-top:3px;color:var(--d-muted)}
+html body.demandeur-pilot #demandeur-app .d-top-actions {
+  display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:18px;
+  padding:0;border:0!important;outline:0!important;border-radius:0!important;background:transparent!important;box-shadow:none;
+}
+#demandeur-app .d-top-actions > div {min-width:0}
+#demandeur-app .d-top-actions .section-title {color:var(--d-ink)!important;font-size:16px;line-height:1.35;margin-bottom:9px!important}
+#demandeur-app .esi-gestion-block {min-width:0;padding:0;border:0}
+#demandeur-app .ticket-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#demandeur-app .ticket-tab-row {display:contents}
+html body.demandeur-pilot #demandeur-app .ticket-tabs .tab {
+  min-width:0;min-height:62px;padding:9px 10px;display:grid;grid-template-columns:1fr auto;align-content:space-between;
+  gap:5px;text-align:left;background:#fff!important;color:var(--d-ink)!important;border:1px solid var(--d-line)!important;
+  border-radius:8px!important;box-shadow:none;font-size:13px;font-weight:600;white-space:normal;line-height:1.2;
+}
+#demandeur-app .ticket-tabs .tab[style*="display:none"],#demandeur-app .ticket-tabs .tab[style*="display: none"] {display:none!important}
+#demandeur-app .ticket-tabs .tab span {grid-column:1/-1;overflow-wrap:anywhere}
+#demandeur-app .ticket-tabs .tab .d-icon:first-child {color:#42667f}
+#demandeur-app .ticket-tabs .tab .d-icon:nth-child(2) {color:#8b9aa6;width:13px;height:13px}
+html body.demandeur-pilot #demandeur-app .ticket-tabs .tab.active {background:var(--d-navy)!important;color:#fff!important;border-color:var(--d-navy)!important}
+#demandeur-app .ticket-tabs .tab.active .d-icon {color:#e1edf6}
+#demandeur-app .catalogue-shortcuts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;width:100%;align-items:stretch}
+html body.demandeur-pilot #demandeur-app .catalogue-shortcuts > .btn {
+ min-width:0;min-height:40px;width:100%;padding:8px 9px;margin:0;align-items:center;gap:8px;
+ text-align:left!important;font-size:12px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+ background:#fff!important;color:var(--d-ink)!important;border:1px solid var(--d-line)!important;border-radius:7px!important;box-shadow:none;
+}
+html body.demandeur-pilot #demandeur-app .catalogue-shortcuts > .btn:not([style*="display:none"]):not([style*="display: none"]) {display:flex!important}
+#demandeur-app .catalogue-shortcuts > .btn .d-icon:first-child {color:#42667f}
+#demandeur-app .catalogue-shortcuts > .btn .d-icon:last-child {width:13px;height:13px;margin-left:auto;color:#8b9aa6}
+html body.demandeur-pilot #demandeur-app :is(.ticket-tabs .tab:not(.active),.catalogue-shortcuts > .btn):hover {background:#edf3f7!important;border-color:#acc1d1!important}
+#demandeur-app #mainLayout {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:18px;align-items:start}
+#demandeur-app #mainLayout.single-column {grid-template-columns:minmax(0,1fr)}
+#demandeur-app #mainLayout > div {min-width:0}
+html body.demandeur-pilot #demandeur-app #mainLayout > div > form.card,
+html body.demandeur-pilot #demandeur-app #ticketTrackingPanel {
+ background:#fff!important;border:1px solid var(--d-line)!important;border-radius:9px!important;outline:none!important;box-shadow:none!important;
+ min-width:0;padding:16px;
+}
+html body.demandeur-pilot #demandeur-app #ticketTrackingPanel {padding:0;overflow:hidden}
+#demandeur-app .d-form-head {display:flex;align-items:center;gap:10px;min-width:0;padding:15px 16px;min-height:60px;margin:-16px -16px 15px;border-bottom:1px solid var(--d-line)}
+#demandeur-app .d-form-head h2 {font-size:16px;font-weight:700;color:var(--d-ink);line-height:1.3}
+#demandeur-app .d-form-head p {font-size:12px;color:var(--d-muted);margin-top:2px}
+#demandeur-app .d-panel-icon {width:33px;height:33px;border-radius:6px;background:#edf3f7;color:#41647c;display:grid;place-items:center;flex-shrink:0}
+#demandeur-app .d-field-title {font-size:13px;font-weight:700;color:var(--d-ink);padding-top:12px;border-top:1px solid #e7ecef;margin:0 0 9px}
+#demandeur-app .grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#demandeur-app .grid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+#demandeur-app .field {gap:4px;min-width:0}
+#demandeur-app .field > label {font-size:12px;font-weight:600;color:#31495b}
+html body.demandeur-pilot #demandeur-app :is(.input,.textarea,.search):not(:disabled):not([readonly]):not([type=hidden]) {
+ width:100%;min-width:0;background:var(--d-field)!important;border:1px solid #d5dfe6!important;border-radius:6px!important;
+ color:var(--d-ink)!important;min-height:36px;padding:7px 9px;font-size:13px;line-height:1.35;
+}
+#demandeur-app .textarea {min-height:60px;resize:vertical}
+#demandeur-app .caisse-circuit-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#demandeur-app .caisse-circuit-tabs span {border:1px solid var(--d-line);border-radius:6px;background:#fff;color:var(--d-ink);font-size:12px;padding:8px;min-height:40px}
+#demandeur-app .caisse-circuit-tabs input:checked + span {background:#e8f1f7;border-color:#6e91ac;color:var(--d-navy)}
+html body.demandeur-pilot #demandeur-app .drop {padding:0;border:0!important;background:transparent;outline:none!important;border-radius:0!important;gap:7px}
+#demandeur-app .drop > .section-title {font-size:13px;color:var(--d-ink)}
+html body.demandeur-pilot #demandeur-app .drop-inner {background:#f7fafc;border:1px dashed #b6c8d6!important;outline:none!important;border-radius:7px!important;padding:11px;min-height:66px}
+html body.demandeur-pilot #demandeur-app .drop.dragover .drop-inner {background:#e8f1f7;border-color:var(--d-blue)!important}
+#demandeur-app .drop-inner > div:first-of-type {font-size:13px!important}
+#demandeur-app .drop-inner .sub {font-size:12px;margin-top:4px}
+#demandeur-app .drop-inner .actions {margin-top:8px!important}
+#demandeur-app .drop-inner .files {margin-top:8px!important}
+#demandeur-app .drop-inner .files:empty {display:none}
+#demandeur-app #packing-article-picker {justify-self:start}
+#demandeur-app #packing-article-summary:empty {display:none}
+#demandeur-app #form-caisse .field:has(#caisse-commentaire) {margin-top:12px}
+html body.demandeur-pilot #demandeur-app .btn {border-radius:6px!important;min-height:38px;padding:8px 11px;font-size:12px;line-height:1.25;white-space:normal}
+html body.demandeur-pilot #demandeur-app .btn.secondary:not(.esi-nav-close):not(.esi-nav-back) {background:#fff!important;border:1px solid #cbd9e2!important;color:var(--d-ink)!important}
+html body.demandeur-pilot #demandeur-app :is(#sendCaisse,#sendDevis,#sendAllerVoir,#sendEnlevement,#sendAvisArrivee) {
+ background:var(--d-green)!important;color:#fff!important;border:1px solid var(--d-green)!important;min-height:42px;padding:10px 15px;
+}
+#demandeur-app .d-tracking-head {margin:0;flex-wrap:wrap}
+#demandeur-app .d-tracking-head > div {flex:1;min-width:100px}
+#demandeur-app .d-tracking-head #refreshDone {margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+#demandeur-app .d-search-row {padding:12px 14px;border-bottom:1px solid var(--d-line)}
+#demandeur-app .d-search {display:flex;align-items:center;gap:7px;background:var(--d-field);border:1px solid #d5dfe6;border-radius:6px;padding:0 9px;color:#64798b}
+html body.demandeur-pilot #demandeur-app .d-search #doneSearch {border:0!important;background:transparent!important;padding-inline:0;margin:0!important;max-width:none!important}
+#demandeur-app #doneList {display:grid;grid-template-columns:minmax(0,1fr);max-height:760px;overflow:auto;gap:0}
+html body.demandeur-pilot #demandeur-app #doneList .ticket-item {
+ background:#fff!important;border:0!important;border-bottom:1px solid #e7ecef!important;border-radius:0!important;outline:none!important;box-shadow:none;
+ padding:13px 15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;min-width:0;overflow-wrap:anywhere;
+}
+html body.demandeur-pilot #demandeur-app #doneList .ticket-item:hover {background:#f7fafc!important}
+#demandeur-app #doneList .ticket-item > .row {grid-column:1/-1;gap:9px;flex-wrap:wrap;margin-bottom:3px}
+#demandeur-app #doneList .ticket-item > .done-actions {grid-column:1/-1;margin-top:2px}
+#demandeur-app #doneList .done-title {font-size:14px;color:var(--d-blue);line-height:1.3}
+#demandeur-app #doneList .done-line {font-size:12px;line-height:1.35;color:var(--d-muted)}
+#demandeur-app #doneList .done-line strong {color:var(--d-ink)}
+#demandeur-app #doneList .badge {font-size:11px;border-radius:4px;padding:4px 7px;white-space:normal}
+html body.demandeur-pilot #demandeur-app #doneList .file-btn {font-size:12px;border-radius:6px!important;padding:6px 8px;max-width:100%;overflow-wrap:anywhere}
+#demandeur-app #doneList .empty {margin:12px 14px}
+html body.demandeur-pilot #demandeur-app #doneList .ticket-item:focus-visible {outline:2px solid #087db3!important;outline-offset:-2px}
+#demandeur-app .arrival-table-wrap {max-width:100%;overflow-x:auto}
+#demandeur-app .arrival-table .input {min-width:76px}
+#demandeur-app :is(button,a,input,select,textarea,.ticket-item):focus-visible {outline:2px solid #087db3!important;outline-offset:2px}
+@media(max-width:850px) {
+ #demandeur-app .content {padding:18px;gap:18px}
+ html body.demandeur-pilot #demandeur-header {padding:10px 18px}
+ html body.demandeur-pilot #demandeur-app .d-top-actions,#demandeur-app #mainLayout {gap:12px}
+ #demandeur-app .esi-header-session {width:auto}
+}
+@media(max-width:690px) {
+ #demandeur-app .content {padding:15px}
+ html body.demandeur-pilot #demandeur-header {padding:10px 15px}
+ html body.demandeur-pilot #demandeur-app .d-top-actions,#demandeur-app #mainLayout {grid-template-columns:minmax(0,1fr)}
+ html body.demandeur-pilot #demandeur-header #esi-shell {justify-content:flex-start;width:100%}
+ #demandeur-app .d-page-heading h1 {font-size:24px}
+}
+@media(max-width:390px) {
+ #demandeur-app .ticket-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #demandeur-app .d-avatar {display:none}
+ #demandeur-app .grid {grid-template-columns:minmax(0,1fr)}
+ #demandeur-app .grid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #demandeur-app #doneList .ticket-item {grid-template-columns:minmax(0,1fr)}
+}
+@media(pointer:coarse) {
+ html body.demandeur-pilot #demandeur-app :is(.catalogue-shortcuts > .btn,.btn,.caisse-circuit-tabs span,.choice) {min-height:44px}
+ html body.demandeur-pilot #demandeur-app :is(.input,.textarea,.search) {min-height:44px;font-size:16px}
+}
+}
+</style>
 </head>
-<body>
-  <div class="wrap">
-    <div class="hero">
-      <div class="hero-top">
-        <img class="logo" src="/static/logo.png" alt="ESI">
-        <div>
-          <div class="eyebrow">ESI Tickets</div>
-          <h1>DEMANDE DE TICKETS</h1>
-          
-        </div>
+<body class="demandeur-pilot" data-esi-visual-pilot="demandeur">
+{% macro icon(name) -%}<svg class="d-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{% if name=='user' %}<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>{% elif name=='home' %}<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>{% elif name=='logout' %}<path d="M10 17l5-5-5-5m5 5H3m11-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>{% elif name=='calendar' %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/>{% elif name=='refresh' %}<path d="M20 7v5h-5M4 17v-5h5m-4.1-1a7 7 0 0 1 12-4L20 12M4 12l3.1 5a7 7 0 0 0 12-4"/>{% elif name=='arrival' %}<path d="M4 10l8 4 8-4v9l-8 4-8-4zM4 10l-2-5 10 4 10-4-2 5M12 14v9M4 5l8-4 8 4"/>{% elif name=='truck' %}<path d="M2 5h13v13H2zM15 10h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>{% elif name=='receive' %}<path d="M5 10l7-4 7 4v10l-7 4-7-4zM5 10l7 4 7-4M12 14v9M12 1v6m-3-3 3 3 3-3"/>{% elif name=='exit' %}<path d="M4 4h10v16H4zm10 8h7m-3-3 3 3-3 3"/>{% elif name=='clipboard' %}<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="m8 14 3 3 5-6"/>{% elif name=='box' %}<path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5"/>{% elif name=='boxes' %}<path d="m2 12 5-3 5 3v7l-5 3-5-3zm10 0 5-3 5 3v7l-5 3-5-3M7 9V5l5-3 5 3v4M2 12l5 3 5-3 5 3 5-3M7 15v7m10-7v7"/>{% elif name=='warehouse' %}<path d="m3 9 9-6 9 6v12H3zm4 12v-8h10v8M7 17h10"/>{% elif name=='columns' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/>{% elif name=='list' %}<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M8 11h8m-8 4h8m-8 3h5"/>{% elif name=='file' %}<path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/>{% elif name=='search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>{% elif name=='upload' %}<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>{% elif name=='settings' %}<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>{% elif name=='pin' %}<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>{% elif name=='chevron' %}<path d="m9 6 6 6-6 6"/>{% elif name=='arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>{% endif %}</svg>{%- endmacro %}
+{% macro date_label(value) %}{% if value %}{{value[8:10]}}/{{value[5:7]}}/{{value[:4]}}{% else %}Non planifié{% endif %}{% endmacro %}
+  <div class="wrap" id="demandeur-app">
+    <div class="d-shell">
+      <header id="demandeur-header">
+        <div class="d-brand"><span class="d-logo"><img src="/static/logo.png" alt="ESI"></span><span class="d-divider" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
         <div class="esi-header-session" aria-label="Utilisateur connecté">
+          {% if g.esi_user %}
+          <span class="d-avatar">{{icon('user')}}</span>
+          <div class="d-account"><strong>{{ ((g.esi_user.prenom or '') ~ ' ' ~ (g.esi_user.nom or ''))|trim or g.esi_user.email }}</strong><small>{{ 'Administrateur' if g.esi_user.profil == 'ADMIN' else g.esi_user.profil|replace('_',' ')|title }}</small></div>
+          {% endif %}
           <span class="esi-header-email" id="esiUserEmail"></span>
-          <button class="btn secondary" id="esiLogout" type="button" style="display:none">DÉCONNEXION</button>
+          <button class="btn secondary" id="esiLogout" type="button" style="display:none">{{icon('logout')}} Déconnexion</button>
         </div>
-      </div>
-
+      </header>
+      <script>
+      // Déplace uniquement la navigation existante : mêmes liens, CSRF, état de session.
+      (()=>{const nav=document.getElementById('esi-shell');const header=document.getElementById('demandeur-header');if(nav&&header)header.appendChild(nav);})();
+      </script>
       <div class="content">
-        <div class="card top-actions">
+        <div class="d-page-heading"><h1>Espace Demandeur</h1><p id="demandeur-date"></p></div>
+        <script>document.getElementById('demandeur-date').textContent=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Paris'}).format(new Date());</script>
+        <div class="top-actions d-top-actions">
           <div>
-            <div class="section-title" style="margin-bottom:6px">DEMANDE TICKET</div>
+            <div class="section-title" style="margin-bottom:6px">Créer une demande</div>
             <div class="tabs ticket-tabs">
               <div class="ticket-tab-row">
-                <button class="tab active" id="tab-caisse" type="button">CAISSE</button>
-                <button class="tab" id="tab-devis" type="button">DEVIS</button>
-                <button class="tab" id="tab-aller-voir" type="button">ALLER VOIR</button>
+                <button class="tab active" id="tab-caisse" type="button" aria-pressed="true">{{icon('box')}}{{icon('chevron')}}<span>Caisse</span></button>
+                <button class="tab" id="tab-devis" type="button" aria-pressed="false">{{icon('file')}}{{icon('chevron')}}<span>Devis</span></button>
+                <button class="tab" id="tab-aller-voir" type="button" aria-pressed="false">{{icon('pin')}}{{icon('chevron')}}<span>Aller voir</span></button>
               </div>
               <div class="ticket-tab-row">
-                <button class="tab" id="tab-enlevement" type="button">BON SORTIE</button>
-                <button class="tab" id="tab-avis-arrivee" type="button">RECEPTION</button>
-                <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="tab" id="tab-mise-en-caisse" type="button">COLISAGE</button>
+                <button class="tab" id="tab-enlevement" type="button" aria-pressed="false">{{icon('exit')}}{{icon('chevron')}}<span>Bon de sortie</span></button>
+                <button class="tab" id="tab-avis-arrivee" type="button" aria-pressed="false">{{icon('receive')}}{{icon('chevron')}}<span>Réception</span></button>
+                <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="tab" id="tab-mise-en-caisse" type="button">{{icon('boxes')}}{{icon('chevron')}}<span>Colisage</span></button>
               </div>
             </div>
           </div>
-          <div class="esi-gestion-block"><div class="section-title" style="margin-bottom:6px">GESTION &amp; OUTILS</div><div class="catalogue-shortcuts" aria-label="Gestion et outils">
-            <a class="btn secondary" id="esiScanPacking" href="/operateur" style="display:none;text-decoration:none;text-align:center">SCAN PACKING</a>
-            <a class="btn secondary" href="/gestion-packing" style="text-decoration:none;text-align:center">GESTION PACKING</a>
-            <button class="btn primary" id="openTools" type="button">OUTILS</button>
-            <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="btn secondary" id="openManager" type="button">GESTION TICKETS</button>
-            <a class="btn secondary" id="openCaisserie" href="/caisserie" style="display:none;text-decoration:none;text-align:center">CAISSERIE</a>
-            <button class="btn secondary" id="planningCaisserie" type="button">GESTION RECEPTION</button>
+          <div class="esi-gestion-block"><div class="section-title" style="margin-bottom:6px">Gestion et outils</div><div class="catalogue-shortcuts" aria-label="Gestion et outils">
+            <a class="btn secondary" id="esiScanPacking" href="/operateur" style="display:none;text-decoration:none;text-align:center">{{icon('clipboard')}}<span>Scan Packing</span>{{icon('chevron')}}</a>
+            <a class="btn secondary" href="/gestion-packing" style="text-decoration:none;text-align:center">{{icon('warehouse')}}<span>Gestion Packing</span>{{icon('chevron')}}</a>
+            <button class="btn primary" id="openTools" type="button">{{icon('settings')}}<span>Outils ESI</span>{{icon('chevron')}}</button>
+            <button {% if g.esi_user and g.esi_user.profil == "DEMANDEUR" %}style="display:none"{% endif %} class="btn secondary" id="openManager" type="button">{{icon('list')}}<span>Gestion Tickets</span>{{icon('chevron')}}</button>
+            <a class="btn secondary" id="openCaisserie" href="/caisserie" style="display:none;text-decoration:none;text-align:center">{{icon('box')}}<span>Caisserie</span>{{icon('chevron')}}</a>
+            <button class="btn secondary" id="planningCaisserie" type="button">{{icon('receive')}}<span>Gestion Réception</span>{{icon('chevron')}}</button>
             {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'DEMANDEUR') %}
-            <a class="btn primary" href="/client-pymo" style="text-decoration:none;text-align:center">ESPACE CLIENT PYMO</a>
+            <a class="btn primary" href="/client-pymo" style="text-decoration:none;text-align:center">{{icon('user')}}<span>Espace Client PYMO</span>{{icon('chevron')}}</a>
             {% endif %}
             {% if g.esi_user and g.esi_user.profil in ('ADMIN', 'GESTIONNAIRE', 'DEMANDEUR', 'AGENT_PYMO') %}
-            <a class="btn primary" href="/agent-pymo" style="text-decoration:none;text-align:center">ESPACE AGENT PYMO</a>
+            <a class="btn primary" href="/agent-pymo" style="text-decoration:none;text-align:center">{{icon('user')}}<span>Espace Agent PYMO</span>{{icon('chevron')}}</a>
             {% endif %}
-            <a class="btn secondary" id="esiAdminUsers" style="display:none;text-decoration:none;text-align:center;background:#fee2e2;color:#991b1b" href="/administrateur">ADMINISTRATEUR</a>
+            <a class="btn secondary" id="esiAdminUsers" style="display:none;text-decoration:none;text-align:center;background:#fee2e2;color:#991b1b" href="/administrateur">{{icon('settings')}}<span>Administration</span>{{icon('chevron')}}</a>
           </div></div>
         </div>
         <dialog id="esiToolsDialog" style="border:1px solid #dbeafe;border-radius:20px;padding:24px;width:min(92vw,460px);color:inherit;box-shadow:0 18px 60px #173c5c33">
@@ -226,8 +400,9 @@
         <div class="layout" id="mainLayout">
           <div>
             <form id="form-caisse" class="card">
-              <div class="section-title">Formulaire fiche de Packing</div>
+              <div class="d-form-head"><span class="d-panel-icon">{{icon('box')}}</span><div><h2>Nouvelle demande de caisse</h2><p>Fiche de Packing</p></div></div>
               <div class="field" style="margin-bottom:16px"><label>Type de demande</label><div class="caisse-circuit-tabs" role="radiogroup" aria-label="Type de demande de caisse"><label><input type="radio" name="circuitCaisse" value="MUSEE" checked><span>CAISSE MUSÉE</span></label><label><input type="radio" name="circuitCaisse" value="DECO"><span>CAISSE DÉCO</span></label></div><div id="decoNumberHint" class="small" hidden>Le numéro de caisse sera attribué par la Caisserie.</div></div>
+              <h3 class="d-field-title">Informations dossier</h3>
               <div class="grid">
                 <div class="field"><label>N° dossier</label><input class="input" id="caisse-dossier" /></div>
                 <div class="field" id="caisse-numero-field"><label>N° Packing</label><input class="input" id="caisse-numero" /></div>
@@ -239,6 +414,7 @@
                 <div class="field" style="grid-column:1 / -1;"><label>Type de Packing</label><input class="input" id="caisse-type" /></div>
               </div>
               <div style="height:14px"></div>
+              <h3 class="d-field-title">Dimensions (cm)</h3>
               <div id="decoDimsHint" class="small" hidden style="margin-bottom:8px;font-weight:600;color:#0369a1">Dimensions intérieures utiles de la caisse à fabriquer (cm)</div>
               <div class="grid three">
                 <div class="field"><label for="caisse-longueur" id="caisse-longueur-label">Longueur</label><input class="input" id="caisse-longueur" /></div>
@@ -249,7 +425,7 @@
 <div style="height:14px"></div>
               <div class="drop" id="dropCaisse">
                 <div class="section-title" style="margin-bottom:0">Documents joints</div>
-                <div class="drop-inner" id="dropInnerCaisse">
+                <div class="drop-inner" id="dropInnerCaisse">{{icon('upload')}}
                   <div style="font-size:18px;font-weight:700;">Glisse des fichiers ici</div>
                   <div class="sub">ou clique pour les sélectionner depuis ton ordinateur</div>
                   <input type="file" id="fileInputCaisse" class="hidden" multiple />
@@ -267,7 +443,7 @@
             </form>
 
             <form id="form-devis" class="card hidden">
-              <div class="section-title">Formulaire demande de devis</div>
+              <div class="d-form-head"><span class="d-panel-icon">{{icon('file')}}</span><div><h2>Nouvelle demande de devis</h2></div></div>
               <div class="grid">
                 <div class="field"><label>Client</label><input class="input" id="devis-client" autocomplete="off" /></div>
                 <div class="field"><label>Chargé de projet</label><input class="input" id="devis-charge-projet" autocomplete="off" /></div>
@@ -294,7 +470,7 @@
             </form>
 
             <form id="form-aller-voir" class="card hidden">
-              <div class="section-title">Formulaire demande Aller voir</div>
+              <div class="d-form-head"><span class="d-panel-icon">{{icon('pin')}}</span><div><h2>Nouvelle demande Aller voir</h2></div></div>
               <div class="grid">
                 <div class="field"><label>N° dossier</label><input class="input" id="aller-client" /></div>
                 <div class="field"><label>Chargé de projet</label><input class="input" id="aller-charge-projet" autocomplete="off" /></div>
@@ -331,7 +507,7 @@
             </form>
 
             <form id="form-enlevement" class="card hidden">
-              <div class="section-title">Demande d’enlèvement</div>
+              <div class="d-form-head"><span class="d-panel-icon">{{icon('exit')}}</span><div><h2>Demande d’enlèvement</h2></div></div>
               <div class="small">Renseigne d’abord le N° dossier : les informations déjà connues sont reprises automatiquement. Dépose ensuite le bon d’enlèvement au format PDF.</div>
 
               <div class="arrival-block">
@@ -367,7 +543,7 @@
             </form>
 
             <form id="form-avis-arrivee" class="card hidden">
-              <div class="section-title">Créer RECEPTION</div>
+              <div class="d-form-head"><span class="d-panel-icon">{{icon('receive')}}</span><div><h2>Créer un avis d’arrivée</h2></div></div>
               <div class="small">Notification d’arrivée de marchandise. Le volume et la surface sont calculés automatiquement à partir des dimensions en cm.</div>
 
               <div class="arrival-block">
@@ -456,14 +632,8 @@
           </div>
 
           <div class="card" id="ticketTrackingPanel">
-            <div class="row">
-              <div>
-                <div class="section-title" id="trackingTitle" style="margin-bottom:6px">Suivi des tickets – CAISSE MUSÉE</div>
-                <div class="small">Suivi des fiches de Packing, demandes de devis et demandes Aller voir. Recherche par N° de ticket, N° dossier, Packing, client, projet ou chargé de projet.</div>
-              </div>
-              <input class="search" id="doneSearch" placeholder="Rechercher un ticket..." style="max-width:220px;margin-right:8px"><button class="btn secondary" id="refreshDone" type="button">Rafraîchir</button>
-            </div>
-            <div style="height:16px"></div>
+            <div class="d-form-head d-tracking-head"><span class="d-panel-icon">{{icon('list')}}</span><div><h2>Suivi des tickets</h2><p id="trackingTitle">Caisse musée</p></div><button class="btn secondary" id="refreshDone" type="button">{{icon('refresh')}} Actualiser</button></div>
+            <div class="d-search-row"><label class="d-search">{{icon('search')}}<input class="search" id="doneSearch" aria-label="Rechercher par N° de ticket, dossier, Packing, client, projet ou chargé de projet" placeholder="Rechercher un ticket..."></label></div>
             <div class="ticket-list" id="doneList"></div>
           </div>
         </div>
@@ -588,6 +758,7 @@ function activateModule(module){
   els.tabAllerVoir.classList.toggle('active', isAllerVoir);
   els.tabEnlevement.classList.toggle('active', isEnlevement);
   els.tabAvisArrivee.classList.toggle('active', isAvisArrivee);
+  [els.tabCaisse,els.tabDevis,els.tabAllerVoir,els.tabEnlevement,els.tabAvisArrivee].forEach(tab=>tab.setAttribute('aria-pressed',String(tab.classList.contains('active'))));
   els.formCaisse.classList.toggle('hidden', !isCaisse);
   els.formDevis.classList.toggle('hidden', !isDevis);
   els.formAllerVoir.classList.toggle('hidden', !isAllerVoir);
@@ -1974,7 +2145,7 @@ async function renderDoneTickets(){
       tickets = tickets.filter(t => String(t.module || '').trim() === activeTicketModule);
     }
 
-    const trackingTitle=document.getElementById('trackingTitle');if(trackingTitle)trackingTitle.textContent=state.currentModule==='caisse'?'Suivi des tickets – CAISSE '+(caisseCircuit()==='DECO'?'DÉCO':'MUSÉE'):'Suivi des tickets';
+    const trackingTitle=document.getElementById('trackingTitle');if(trackingTitle)trackingTitle.textContent=state.currentModule==='caisse'?'Caisse '+(caisseCircuit()==='DECO'?'déco':'musée'):state.currentModule==='devis'?'Demande de devis':'Demande Aller voir';
     if(state.currentModule==='caisse') tickets=tickets.filter(t=>(t.circuitCaisse==='DECO'?'DECO':'MUSEE')===caisseCircuit());
     const search = (state.doneSearch || '').trim().toLowerCase();
     if(search){
@@ -2005,6 +2176,8 @@ async function renderDoneTickets(){
     for(const ticket of tickets){
       const item = document.createElement('div');
       item.className = 'ticket-item clickable';
+      item.tabIndex = 0;
+      item.setAttribute('aria-label', 'Consulter le ticket '+String(ticket.id || ''));
 
       const fiche = ticket.fiche || {};
       const prixCessionRaw = fiche.prixCession || '';
@@ -2038,8 +2211,7 @@ async function renderDoneTickets(){
         <div class="row" style="align-items:flex-start">
           <div style="min-width:0;flex:1">
             <div class="done-title">${escapeHtml(doneTitle)}</div>
-            <div class="done-line">Ticket : <strong>${escapeHtml(ticket.id || '-')}</strong></div>
-            <div class="done-line">Type : <strong>${escapeHtml(moduleDisplay(ticket.module) || '-')}</strong></div>
+            <div class="done-line d-ticket-meta">${escapeHtml(ticket.id || '-')} · ${escapeHtml(moduleDisplay(ticket.module) || '-')}</div>
           </div>
           <div>${ticketStatusBadge(ticket.status)}</div>
         </div>
@@ -2057,6 +2229,7 @@ async function renderDoneTickets(){
 
       const chatTag=document.createElement('span');chatTag.className='done-line';chatTag.innerHTML=`💬 Échanges ${esiChatBadge(ticket.id)}`;item.appendChild(chatTag);
       item.addEventListener('click', () => openDoneTicketDetails(ticket));
+      item.addEventListener('keydown', e => { if(e.target === item && (e.key === 'Enter' || e.key === ' ')){e.preventDefault();openDoneTicketDetails(ticket);} });
 
       const actionRow = document.createElement('div');
       actionRow.className = 'done-actions';
