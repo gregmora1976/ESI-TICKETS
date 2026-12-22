@@ -66,8 +66,8 @@ def counts(items):
         received += min(planned,got)
     return total, received
 
-def ticket_summary(t, today):
-    if not matches_ticket(t): return None
+def ticket_summary(t, today, all_clients=False):
+    if not all_clients and not matches_ticket(t): return None
     kind = module_kind(t)
     if not kind: return None
     x = ticket_data(t)
