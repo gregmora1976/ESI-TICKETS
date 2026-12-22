@@ -113,10 +113,181 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
 {% if caisserie %}<style>
 .caisserie-nav-wrap{padding:12px 24px;border-bottom:1px solid #dbe7f0;background:white}.caisserie-nav{display:flex;flex-wrap:wrap;gap:8px}.caisserie-nav a{background:#e8f4fc;border:1px solid #dbe7f0;color:#17344b;padding:10px 14px;border-radius:12px;text-decoration:none;font-size:12px;font-weight:700}.caisserie-nav a.active{background:#0ea5e9;color:white;border-color:#0ea5e9}.caisserie-demande-page #transferCaisserie{margin-top:8px;width:100%}.caisserie-demande-page #transferCaisserie:disabled{opacity:.55;cursor:not-allowed}.caisserie-demande-page #transferInfo{margin-top:7px}.caisserie-demande-page #folderState{display:none}.caisserie-demande-page .top-actions .small{display:none}
 </style>{% endif %}
-</head>
-<body{% if caisserie %} class="caisserie-demande-page"{% endif %}>
+{% if not caisserie %}<style id="gestionnaire-pilot-style">
+#gestionnaire-app{--navy:#172e43;--ink:#172a3a;--blue:#075e8a;--sub:#546677;--line:#dce3e9;--bg:#f3f5f7;--green:#177446;color-scheme:light;background:var(--bg);color:var(--ink);font:13px/1.45 Arial,Helvetica,sans-serif;overflow:visible}
+#gestionnaire-app *{box-sizing:border-box}
+#gestionnaire-app h1,#gestionnaire-app h2,#gestionnaire-app h3,#gestionnaire-app p{margin:0;color:inherit;font-family:inherit;line-height:1.35}
+#gestionnaire-app h1{font-size:27px;font-weight:700;letter-spacing:-.7px}
+#gestionnaire-app h2{font-size:16px;font-weight:700}
+#gestionnaire-app h3{font-size:13px;font-weight:700}
+#gestionnaire-app i,#gestionnaire-app svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+#gestionnaire-app button,#gestionnaire-app input,#gestionnaire-app select,#gestionnaire-app textarea{font:inherit;color:inherit}
+#gestionnaire-app button:focus-visible,#gestionnaire-app input:focus-visible,#gestionnaire-app select:focus-visible,#gestionnaire-app textarea:focus-visible{outline:2px solid #087db3;outline-offset:2px}
+#gestionnaire-app [hidden]{display:none!important}
+#gestionnaire-app .g-header{min-height:62px;background:var(--navy);color:#fff;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#gestionnaire-app .g-brand,#gestionnaire-app .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+#gestionnaire-app .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
+#gestionnaire-app .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
+#gestionnaire-app .g-logo img{width:60px;height:35px;object-fit:contain;display:block}
+#gestionnaire-app .g-sep{height:28px;width:1px;background:#ffffff35}
+#gestionnaire-app .g-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff24;background:#ffffff17}
+#gestionnaire-app .g-account strong,#gestionnaire-app .g-account small{display:block}
+#gestionnaire-app .g-account small{font-size:11px;color:#c1d0dd}
+#gestionnaire-app .g-nav{display:flex;gap:6px;flex-wrap:wrap}
+#gestionnaire-app .g-nav button{background:transparent;color:#fff;border:1px solid #ffffff35;border-radius:6px;min-height:36px;font-size:12px;font-weight:600;padding:7px 10px;display:inline-flex;align-items:center;gap:5px}
+#gestionnaire-app .g-main{display:grid;gap:18px;padding:22px 24px 24px}
+#gestionnaire-app .g-titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#gestionnaire-app .g-sub{font-size:12px;color:var(--sub)}
+#gestionnaire-app .g-titlebar p{margin-top:3px}
+#gestionnaire-app .g-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#gestionnaire-app .g-button{background:#fff;border:1px solid #cbd9e2;border-radius:6px;padding:8px 10px;min-height:37px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;line-height:1.25}
+#gestionnaire-app .g-button:hover{background:#edf3f7}
+#gestionnaire-app .g-button.g-primary{background:var(--navy);border-color:var(--navy);color:#fff}
+#gestionnaire-app .g-button.g-green{background:var(--green);border-color:var(--green);color:white}
+#gestionnaire-app .g-button.g-danger{color:#963c3c;border-color:#efc9c9;background:#fff}
+#gestionnaire-app .g-button:disabled{opacity:.52}
+#gestionnaire-app .g-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#gestionnaire-app .g-kpi{display:grid;grid-template-columns:1fr auto;align-content:center;gap:6px;border:1px solid var(--line);border-radius:8px;min-height:82px;padding:12px 14px;background:#fff;text-align:left}
+#gestionnaire-app .g-kpi>i,#gestionnaire-app .g-kpi>svg{color:#547189}
+#gestionnaire-app .g-kpi span{font-size:12px;color:var(--sub);font-weight:600}
+#gestionnaire-app .g-kpi strong{font-size:25px;line-height:1.1;font-weight:700;grid-column:1/-1;color:var(--ink);font-variant-numeric:tabular-nums}
+#gestionnaire-app .g-kpi.g-new strong{color:#075e8a}
+#gestionnaire-app .g-kpi.g-progress strong{color:#8f5708}
+#gestionnaire-app .g-kpi.g-done strong{color:#20603b}
+#gestionnaire-app .g-kpi[aria-pressed=true]{border-color:#6e91ac;background:#eff5f9;box-shadow:inset 0 0 0 1px #6e91ac}
+#gestionnaire-app .g-surface{background:white;border:1px solid var(--line);border-radius:9px;min-width:0;overflow:hidden}
+#gestionnaire-app .g-filterbar{padding:12px 14px;display:grid;gap:10px}
+#gestionnaire-app .g-filterrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#gestionnaire-app .g-filterlabel{min-width:70px;font-size:12px;font-weight:600;color:var(--sub)}
+#gestionnaire-app .g-filtergroup{display:flex;gap:6px;flex-wrap:wrap}
+#gestionnaire-app .g-filter{border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:12px;padding:7px 10px;min-height:34px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+#gestionnaire-app .g-filter[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:white}
+#gestionnaire-app .g-filter[data-status-filter][aria-pressed=true]{color:var(--navy);background:#e8f1f7;border-color:#6e91ac}
+#gestionnaire-app .g-search{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;background:#f8fafb;border:1px solid #d5dfe6;border-radius:6px;padding:0 10px;color:#64798b}
+#gestionnaire-app .g-search input{border:0;background:transparent;min-height:36px;padding:7px 0;min-width:0;width:100%;font-size:13px;color:var(--ink)}
+#gestionnaire-app .g-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+#gestionnaire-app .g-panel-head{display:flex;align-items:center;gap:9px;min-height:60px;padding:13px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#gestionnaire-app .g-panel-icon{width:33px;height:33px;border-radius:6px;background:#edf3f7;color:#41647c;display:grid;place-items:center;flex-shrink:0}
+#gestionnaire-app .g-panel-head .g-headtext{flex:1;min-width:100px}
+#gestionnaire-app .g-panel-head .g-sub{margin-top:2px}
+#gestionnaire-app .g-count{font-size:12px;color:var(--sub);font-weight:600}
+#gestionnaire-app .g-table-head,#gestionnaire-app .g-ticket-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1.05fr) minmax(0,1fr) minmax(0,.92fr) 13px;gap:8px;align-items:center}
+#gestionnaire-app .g-table-head{background:#f5f7f9;font-size:11px;color:#546677;font-weight:600;padding:9px 13px;border-bottom:1px solid var(--line)}
+#gestionnaire-app .g-ticket-row{width:100%;border:0;border-bottom:1px solid #e7ecef;padding:12px 13px;background:white;text-align:left;font-size:12px;line-height:1.35;min-height:70px;position:relative}
+#gestionnaire-app .g-ticket-row:last-child{border-bottom:0}
+#gestionnaire-app .g-ticket-row:hover{background:#f7fafc}
+#gestionnaire-app .g-ticket-row[aria-pressed=true]{background:#eaf1f7;box-shadow:inset 3px 0 0 #075e8a}
+#gestionnaire-app .g-ticket-row strong{display:block;color:var(--blue);font-size:12px;overflow-wrap:anywhere}
+#gestionnaire-app .g-ticket-row small{display:block;font-size:11px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere}
+#gestionnaire-app .g-ticket-row span{min-width:0;overflow-wrap:anywhere}
+#gestionnaire-app .g-ticket-row > svg:last-child{width:13px;height:13px;color:#8b9aa6}
+#gestionnaire-app .g-mobile-date{display:none!important}
+#gestionnaire-app .g-chevron{width:13px!important;height:13px!important;color:#8b9aa6}
+#gestionnaire-app .g-badge{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:4px 6px;font-size:11px;font-weight:700;line-height:1.25;max-width:100%;background:#eaf1f7;color:#365b77;white-space:normal}
+#gestionnaire-app .g-badge.g-progress{color:#8f5708;background:#fff1d9}
+#gestionnaire-app .g-badge.g-done{color:#20603b;background:#e6f4eb}
+#gestionnaire-app .g-badge.g-cancel{color:#962f35;background:#fce8e8}
+#gestionnaire-app .g-urgent{color:#963c3c!important;font-weight:700}
+#gestionnaire-app .g-near{color:#8f5708!important;font-weight:700}
+#gestionnaire-app .g-detail-body{padding:14px;display:grid;gap:13px}
+#gestionnaire-app .g-detail-block{display:grid;gap:9px;border-top:1px solid #e7ecef;padding-top:12px;min-width:0}
+#gestionnaire-app .g-detail-block:first-child{border-top:0;padding-top:0}
+#gestionnaire-app .g-detail-titleline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#gestionnaire-app .g-detail-titleline h2{font-size:17px;color:var(--blue);overflow-wrap:anywhere}
+#gestionnaire-app .g-detail-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#gestionnaire-app .g-plain-tag{background:#f4f6f7;border-radius:4px;padding:4px 7px;font-size:11px;color:var(--sub)}
+#gestionnaire-app .g-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#gestionnaire-app .g-fact{min-width:0;display:grid;gap:4px}
+#gestionnaire-app .g-fact span{font-size:11px;color:var(--sub)}
+#gestionnaire-app .g-fact strong{font-size:12px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+#gestionnaire-app .g-fact.g-wide{grid-column:1/-1}
+#gestionnaire-app .g-fact input,#gestionnaire-app .g-fact textarea{width:100%;min-width:0;border:1px solid #d5dfe6;background:#f8fafb;border-radius:6px;padding:7px;font-size:12px}
+#gestionnaire-app .g-file{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:12px;background:#fff}
+#gestionnaire-app .g-file .g-filename{flex:1;overflow-wrap:anywhere;font-weight:600}
+#gestionnaire-app .g-file i,#gestionnaire-app .g-file svg{color:#41647c}
+#gestionnaire-app .g-file button{border:0;background:transparent;color:var(--blue);font-weight:600;font-size:11px;padding:6px}
+#gestionnaire-app .g-upload{border:1px dashed #b6c8d6;background:#f7fafc;border-radius:7px;display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px;min-height:60px;font-size:12px}
+#gestionnaire-app .g-upload>i,#gestionnaire-app .g-upload>svg{width:22px;height:22px;color:#41647c}
+#gestionnaire-app .g-file-added{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+#gestionnaire-app .g-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#gestionnaire-app .g-status-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#gestionnaire-app .g-status-actions .g-button{min-width:0;white-space:normal}
+#gestionnaire-app .g-empty{padding:24px;color:var(--sub);text-align:center;font-size:13px}
+#gestionnaire-app .g-feedback{color:var(--blue);font-size:12px;line-height:1.4}
+#gestionnaire-app .g-notice{margin:0;padding:9px 12px;border:1px solid #d5dfe6;background:#fff;border-radius:6px;font-size:12px;color:var(--blue)}
+#gestionnaire-app .g-list-footer{padding:11px 14px;color:var(--sub);font-size:11px;border-top:1px solid var(--line)}
+@media(max-width:850px){ #gestionnaire-app .g-main{padding:18px;gap:15px}#gestionnaire-app .g-layout{gap:12px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}#gestionnaire-app .g-table-head,#gestionnaire-app .g-ticket-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr) 12px}#gestionnaire-app .g-table-head>.g-date,#gestionnaire-app .g-ticket-row>.g-date{display:none}#gestionnaire-app .g-mobile-date{display:block!important}#gestionnaire-app .g-upload{grid-template-columns:22px minmax(0,1fr)}#gestionnaire-app .g-upload #chooseManagerFile{grid-column:2;justify-self:start}}
+@media(max-width:690px){ #gestionnaire-app .g-main{padding:15px}#gestionnaire-app .g-header{padding:10px 15px}#gestionnaire-app .g-layout{grid-template-columns:1fr}#gestionnaire-app .g-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#gestionnaire-app .g-filterlabel{min-width:100%}#gestionnaire-app h1{font-size:24px}#gestionnaire-app .g-nav{width:100%}}
+@media(max-width:380px){ #gestionnaire-app .g-table-head,#gestionnaire-app .g-ticket-row{padding:10px;gap:6px}#gestionnaire-app .g-avatar{display:none}#gestionnaire-app .g-titlebar .g-actions{width:100%}}
+@media(pointer:coarse){ #gestionnaire-app button{min-height:44px}#gestionnaire-app input,#gestionnaire-app select{font-size:16px}}
+/* Page Gestionnaire uniquement : la Caisserie ne reçoit ni ce gabarit ni ces styles. */
+@media screen {
+html body.gestionnaire-pilot[data-esi-visual-pilot="gestionnaire"]{background:#f3f5f7!important;color:#172a3a!important;font:14px/1.45 Arial,Helvetica,sans-serif!important;margin:0}
+html body.gestionnaire-pilot:has(#gestionnaire-header #esi-shell){padding-top:0!important}
+html body.gestionnaire-pilot #gestionnaire-app{max-width:1450px;width:100%;margin:0 auto;padding:0!important;min-width:0}
+html body.gestionnaire-pilot #gestionnaire-header{background:#172e43!important;color:#fff!important;border:0!important;border-radius:0!important;outline:none!important;box-shadow:none!important}
+#gestionnaire-app .g-brand .g-logo img{width:60px!important;height:35px!important;object-fit:contain}
+html body.gestionnaire-pilot #gestionnaire-header #esi-shell{position:relative!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%;background:transparent!important;color:#fff!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none;z-index:auto}
+html body.gestionnaire-pilot #gestionnaire-header:has(.g-account) #esi-shell .esi-shell-role{display:none}
+html body.gestionnaire-pilot #gestionnaire-header #esi-shell :is(a,button){background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important}
+html body.gestionnaire-pilot #gestionnaire-header #esi-shell .esi-shell-expired{background:#fff3d2!important;color:#854d0e!important;white-space:normal}
+html body.gestionnaire-pilot #gestionnaire-header #esi-shell :is(a,button):hover{background:#ffffff18!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-kpi{box-shadow:none!important;border-radius:8px!important;background:#fff!important;border:1px solid #dce3e9!important;text-align:left;outline:none}
+html body.gestionnaire-pilot #gestionnaire-app .g-kpi[aria-pressed=true]{background:#eff5f9!important;border-color:#6e91ac!important;box-shadow:inset 0 0 0 1px #6e91ac!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-filter{border-radius:6px!important;background:#fff!important;border:1px solid #dce3e9!important;color:#172a3a!important;font-size:12px;box-shadow:none;transform:none}
+html body.gestionnaire-pilot #gestionnaire-app #moduleFilters .g-filter.active{background:#172e43!important;color:#fff!important;border-color:#172e43!important}
+html body.gestionnaire-pilot #gestionnaire-app #statusFilters .g-filter.active{background:#e8f1f7!important;color:#172e43!important;border-color:#6e91ac!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-filter:hover{background:#eff4f7!important}
+html body.gestionnaire-pilot #gestionnaire-app #moduleFilters .g-filter.active:hover{background:#172e43!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-search #searchInput{border:0!important;background:transparent!important;box-shadow:none;padding:7px 0!important;min-height:36px;font-size:13px;border-radius:0!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-button,html body.gestionnaire-pilot #gestionnaire-app .esi-chat-trigger{background:#fff!important;border:1px solid #cbd9e2!important;border-radius:6px!important;color:#172a3a!important;box-shadow:none;transform:none;font-size:12px;font-weight:600;min-height:37px;padding:8px 10px}
+html body.gestionnaire-pilot #gestionnaire-app .g-button.g-primary{background:#172e43!important;color:white!important;border-color:#172e43!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-button.g-green{background:#177446!important;color:white!important;border-color:#177446!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-button.g-danger{background:#fff!important;color:#963c3c!important;border-color:#efc9c9!important}
+html body.gestionnaire-pilot #gestionnaire-app .g-button:hover,html body.gestionnaire-pilot #gestionnaire-app .esi-chat-trigger:hover{filter:brightness(.97)}
+html body.gestionnaire-pilot #gestionnaire-app .g-button:not([hidden]):not([style*="display:none"]):not([style*="display: none"]){display:inline-flex!important}
+html body.gestionnaire-pilot #gestionnaire-app #ticketTableBody .g-ticket-row{border:0;border-bottom:1px solid #e7ecef!important;border-radius:0!important;outline:none!important;background:#fff!important;box-shadow:none;transform:none;font-weight:400}
+html body.gestionnaire-pilot #gestionnaire-app #ticketTableBody .g-ticket-row[aria-pressed=true]{background:#eaf1f7!important;box-shadow:inset 3px 0 0 #075e8a!important}
+html body.gestionnaire-pilot #gestionnaire-app #ticketTableBody .g-ticket-row:hover{background:#f7fafc!important}
+html body.gestionnaire-pilot #gestionnaire-app #ticketTableBody .g-ticket-row[aria-pressed=true]:hover{background:#eaf1f7!important}
+#gestionnaire-app #ticketTableBody .g-ticket-row strong{font-size:13px}
+#gestionnaire-app .g-ticket-row .badge,#gestionnaire-app #detailStatus{font-size:11px;padding:4px 7px;border-radius:4px;line-height:1.25;white-space:normal;letter-spacing:normal}
+#gestionnaire-app .g-ticket-row .status-created,#gestionnaire-app #detailStatus.status-created{background:#eaf1f7;color:#365b77}
+#gestionnaire-app .g-ticket-row .status-progress,#gestionnaire-app #detailStatus.status-progress{background:#fff1d9;color:#8f5708}
+#gestionnaire-app .g-ticket-row .status-done,#gestionnaire-app #detailStatus.status-done{background:#e6f4eb;color:#20603b}
+#gestionnaire-app .g-ticket-row .status-cancel,#gestionnaire-app #detailStatus.status-cancel{background:#fce8e8;color:#963c3c}
+#gestionnaire-app #detailBadges .detail-pill{padding:4px 7px;border:0;border-radius:4px;background:#f4f6f7;font-size:11px;color:#546677}
+#gestionnaire-app #detailBadges:empty,#gestionnaire-app #esiChatManagerHost:empty{display:none}
+#gestionnaire-app #detailGrid .g-fact{grid-template-columns:minmax(0,1fr);align-content:start;min-width:0}
+#gestionnaire-app #detailGrid .g-fact .k{font-size:11px;color:#546677;font-weight:400;text-transform:none;letter-spacing:normal}
+#gestionnaire-app #detailGrid .g-fact .v{font-size:12px;font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere;white-space:normal}
+html body.gestionnaire-pilot #gestionnaire-app #detailGrid :is(input,textarea,select){border-radius:6px!important;background:#f8fafb!important;border:1px solid #d5dfe6!important;color:#172a3a!important;min-width:0;width:100%;padding:7px 9px;font-size:13px}
+#gestionnaire-app #detailGrid .comment-display{background:#f8fafb;border:1px solid #dce3e9;border-radius:6px;min-height:55px;padding:8px;font-size:12px}
+#gestionnaire-app #ticketDetailOperations{display:grid;gap:13px}
+#gestionnaire-app #ticketDetailOperations .g-detail-block{border-top:1px solid #e7ecef;padding-top:12px}
+#gestionnaire-app #ticketDetailOperations .g-detail-block:first-child{border-top:1px solid #e7ecef;padding-top:12px}
+#gestionnaire-app .g-attachment{min-width:0}
+#gestionnaire-app .g-attachment.dragover .g-upload{background:#e8f1f7;border-color:#075e8a}
+#gestionnaire-app .g-upload{grid-template-columns:22px minmax(0,1fr) auto;cursor:pointer}
+#gestionnaire-app .g-upload #chooseManagerFile{min-width:0;white-space:normal}
+#gestionnaire-app #managerSheetBox:empty{display:none}
+#gestionnaire-app :is(#requestFiles,#managerSheetBox) .g-file-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;border:1px solid #dce3e9;border-radius:6px;background:#fff;padding:8px;font-size:12px}
+#gestionnaire-app .g-file-item > div:first-child{min-width:0;overflow-wrap:anywhere;flex:1}
+#gestionnaire-app .g-file-item > div:last-child{flex-wrap:wrap;max-width:100%}
+html body.gestionnaire-pilot #gestionnaire-app .g-file-item .link-btn{background:transparent!important;border:0!important;color:#075e8a!important;font-size:11px;border-radius:6px!important;padding:6px}
+#gestionnaire-app .g-detail-actions .g-button{text-decoration:none;min-width:0;white-space:normal}
+#gestionnaire-app .g-status-actions .g-button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #6e91ac!important;background:#e8f1f7!important;color:#172e43!important}
+html body.gestionnaire-pilot #gestionnaire-app :is(button,input,select,textarea,a):focus-visible{outline:2px solid #087db3!important;outline-offset:2px}
+html body.gestionnaire-pilot #gestionnaire-app #ticketTableBody .g-ticket-row:focus-visible{outline:2px solid #087db3!important;outline-offset:-2px}
+@media(min-width:1051px){ #gestionnaire-app .g-upload{grid-template-columns:22px minmax(0,1fr) auto}}
+@media(max-width:850px){ #gestionnaire-app .g-upload{grid-template-columns:22px minmax(0,1fr)}#gestionnaire-app .g-upload #chooseManagerFile{grid-column:2;justify-self:start}}
+@media(max-width:690px){html body.gestionnaire-pilot #gestionnaire-header #esi-shell{width:100%;justify-content:flex-start}}
+@media(pointer:coarse){html body.gestionnaire-pilot #gestionnaire-app :is(.g-button,.g-filter,.esi-chat-trigger){min-height:44px}html body.gestionnaire-pilot #gestionnaire-app input{font-size:16px!important}}
+}
+</style>{% endif %}</head>
+<body{% if caisserie %} class="caisserie-demande-page"{% else %} class="gestionnaire-pilot" data-esi-visual-pilot="gestionnaire"{% endif %}>
 
-<div class="wrap">
+{% if caisserie %}<div class="wrap">
   <div class="hero">
     <div class="hero-top">
       <img class="logo-big" src="/static/logo.png" alt="Logo ESI">
@@ -245,7 +416,105 @@ body{font-family:Arial,Helvetica,sans-serif!important;background:linear-gradient
 </div>
 
 
-<div class="ref-modal-backdrop" id="referentielsModal" aria-hidden="true">
+{% else %}{% macro gicon(name) -%}<svg class="g-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{% if name=='user' %}<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>{% elif name=='home' %}<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>{% elif name=='logout' %}<path d="M10 17l5-5-5-5m5 5H3m11-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>{% elif name=='calendar' %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/>{% elif name=='refresh' %}<path d="M20 7v5h-5M4 17v-5h5m-4.1-1a7 7 0 0 1 12-4L20 12M4 12l3.1 5a7 7 0 0 0 12-4"/>{% elif name=='arrival' %}<path d="M4 10l8 4 8-4v9l-8 4-8-4zM4 10l-2-5 10 4 10-4-2 5M12 14v9M4 5l8-4 8 4"/>{% elif name=='truck' %}<path d="M2 5h13v13H2zM15 10h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>{% elif name=='receive' %}<path d="M5 10l7-4 7 4v10l-7 4-7-4zM5 10l7 4 7-4M12 14v9M12 1v6m-3-3 3 3 3-3"/>{% elif name=='exit' %}<path d="M4 4h10v16H4zm10 8h7m-3-3 3 3-3 3"/>{% elif name=='clipboard' %}<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="m8 14 3 3 5-6"/>{% elif name=='box' %}<path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5"/>{% elif name=='boxes' %}<path d="m2 12 5-3 5 3v7l-5 3-5-3zm10 0 5-3 5 3v7l-5 3-5-3M7 9V5l5-3 5 3v4M2 12l5 3 5-3 5 3 5-3M7 15v7m10-7v7"/>{% elif name=='warehouse' %}<path d="m3 9 9-6 9 6v12H3zm4 12v-8h10v8M7 17h10"/>{% elif name=='columns' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/>{% elif name=='list' %}<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1"/><path d="M8 11h8m-8 4h8m-8 3h5"/>{% elif name=='file' %}<path d="M5 3h9l5 5v13H5zm9 0v5h5M8 12h8m-8 4h8"/>{% elif name=='chat' %}<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5Z"/><path d="M9 10h7m-7 4h5"/>{% elif name=='search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>{% elif name=='upload' %}<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>{% elif name=='settings' %}<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>{% elif name=='pin' %}<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>{% elif name=='book' %}<path d="M12 5v16M3 4h3a6 6 0 0 1 6 3 6 6 0 0 1 6-3h3v15h-3a6 6 0 0 0-6 2 6 6 0 0 0-6-2H3z"/>{% elif name=='download' %}<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>{% elif name=='clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>{% elif name=='check' %}<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>{% elif name=='close' %}<path d="m6 6 12 12M18 6 6 18"/>{% elif name=='pencil' %}<path d="m15 4 5 5M4 20l5-1L21 7l-4-4L5 15z"/>{% elif name=='chevron' %}<path d="m9 6 6 6-6 6"/>{% elif name=='arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>{% endif %}</svg>{%- endmacro %}
+{% macro date_label(value) %}{% if value %}{{value[8:10]}}/{{value[5:7]}}/{{value[:4]}}{% else %}Non planifié{% endif %}{% endmacro %}
+<div id="gestionnaire-app" class="wrap">
+<header id="gestionnaire-header" class="g-header">
+  <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+  {% if g.esi_user %}
+  <div class="g-account"><span class="g-avatar">{{gicon('user')}}</span><div><strong>{{ ((g.esi_user.prenom or '') ~ ' ' ~ (g.esi_user.nom or ''))|trim or g.esi_user.email }}</strong><small>{{ 'Administrateur' if g.esi_user.profil == 'ADMIN' else g.esi_user.profil|replace('_',' ')|title }}</small></div></div>
+  {% endif %}
+</header>
+<script>(()=>{const nav=document.getElementById('esi-shell'),header=document.getElementById('gestionnaire-header');if(nav&&header)header.appendChild(nav);})();</script>
+<main class="g-main">
+  <div class="g-titlebar">
+    <div><h1>Espace Gestionnaire</h1><p class="g-sub" id="gestionnaire-date"></p></div>
+    <div class="g-actions">
+      <button class="btn secondary g-button" id="toggleReferentielsBtn" type="button">{{gicon('book')}} Référentiels</button>
+      <button class="btn secondary g-button" id="openDemandeur" type="button">{{gicon('columns')}} Espace Demandeur</button>
+      <button {% if not (g.esi_user and g.esi_user.profil == "ADMIN") %}style="display:none"{% endif %} class="btn secondary g-button" id="exportExcel" type="button">{{gicon('download')}} Exporter Excel</button>
+    </div>
+  </div>
+  <script>document.getElementById('gestionnaire-date').textContent=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Paris'}).format(new Date());</script>
+  <div id="folderState" hidden>Chargement...</div>
+  <section class="g-kpis" aria-label="Vue rapide des tickets">
+    <button class="g-kpi" data-manager-kpi="active" aria-pressed="false" type="button"><span>Tickets actifs</span>{{gicon('list')}}<strong id="countCreated">0</strong></button>
+    <button class="g-kpi g-new" data-manager-kpi="Demande créée" aria-pressed="false" type="button"><span>Demandes créées</span>{{gicon('receive')}}<strong id="countNew">0</strong></button>
+    <button class="g-kpi g-progress" data-manager-kpi="En cours" aria-pressed="false" type="button"><span>En cours</span>{{gicon('clock')}}<strong id="countProgress">0</strong></button>
+    <button class="g-kpi g-done" data-manager-kpi="Terminé" aria-pressed="false" type="button"><span>Terminés</span>{{gicon('check')}}<strong id="countDone">0</strong></button>
+  </section>
+  <div class="g-surface g-filterbar">
+    <div class="g-filterrow"><span class="g-filterlabel">Type de ticket</span><div class="g-filtergroup" id="moduleFilters" aria-label="Modules">
+      <button class="pill g-filter active" type="button" data-filter="all" aria-pressed="true">Tous</button>
+      <button class="pill g-filter" type="button" data-filter="Fiche de caisse" aria-pressed="false">{{gicon('box')}} Fiches de Packing</button>
+      <button class="pill g-filter" type="button" data-filter="Demande de devis" aria-pressed="false">{{gicon('file')}} Demandes de devis</button>
+      <button class="pill g-filter" type="button" data-filter="Demande Aller voir" aria-pressed="false">{{gicon('pin')}} Demandes Aller voir</button>
+    </div></div>
+    <div class="g-filterrow"><span class="g-filterlabel">Statut</span><div class="g-filtergroup" id="statusFilters" aria-label="Statuts">
+      <button class="pill g-filter active" type="button" data-status-filter="all" aria-pressed="true">Tous statuts</button>
+      <button class="pill g-filter" type="button" data-status-filter="Demande créée" aria-pressed="false">Demandes créées</button>
+      <button class="pill g-filter" type="button" data-status-filter="En cours" aria-pressed="false">En cours</button>
+      <button class="pill g-filter" type="button" data-status-filter="Terminé" aria-pressed="false">Terminés</button>
+      <button class="pill g-filter" type="button" data-status-filter="Annulé" aria-pressed="false">Annulés</button>
+    </div><label class="g-search">{{gicon('search')}}<input class="search" id="searchInput" type="search" aria-label="Recherche dans tous les tickets" placeholder="Dossier, client, chargé…"></label></div>
+  </div>
+  <div class="g-layout">
+    <section class="g-surface" aria-label="Liste des derniers tickets">
+      <div class="g-panel-head"><span class="g-panel-icon">{{gicon('list')}}</span><div class="g-headtext"><h2>Derniers tickets</h2><p class="g-sub">Les 5 demandes les plus récentes</p></div><span class="g-count" id="managerListCount" aria-live="polite">0 ticket</span></div>
+      <div class="g-table-head" id="tableHead" aria-hidden="true"></div>
+      <div id="ticketTableBody"></div>
+      <div class="g-list-footer" id="managerListFooter">Chargement…</div>
+    </section>
+    <section class="g-surface" aria-label="Détail du ticket sélectionné">
+      <div class="g-panel-head"><span class="g-panel-icon">{{gicon('file')}}</span><div class="g-headtext"><h2>Détail du ticket</h2><p class="g-sub" id="managerDetailId"></p></div><button class="btn secondary g-button" id="closeTicketDetail" type="button" aria-label="Fermer le détail" hidden style="display:none">{{gicon('close')}}</button></div>
+      <div class="g-detail-body">
+        <div class="g-detail-block">
+          <div class="g-detail-titleline"><h2 id="detailTitle">Sélectionne un ticket</h2><span class="badge status-created" id="detailStatus">Aucun</span></div>
+          <div class="detail-badges g-detail-tags" id="detailBadges"></div>
+          <div class="g-actions"><div id="esiChatManagerHost"></div><div class="g-actions" id="managerEditControls" hidden>
+              <button class="btn secondary g-button" id="editTicketBtn" type="button">{{gicon('pencil')}} Modifier</button>
+              <button class="btn primary g-button g-green" id="saveTicketBtn" type="button" style="display:none">Enregistrer</button>
+              <button class="btn secondary g-button" id="cancelEditBtn" type="button" style="display:none">Annuler</button>
+
+</div></div>
+        </div>
+        <div class="g-detail-block"><h3 id="managerInfoTitle" hidden>Informations du ticket</h3><div class="g-facts" id="detailGrid"><div class="g-fact g-wide"><div class="v">Clique sur une ligne du tableau pour voir le détail.</div></div></div></div>
+        <div id="ticketDetailOperations" style="display:none">
+          <div class="g-detail-block">
+            <h3>Documents du demandeur</h3><div id="requestFiles" class="file-list"><div class="small">Aucun fichier.</div></div>
+          </div>
+          <div class="g-detail-block">
+            <h3>Feuille de Packing à renvoyer</h3>
+            <div class="g-attachment" id="managerDrop"><div class="g-upload" id="managerDropInner">{{gicon('upload')}}<div><strong>Glisser les fichiers ici</strong><p class="g-sub">ou les sélectionner</p></div><input type="file" id="managerFileInput" class="hidden" multiple /><button class="btn secondary g-button" id="chooseManagerFile" type="button">Choisir les fichiers</button></div></div>
+            <div id="managerSheetBox" class="file-list"><div class="small">Aucune feuille de Packing déposée.</div></div>
+          </div>
+          <div class="g-detail-block">
+            <h3>Actions</h3>
+            <div class="g-detail-actions">
+              <button class="btn secondary g-button g-primary" id="openFicheBtn" type="button">{{gicon('clipboard')}} Ouvrir fiche</button>
+              <button class="btn secondary g-button" id="validateAllerVoirBtn" type="button">{{gicon('calendar')}} Valider + calendrier</button>
+              <button class="btn secondary g-button" id="openAVTerrainBtn" type="button" style="display:none">Compte rendu visite</button>
+              <a id="openAVPdfLink" class="btn secondary g-button" target="_blank" style="display:none">Compte rendu PDF</a>
+              <button class="btn secondary g-button" id="exportPdfBtn" type="button">{{gicon('download')}} Exporter PDF</button>
+              <button class="btn primary g-button" id="notifyBtn" type="button" style="display:none">{{gicon('arrow')}} Transmettre</button>
+              <button class="btn danger g-button g-danger" id="deleteTicketBtn" type="button" style="display:none">Supprimer le ticket</button>
+            </div>
+          </div>
+          <div class="g-detail-block">
+            <h3>Changer le statut</h3>
+            <div class="g-status-actions">
+              <button class="btn secondary g-button" id="statusProgress" type="button">En cours</button>
+              <button class="btn primary g-button g-green" id="statusDone" type="button">Terminé</button>
+              <button class="btn secondary g-button g-danger" id="statusCancel" type="button">Annulé</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+{% endif %}<div class="ref-modal-backdrop" id="referentielsModal" aria-hidden="true">
   <section class="ref-modal-card" id="referentielsPanel" role="dialog" aria-modal="true" aria-labelledby="referentielsTitle">
     <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;">
       <div>
@@ -459,7 +728,8 @@ function updateStatusButtons(status){
   [p,d,c].forEach(b=>{b.style.background='';b.style.color='';});
   if(status==='En cours'){p.style.background='#fef3c7';}
   if(status==='Terminé'){d.style.background='#dcfce7';}
-  if(status==='Annulé'){c.style.background='#fee2e2';}
+  if(status==='Annulé'){c.style.background='#fee2e2';}{% if not caisserie %}
+  [[p,'En cours'],[d,'Terminé'],[c,'Annulé']].forEach(([b,v])=>b.setAttribute('aria-pressed',String(status===v)));{% endif %}
 }
 function badgeClass(status){
   if(status==='Demande créée') return 'status-created';
@@ -597,7 +867,7 @@ function filteredTickets(){
       state.currentFilter === 'all' ||
       normalizeModule(t.module) === normalizeModule(state.currentFilter);
 
-    const statusOk = state.currentStatusFilter === 'all' || (t.status || 'Demande créée') === state.currentStatusFilter;
+    const statusOk = state.currentStatusFilter === 'all' || (t.status || 'Demande créée') === state.currentStatusFilter{% if not caisserie %} || (state.currentStatusFilter === 'active' && ['Demande créée','En cours'].includes(t.status || 'Demande créée')){% endif %};
     const hay = `${t.id} ${t.dossier} ${t.ref} ${t.objet} ${t.preteur} ${t.expo} ${t.chargeProjet || ''} ${t.lieuRdv || ''} ${t.contactRdv || ''} ${t.dateRdv || ''} ${t.heureRdv || ''} ${t.typeVisite || ''}`.toLowerCase();
     return filterOk && statusOk && hay.includes(state.searchTerm.toLowerCase());
   });
@@ -656,7 +926,47 @@ function renderTableHead(){
   els.tableHead.innerHTML = cols.map(c => `<div>${escapeHtml(c)}</div>`).join('');
 }
 
-function renderTable(){
+{% if not caisserie %}
+function managerRecentTickets(){
+  // Recent means creation date, not priority or last modification. The filters search all tickets.
+  const dateValue = t => { const n=Date.parse(t.createdAt||'');return Number.isFinite(n)?n:0; };
+  const matches=filteredTickets().slice().sort((a,b)=>dateValue(b)-dateValue(a)||String(b.id||'').localeCompare(String(a.id||''),undefined,{numeric:true}));
+  return {matches,rows:matches.slice(0,5)};
+}
+function renderManagerTable(){
+  const {matches,rows}=managerRecentTickets();
+  els.pillBtns.forEach(b=>{b.classList.toggle('active',b.dataset.filter===state.currentFilter);b.setAttribute('aria-pressed',String(b.dataset.filter===state.currentFilter));});
+  els.statusPillBtns.forEach(b=>{b.classList.toggle('active',b.dataset.statusFilter===state.currentStatusFilter);b.setAttribute('aria-pressed',String(b.dataset.statusFilter===state.currentStatusFilter));});
+  document.querySelectorAll('[data-manager-kpi]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.managerKpi===state.currentStatusFilter)));
+  els.tableHead.innerHTML='<span>Ticket / Type</span><span>Dossier / Client</span><span class="g-date">Création</span><span>Statut</span><span></span>';
+  document.getElementById('managerListCount').textContent=rows.length+' ticket'+(rows.length===1?'':'s');
+  document.getElementById('managerListFooter').textContent=matches.length>5?'5 derniers tickets sur '+matches.length+' · Affinez la recherche pour retrouver un ticket antérieur.':rows.length+' ticket(s) affiché(s)';
+  els.ticketTableBody.replaceChildren();
+  if(!rows.length){els.ticketTableBody.innerHTML='<p class="g-empty">Aucun ticket trouvé.</p>';return;}
+  rows.forEach(ticket=>{
+    const row=document.createElement('button');row.type='button';row.className='g-ticket-row';
+    row.setAttribute('aria-pressed',String(ticket.id===state.selectedTicketId));
+    const status=ticket.status||'Demande créée', level=getPriorityLevel(ticket.dateEmballage);
+    const priority=!['Terminé','Annulé'].includes(status)?getPriorityLabel(level):'';
+    const priorityClass=level==='high'?'g-urgent':level==='medium'?'g-near':'';
+    const creation=ticket.createdAt&&!Number.isNaN(Date.parse(ticket.createdAt))?new Date(ticket.createdAt).toLocaleDateString('fr-FR'):'—';
+    const isPacking=ticket.module==='Fiche de caisse', isVisit=ticket.module==='Demande Aller voir';
+    const reference=isPacking?packingReference(ticket.dossier,ticket.ref):isVisit?ticket.lieuRdv:ticket.expo||ticket.objet;
+    const due=state.currentFilter==='all'?'':isVisit?formatDateSimpleFR(ticket.dateRdv)+' '+(ticket.heureRdv||''):formatDateSimpleFR(ticket.dateEmballage);
+    row.innerHTML=`
+      <span><strong>${escapeHtml(ticket.id||'—')}</strong><small>${escapeHtml(moduleDisplay(ticket.module)||'—')}</small>${reference?'<small>'+escapeHtml(reference)+'</small>':''}<span aria-label="Messages non lus">${esiChatBadge(ticket.id)}</span></span>
+      <span><b>${escapeHtml(ticket.dossier||'—')}</b><small>${escapeHtml(ticket.chargeProjet||'—')}</small><small class="g-mobile-date">${escapeHtml(creation)}${priority?' · '+escapeHtml(priority):''}</small>${due?'<small>'+escapeHtml(due)+'</small>':''}</span>
+      <span class="g-date">${escapeHtml(creation)}<small class="${priorityClass}">${escapeHtml(priority)}</small></span>
+      <span><span class="badge ${badgeClass(status)}">${escapeHtml(status)}</span></span>{{gicon('chevron')}}
+    `;
+    row.addEventListener('click',async()=>{await selectTicketForNavigation(ticket.id);});
+    els.ticketTableBody.appendChild(row);
+  });
+}
+{% endif %}function renderTable(){
+{% if not caisserie %}
+  return renderManagerTable();
+{% endif %}
   renderTableHead();
   const rows=filteredTickets();
   els.ticketTableBody.innerHTML='';
@@ -719,7 +1029,12 @@ async function selectTicketForNavigation(id){
 document.getElementById('closeTicketDetail').addEventListener('click',()=>selectTicketForNavigation(null));
 async function renderDetail(){
   const ticket=state.tickets.find(t=>t.id===state.selectedTicketId);
-  const closeDetail=document.getElementById('closeTicketDetail');closeDetail.hidden=!ticket;closeDetail.style.display=ticket?'':'none';
+  const closeDetail=document.getElementById('closeTicketDetail');closeDetail.hidden=!ticket;closeDetail.style.display=ticket?'':'none';{% if not caisserie %}
+  document.getElementById('managerDetailId').textContent=ticket?ticket.id:'';
+  document.getElementById('managerInfoTitle').hidden=!ticket;
+  document.getElementById('managerEditControls').hidden=!ticket;
+  document.getElementById('validateAllerVoirBtn').style.display=ticket&&ticket.module==='Demande Aller voir'?'':'none';
+{% endif %}
   document.getElementById('ticketDetailOperations').style.display=ticket?'':'none';
   if(!ticket){
     document.getElementById('esiChatManagerHost').innerHTML='';
@@ -727,7 +1042,7 @@ async function renderDetail(){
     els.detailStatus.textContent='Aucun';
     els.detailStatus.className='badge status-created';
     els.detailBadges.innerHTML='';
-    els.detailGrid.innerHTML='<div class="info"><div class="k">Info</div><div class="v">Clique sur une ligne du tableau pour voir le détail.</div></div>';
+    els.detailGrid.innerHTML='<div class="{% if caisserie %}info{% else %}g-fact g-wide{% endif %}"><div class="k">Info</div><div class="v">Clique sur une ligne du tableau pour voir le détail.</div></div>';
     els.requestFiles.innerHTML='<div class="small">Aucun fichier.</div>';
     els.managerSheetBox.innerHTML='<div class="small">Aucune feuille de Packing déposée.</div>';
     document.getElementById('openAVTerrainBtn').style.display='none';
@@ -738,7 +1053,7 @@ async function renderDetail(){
     if(deleteBtn) deleteBtn.style.display = 'none';
     return;
   }
-  document.getElementById('esiChatManagerHost').innerHTML=`<button type="button" class="esi-chat-trigger" id="esiChatManagerTrigger">💬 ÉCHANGES ${esiChatBadge(ticket.id)}</button>`;
+  document.getElementById('esiChatManagerHost').innerHTML=`<button type="button" class="esi-chat-trigger" id="esiChatManagerTrigger">{% if caisserie %}💬 ÉCHANGES{% else %}{{gicon('chat')}} Échanges{% endif %} ${esiChatBadge(ticket.id)}</button>`;
   document.getElementById('esiChatManagerTrigger').addEventListener('click',()=>esiChatLaunchModal(ticket.id));
   if(ticket.module === 'Fiche de caisse'){
     els.detailTitle.textContent = (ticket.circuitCaisse==='DECO'&&!ticket.ref?'N° à attribuer · '+ticket.id:packingReference(ticket.dossier,ticket.ref));
@@ -759,7 +1074,7 @@ async function renderDetail(){
   els.detailStatus.className=`badge ${badgeClass(ticket.status||'Demande créée')}`;updateStatusButtons(ticket.status||'Demande créée');
 
   const level = getPriorityLevel(ticket.dateEmballage);
-  els.detailBadges.innerHTML = `<span class="detail-pill">Priorité : ${escapeHtml(getPriorityLabel(level))}</span><span class="detail-pill">Statut : ${escapeHtml(ticket.status||'-')}</span><span class="detail-pill">Module : ${escapeHtml(moduleDisplay(ticket.module)||'-')}</span>`;
+  els.detailBadges.innerHTML = `<span class="detail-pill">Priorité : ${escapeHtml(getPriorityLabel(level))}</span>{% if caisserie %}<span class="detail-pill">Statut : ${escapeHtml(ticket.status||'-')}</span>{% endif %}<span class="detail-pill">Module : ${escapeHtml(moduleDisplay(ticket.module)||'-')}</span>`;
 
   const canEdit = state.editMode;
   const safeValue = value => escapeHtml(value || '');
@@ -858,7 +1173,7 @@ async function renderDetail(){
   }
   els.detailGrid.innerHTML=entries.map(([k,v])=>{
     const wide = ((k === 'Commentaire' || k === 'Description du besoin' || k === 'Description / informations') && (ticket.module === 'Demande de devis' || ticket.module === 'Demande Aller voir')) ? ' comment-wide' : '';
-    return `<div class="info${wide}"><div class="k">${escapeHtml(k)}</div><div class="v">${v}</div></div>`;
+    return `<div class="{% if caisserie %}info${wide}{% else %}g-fact${wide || k==='Commentaire' ? ' g-wide' : ''}{% endif %}"><div class="k">${escapeHtml(k)}</div><div class="v">${v}</div></div>`;
   }).join('');
 
   const editBtn = document.getElementById('editTicketBtn');
@@ -885,7 +1200,7 @@ async function renderDetail(){
   } else {
     ticket.files.forEach(file=>{
       const item=document.createElement('div');
-      item.className='file-item';
+      item.className='{% if caisserie %}file-item{% else %}g-file-item{% endif %}';
       item.innerHTML=`<div><strong>${escapeHtml(file.name||'document')}</strong><div class="small">${file.size?Math.round(file.size/1024)+' Ko':''}</div></div>`;
       const btn=document.createElement('button');
       btn.className='link-btn';
@@ -909,7 +1224,7 @@ async function renderDetail(){
     els.managerSheetBox.innerHTML='';
     managerSheets.forEach(file=>{
       const item=document.createElement('div');
-      item.className='file-item';
+      item.className='{% if caisserie %}file-item{% else %}g-file-item{% endif %}';
       item.innerHTML=`<div><strong>${escapeHtml(file.name||'feuille_packing')}</strong><div class="small">${file.size?Math.round(file.size/1024)+' Ko':''}</div></div>`;
       const btn=document.createElement('button');
       btn.className='link-btn';
@@ -934,6 +1249,14 @@ async function renderDetail(){
   }
 }
 function updateCounts(){
+{% if not caisserie %}
+  const tickets=state.tickets;
+  els.countCreated.textContent=tickets.filter(t=>['Demande créée','En cours'].includes(t.status||'Demande créée')).length;
+  els.countProgress.textContent=tickets.filter(t=>t.status==='En cours').length;
+  els.countNew.textContent=tickets.filter(t=>(t.status||'Demande créée')==='Demande créée').length;
+  els.countDone.textContent=tickets.filter(t=>t.status==='Terminé').length;
+  return;
+{% endif %}
 
   let filtered = state.tickets;
 
@@ -1437,7 +1760,8 @@ renderRefForm();
 
 function setupManagerDrop(){
   const drop=document.getElementById('managerDrop'), inner=document.getElementById('managerDropInner');
-  inner.addEventListener('click',()=>els.managerFileInput.click());
+  {% if caisserie %}inner.addEventListener('click',()=>els.managerFileInput.click());{% else %}inner.addEventListener('click',e=>{if(!e.target.closest('button,input'))els.managerFileInput.click();});
+  document.getElementById('chooseManagerFile').addEventListener('click',e=>{e.stopPropagation();els.managerFileInput.click();});{% endif %}
   els.managerFileInput.addEventListener('change', async e => {
     await uploadManagerFiles(e.target.files || []);
     els.managerFileInput.value = '';
@@ -1492,7 +1816,7 @@ const savedManagerContext=window.ESINavigation?.readContext('list')||{};
 if(!new URLSearchParams(location.search).has('ticket')){
   if(typeof savedManagerContext.search==='string')state.searchTerm=savedManagerContext.search;
   if([...els.pillBtns].some(b=>b.dataset.filter===savedManagerContext.module&&b.style.display!=='none'))state.currentFilter=savedManagerContext.module;
-  if([...els.statusPillBtns].some(b=>b.dataset.statusFilter===savedManagerContext.status))state.currentStatusFilter=savedManagerContext.status;
+  if([...els.statusPillBtns].some(b=>b.dataset.statusFilter===savedManagerContext.status){% if not caisserie %}||savedManagerContext.status==='active'{% endif %})state.currentStatusFilter=savedManagerContext.status;
   els.searchInput.value=state.searchTerm;
   els.pillBtns.forEach(b=>b.classList.toggle('active',b.dataset.filter===state.currentFilter));
   els.statusPillBtns.forEach(b=>b.classList.toggle('active',b.dataset.statusFilter===state.currentStatusFilter));
@@ -1513,7 +1837,10 @@ els.statusPillBtns.forEach(btn=>btn.addEventListener('click',()=>{
   saveManagerContext();
   renderTable();
 }));
-document.getElementById('statusProgress').addEventListener('click',()=>updateSelectedTicketStatus('En cours'));
+{% if not caisserie %}document.querySelectorAll('[data-manager-kpi]').forEach(b=>b.addEventListener('click',()=>{
+  state.currentStatusFilter=state.currentStatusFilter===b.dataset.managerKpi?'all':b.dataset.managerKpi;
+  saveManagerContext();renderTable();
+}));{% endif %}document.getElementById('statusProgress').addEventListener('click',()=>updateSelectedTicketStatus('En cours'));
 document.getElementById('statusDone').addEventListener('click',()=>updateSelectedTicketStatus('Terminé'));
 document.getElementById('statusCancel').addEventListener('click',()=>updateSelectedTicketStatus('Annulé'));
 document.getElementById('validateAllerVoirBtn').addEventListener('click', validateAllerVoir);
