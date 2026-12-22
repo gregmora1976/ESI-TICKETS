@@ -83,6 +83,8 @@ def prepare_bon(bon, load_rows, public):
                 missing.append(esi)
                 output.append(line)
                 continue
+            # Réédition : les données actuelles priment sur le snapshot initial.
+            line.pop('article_details_by_esi',None)
             for dest, key in (('reference', 'reference'), ('designation', 'description'), ('projet', 'projet')):
                 if key in article and article[key] is not None:
                     line[dest] = text(article[key])
