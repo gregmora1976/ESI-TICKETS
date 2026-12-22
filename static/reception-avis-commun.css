@@ -1,0 +1,18 @@
+/* Formulaire commun, limité à la page de création d'avis. */
+.esi-avis-common .wrap{max-width:1180px;margin:auto;padding:16px}
+.esi-avis-common #common-avis{display:grid;gap:16px}
+.esi-avis-common .avis-common-panel{background:white;border:1px solid #d5e0e8;border-radius:12px;padding:20px;min-width:0}
+.esi-avis-common .avis-common-panel h2{margin:0 0 16px;font-size:18px;color:#173451}
+.esi-avis-common .avis-common-panel .section-title h2{margin:0}
+.esi-avis-common .avis-common-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.esi-avis-common .avis-common-line{border:1px solid #cedce6;border-radius:9px;padding:16px;background:#f8fafc;margin-top:12px}
+.esi-avis-common .avis-dimensions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+.esi-avis-common .avis-common-search{border:1px solid #d5e0e8;border-radius:8px;padding:12px;margin:12px 0}
+.esi-avis-common .avis-common-search summary{cursor:pointer;font-weight:700;color:#173451;min-height:32px}
+.esi-avis-common .avis-common-search .fields{margin-bottom:10px}
+.esi-avis-common .avis-totals{display:flex;flex-wrap:wrap;gap:16px;padding:14px 0 0}
+.esi-avis-common .avis-search-result{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #e4e9ef;padding:10px 0}
+.esi-avis-common input,.esi-avis-common button,.esi-avis-common .quiet{min-height:44px}
+.esi-avis-common .hint:empty{display:none}
+@media(max-width:740px){.esi-avis-common .avis-common-columns{grid-template-columns:1fr}.esi-avis-common .avis-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.esi-avis-common .wrap{padding:10px}.esi-avis-common .avis-common-panel{padding:14px}.esi-avis-common .avis-search-result{flex-wrap:wrap}}
