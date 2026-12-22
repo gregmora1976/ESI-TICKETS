@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Créer un avis d’arrivée — ESI TICKETS</title>
-<link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=design-pilot-r2-cascade-20261222"><link rel="stylesheet" href="/static/reception-avis-commun.css?v=1"></head>
+<link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=design-pilot-r2-cascade-20261222"><link rel="stylesheet" href="/static/reception-avis-commun.css?v=1"><link rel="stylesheet" href="/static/reception-correspondances.css?v=1"></head>
 <body class="esi-avis-common"><main class="wrap">
 <header class="hero"><div class="esi-brand"><img src="/static/logo.png" alt="ESI Fine Art"><span class="eyebrow">ESI TICKETS</span></div><div class="user"><strong>{{user_name}}</strong></div><a class="quiet" href="{{retour}}">Retour</a></header>
 <div class="esi-page-heading"><div><h1>Créer un avis d’arrivée</h1><p class="hint">Réception de marchandises</p></div></div>
-<form id="common-avis" data-look="{{url_for('agent_pymo.common_arrival_lookup',espace=scope)}}" data-articles="{{url_for('agent_pymo.common_arrival_articles',espace=scope)}}" data-save="{{url_for('agent_pymo.common_arrival_create',espace=scope)}}" data-csrf="{{csrf}}" data-scope="{{scope}}">
+<form id="common-avis" data-look="{{url_for('agent_pymo.common_arrival_lookup',espace=scope)}}" data-articles="{{url_for('agent_pymo.common_arrival_articles',espace=scope)}}" data-save="{{url_for('agent_pymo.common_arrival_create',espace=scope)}}" data-duplicates="{{url_for('agent_pymo.common_arrival_duplicates',espace=scope)}}" data-csrf="{{csrf}}" data-scope="{{scope}}">
 <section class="avis-common-panel"><h2>Informations dossier</h2><div class="fields">
 <label>N° dossier principal<input name="dossier_ref" id="avis-dossier" value="{{dossier}}" required maxlength="60"></label>
 <label>Client<input name="client" id="avis-client" value="{{'PYMO' if scope=='pymo' else ''}}" {{'readonly' if scope=='pymo' else 'required'}} maxlength="250"></label>
@@ -30,4 +30,4 @@
 <template id="avis-line-template"><article class="avis-common-line"><div class="section-title"><strong data-line-title>Nouvel article</strong><button class="quiet" type="button" data-remove>Retirer</button></div>
 <div class="fields"><label>N° ESI<input data-key="esi_id" readonly placeholder="Attribué à la création"></label><label>Quantité<input data-key="quantite" type="number" min="1" max="500" step="1" value="1" required></label><label>N° dossier<input data-key="dossier" maxlength="60" placeholder="Dossier principal"></label><label>Projet / exposition<input data-key="projet" maxlength="250" placeholder="Projet par défaut"></label><label>Référence<input data-key="reference" maxlength="150"></label><label>Désignation<input data-key="description" maxlength="500"></label></div>
 <div class="avis-dimensions"><label>Long. (cm)<input data-key="longueur_cm" type="number" min="0" max="1000000" step="any"></label><label>Larg. (cm)<input data-key="largeur_cm" type="number" min="0" max="1000000" step="any"></label><label>Haut. (cm)<input data-key="hauteur_cm" type="number" min="0" max="1000000" step="any"></label><label>Poids (kg)<input data-key="poids_kg" type="number" min="0" max="1000000" step="any"></label></div><p class="hint" data-line-totals></p></article></template>
-</main><script src="/static/reception-avis-commun.js?v=1" defer></script></body></html>
+</main><script src="/static/reception-correspondances.js?v=1" defer></script><script src="/static/reception-avis-commun.js?v=2" defer></script></body></html>
