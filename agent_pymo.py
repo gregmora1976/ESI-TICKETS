@@ -300,7 +300,9 @@ def arrival_pdf(ticket_id):
 @bp.get('/action/<action>')
 def action_page(action):
     if action not in ACTIONS: abort(404)
-    if action=='reception' and request.args.get('nouveau')!='1':
+    if action=='reception':
+        if request.args.get('nouveau')=='1':
+            return redirect(url_for('agent_pymo.common_arrival_new',dossier=clean(request.args.get('dossier'))[:60]))
         return redirect(url_for('agent_pymo.arrival_queue'))
     return page(view='action',action=action,dossier=clean(request.args.get('dossier'))[:60])
 
@@ -691,6 +693,9 @@ def arrival_validate(ticket_id):
     except RuntimeError:
         current_app.logger.exception('Validation réception PYMO')
         return error('Réception non confirmée. Actualisez avant de réessayer.',503)
+
+from reception_avis_common import register_arrival_creation
+register_arrival_creation(bp)
 
 def register_agent_pymo(app, namespace):
     app.extensions['agent_pymo_ns']=namespace
