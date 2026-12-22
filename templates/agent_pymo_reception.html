@@ -63,12 +63,12 @@
 <div class="fields arrival-location"><label>Réceptionnaire<input value="{{user_name}}" readonly></label><label>Lieu de stockage<input id="arrival-location" required maxlength="250" placeholder="Ex. Louvres – rack B12"></label><label class="span2">Commentaire (facultatif)<textarea id="arrival-comment" maxlength="2500" rows="2"></textarea></label></div>
 </div></div>
 <div id="arrival-plan" hidden>
-<div id="rx-edit" class="rx-panel">
-<div class="rx-head">{{icon('clipboard')}}<h2>Compléter les fiches articles</h2><b id="rx-edited"></b></div>
+<div id="rx-edit" class="rx-panel" role="region" aria-labelledby="arrival-plan-title">
+<div class="rx-head">{{icon('clipboard')}}<h2 id="arrival-plan-title">Compléter les fiches articles</h2><b id="rx-edited"></b></div>
 <p class="hint">Les informations connues sont reprises de la Base Articles. Chaque article ou partie est modifiable séparément. Le client, le dossier et les identifiants sont protégés.</p><script type="application/json" id="arrival-field-schema">{{article_fields|tojson}}</script><div id="arrival-article-details"></div>
 </div>
-<div id="rx-pack" class="rx-panel" hidden>
-<div class="rx-head">{{icon('boxes')}}<h2>Répartition physique</h2></div>
+<div id="rx-pack" class="rx-panel" role="region" aria-labelledby="rx-pack-title" hidden>
+<div class="rx-head">{{icon('boxes')}}<h2 id="rx-pack-title">Répartition physique</h2></div>
 <p id="arrival-plan-info" class="hint"></p>
 <div id="arrival-new-options"><label>Nombre de nouveaux Pre-packings<input id="arrival-package-count" type="number" min="1" max="1" step="1" inputmode="numeric"></label><div id="arrival-pack-types" class="arrival-pack-types"></div></div>
 <div id="arrival-units" class="receipt-list"></div><p id="rx-check" role="status"></p></div></div>
