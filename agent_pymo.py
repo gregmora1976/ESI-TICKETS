@@ -508,23 +508,30 @@ def arrival_queue():
     history=request.args.get('historique')=='1'
     try:
         tickets=all_movement_tickets()
-        if history:
-            arrivals=[]
-            for t in tickets:
-                a=arrival_info(t)
-                if not a: continue
-                docs=active_arrival_documents(t)
-                if not docs: continue
-                summary=ticket_summary(t,today())
-                arrivals.append(dict(summary,total=a['total'],received=a['received'],remaining=a['remaining'],
-                                     dossiers=sorted({r['dossier'] for r in a['rows'] if r['dossier']}),
-                                     document_count=len(docs),last_receipt=docs[0]['ref']))
-        else:
-            arrivals=pending_arrivals(tickets,today())
+        arrivals=[] if history else pending_arrivals(tickets,today())
+        completed=[]
+        for t in tickets:
+            a=arrival_info(t)
+            if not a: continue
+            docs=active_arrival_documents(t)
+            if not docs: continue
+            summary=ticket_summary(t,today())
+            completed.append(dict(summary,total=a['total'],received=a['received'],remaining=a['remaining'],
+                                  dossiers=sorted({r['dossier'] for r in a['rows'] if r['dossier']}),
+                                  document_count=len(docs),last_receipt=docs[0]['ref'],
+                                  last_receipt_date=docs[0]['date'],receipt_refs=[d['ref'] for d in docs]))
+        # Les dates enregistrées sont généralement ISO ; gérer également le format français historique.
+        def receipt_date(entry):
+            value=clean(entry['last_receipt_date'])
+            for fmt in ('%Y-%m-%d','%d/%m/%Y'):
+                try: return datetime.strptime(value[:10],fmt).date()
+                except ValueError: pass
+            return datetime.min.date()
+        completed.sort(key=receipt_date,reverse=True)
     except Exception:
         current_app.logger.exception('Avis à réceptionner Agent PYMO')
-        return page(view='arrival_queue',arrivals=[],queue_error=True,history=history),503
-    return page(view='arrival_queue',arrivals=arrivals,queue_error=False,history=history)
+        return page(view='arrival_queue',arrivals=[],completed=[],queue_error=True,history=history),503
+    return page(view='arrival_queue',arrivals=arrivals,completed=completed,queue_error=False,history=history)
 
 def scoped_arrival(ticket_id):
     from pymo_reception import arrival_info
