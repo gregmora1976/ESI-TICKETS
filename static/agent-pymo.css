@@ -273,3 +273,152 @@ input,select,textarea,.table-wrap{border-radius:7px}
 }
 @media(max-width:380px){.pymo-home .tiles{grid-template-columns:1fr}.esi-brand-divider{display:none}.eyebrow{font-size:11px}.hero .quiet{font-size:12px}.pymo-home .pymo-trello-entry{flex-wrap:wrap}.pymo-home .pymo-trello-entry .trello-entry-open{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.pymo-home .tile{transition:none}}
+
+/* Agent PYMO — tableau de bord R2. Sélecteurs dédiés à l'accueil uniquement :
+   ni les sous-pages PYMO, ni les autres espaces ESI, ni les vues Trello ne sont modifiés. */
+body.pymo-home{--pd-navy:#172e43;--pd-ink:#172a3a;--pd-muted:#546677;--pd-line:#dce3e9;--pd-bg:#f3f5f7;--pd-white:#fff;--pd-blue:#075e8a;background:var(--pd-bg);color:var(--pd-ink);font:15px/1.45 Arial,Helvetica,sans-serif}
+body.pymo-home>main.wrap{padding:0;max-width:1450px;width:100%;margin:auto}
+.pymo-home .pymo-dash-header{min-height:62px;padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pd-navy);color:#fff;border:0;border-radius:0;box-shadow:none}
+.pymo-home .pymo-dash-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.pymo-home .pymo-dash-logo{display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#fff;border-radius:4px;padding:3px 6px}
+.pymo-home .pymo-dash-logo img{display:block;width:60px;height:35px;object-fit:contain}
+.pymo-home .pymo-dash-brand-line{width:1px;height:28px;background:#ffffff35}
+.pymo-home .pymo-dash-brand-name{font-size:13px;font-weight:700;letter-spacing:.065em;white-space:nowrap}
+.pymo-home .pymo-dash-account{margin-left:auto;display:flex;align-items:center;gap:9px;min-width:0}
+.pymo-home .pymo-dash-account>div{min-width:0;overflow-wrap:anywhere}
+.pymo-home .pymo-dash-account strong{display:block;font-size:13px;line-height:1.3}
+.pymo-home .pymo-dash-account small{display:block;color:#c1d0dd;font-size:12px;line-height:1.3}
+.pymo-home .pymo-dash-user-icon{display:grid;place-items:center;width:34px;height:34px;background:#ffffff17;border:1px solid #ffffff25;border-radius:50%;flex-shrink:0;color:#e3edf6}
+.pymo-home .pymo-dash-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pymo-home .pymo-dash-nav form{margin:0}
+.pymo-home .pymo-dash-nav a,.pymo-home .pymo-dash-logout{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;color:#fff;background:transparent;border:0;border-radius:5px;text-decoration:none;font:600 13px/1.3 Arial,Helvetica,sans-serif;cursor:pointer}
+.pymo-home .pymo-dash-nav a:hover,.pymo-home .pymo-dash-logout:hover{background:#ffffff18}
+.pymo-home .pymo-dash-nav a{border-left:1px solid #ffffff2b}
+.pymo-home .pymo-dash-logout .esi-icon{width:18px;height:18px}
+.pymo-home .pymo-dash{padding:24px;display:grid;gap:22px}
+.pymo-home .pymo-dash h1,.pymo-home .pymo-dash h2,.pymo-home .pymo-dash h3,.pymo-home .pymo-dash p{margin:0;line-height:1.3}
+.pymo-home .pymo-dash h1{font-size:28px;font-weight:700;letter-spacing:-.04em}
+.pymo-home .pymo-dash h2{font-size:18px;letter-spacing:-.02em;color:var(--pd-ink);font-weight:700}
+.pymo-home .pymo-dash h3{font-size:15px;font-weight:700;color:var(--pd-ink)}
+.pymo-home .pymo-dash-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pymo-home .pymo-dash-page-head p{font-size:13px;margin-top:5px;color:var(--pd-muted)}
+.pymo-home .pymo-dash-refresh{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 13px;border:1px solid var(--pd-line);border-radius:6px;background:#fff;text-decoration:none;color:var(--pd-navy);font-size:13px;font-weight:700}
+.pymo-home .pymo-dash-refresh:hover{background:#edf2f6}
+.pymo-home .pymo-dash-refresh .esi-icon{width:17px;height:17px}
+.pymo-home .pymo-dash-top{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:20px;align-items:start}
+.pymo-home .pymo-dash-left{display:grid;gap:18px;min-width:0}
+.pymo-home .pymo-dash-top>section{min-width:0}
+.pymo-home .pymo-dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;min-height:25px}
+.pymo-home .pymo-dash-count{color:var(--pd-muted);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pymo-home .pymo-dash-surface{background:var(--pd-white);border:1px solid var(--pd-line);border-left:3px solid var(--pd-navy);border-radius:8px;box-shadow:0 1px 2px #172e4306;min-width:0;overflow:hidden}
+.pymo-home .pymo-dash-group-head{display:flex;align-items:center;gap:9px;min-height:48px;padding:11px 15px;border-bottom:1px solid #e8edf0}
+.pymo-home .pymo-dash-group-head>.esi-icon{width:19px;height:19px;color:var(--pd-muted)}
+.pymo-home .pymo-dash-group-head .pymo-dash-count{margin-left:auto}
+.pymo-home .pymo-dash-group-head p{font-size:13px;color:var(--pd-muted);margin-top:3px}
+.pymo-home .pymo-dash-movement{display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:90px;padding:14px 15px;border:0;border-bottom:1px solid #e8edf0;border-radius:0;color:var(--pd-ink);text-decoration:none;background:#fff}
+.pymo-home .pymo-dash-movement:hover,.pymo-home .pymo-dash-ticket:hover{background:#f6f9fb}
+.pymo-home .pymo-dash-date{display:grid;gap:2px;border-right:1px solid var(--pd-line);padding-right:10px;font-size:12px;color:var(--pd-muted);line-height:1.25}
+.pymo-home .pymo-dash-date strong{font-size:22px;letter-spacing:-.035em;color:var(--pd-ink)}
+.pymo-home .pymo-dash-record{min-width:0;overflow-wrap:anywhere}
+.pymo-home .pymo-dash-record strong{display:block;font-size:15px;font-weight:700;line-height:1.35;color:var(--pd-ink)}
+.pymo-home .pymo-dash-description{display:block;font-size:14px;margin-top:3px}
+.pymo-home .pymo-dash-meta{display:block;font-size:13px;line-height:1.4;color:var(--pd-muted);margin-top:3px}
+.pymo-home .pymo-dash-movement-right{display:grid;justify-items:end;gap:5px}
+.pymo-home .pymo-dash-status{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;max-width:100%;border-radius:4px;background:#edf2f6;color:#415b70;font-size:12px;font-weight:700;line-height:1.25;white-space:normal}
+.pymo-home .pymo-dash-status.late{background:#fbeceb;color:#a63a36}
+.pymo-home .pymo-dash-status.now{background:#fef2d8;color:#835707}
+.pymo-home .pymo-dash-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+.pymo-home .pymo-dash-text-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--pd-blue);font-size:13px;font-weight:700;white-space:nowrap}
+.pymo-home .pymo-dash-text-action .esi-icon{width:16px;height:16px}
+.pymo-home .pymo-dash-list-link{display:flex;align-items:center;gap:7px;justify-content:flex-end;min-height:44px;padding:8px 15px;border-bottom:0;border-radius:0;color:var(--pd-blue);font-weight:700;font-size:13px;text-decoration:none}
+.pymo-home .pymo-dash-list-link:hover{background:#f6f9fb}
+.pymo-home .pymo-dash-list-link .esi-icon{width:16px;height:16px}
+.pymo-home .pymo-dash-pickups{border-top:1px solid var(--pd-line)}
+.pymo-home .pymo-dash-pickups .pymo-dash-group-head{min-height:60px}
+.pymo-home .pymo-dash-pickups .pymo-dash-group-head:last-child,.pymo-home .pymo-dash-pickups .pymo-dash-movement:last-child{border-bottom:0}
+.pymo-home .pymo-dash-empty{padding:13px 15px;color:var(--pd-muted);font-size:13px}
+.pymo-home .pymo-dash-alert{padding:13px 15px;background:#fff1f1;color:#9f1239;font-size:14px}
+.pymo-home .pymo-dash-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pymo-home .pymo-dash-tile{min-width:0;min-height:84px;display:grid;grid-template-columns:minmax(0,1fr) 16px;grid-template-rows:auto auto;align-content:center;align-items:center;gap:7px 5px;padding:12px 13px;background:#fff;border:1px solid var(--pd-line);border-radius:7px;color:var(--pd-navy);text-decoration:none;box-shadow:0 1px 2px #172e4306;transition:background .15s,border-color .15s}
+.pymo-home .pymo-dash-tile:hover{background:#f1f5f8;border-color:#aabfce}
+.pymo-home .pymo-dash-tile-icon{grid-column:1;grid-row:1;color:#41647c}
+.pymo-home .pymo-dash-tile-icon .esi-icon{width:22px;height:22px}
+.pymo-home .pymo-dash-tile-arrow{grid-column:2;grid-row:1;color:#8596a3}
+.pymo-home .pymo-dash-tile-arrow .esi-icon{width:15px;height:15px}
+.pymo-home .pymo-dash-tile strong{grid-column:1/-1;font-size:15px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.pymo-home .pymo-dash-tile.is-primary{background:var(--pd-navy);border-color:var(--pd-navy);color:#fff}
+.pymo-home .pymo-dash-tile.is-primary:hover{background:#23435d;border-color:#23435d}
+.pymo-home .pymo-dash-tile.is-primary .pymo-dash-tile-icon{color:#e5eff6}
+.pymo-home .pymo-dash-tile.is-primary .pymo-dash-tile-arrow{color:#b6c8d6}
+.pymo-home .pymo-dash-request{display:flex;align-items:center;gap:12px;min-height:72px;padding:13px 15px;border-left-color:#087db3;text-decoration:none;color:var(--pd-ink)}
+.pymo-home .pymo-dash-request:hover{background:#f6f9fb}
+.pymo-home .pymo-dash-request-icon{width:38px;height:38px;background:#e6f0f7;color:#07689b;border-radius:6px;display:grid;place-items:center;flex-shrink:0}
+.pymo-home .pymo-dash-request-info{min-width:0;overflow-wrap:anywhere}
+.pymo-home .pymo-dash-request-info strong{display:block;font-size:15px}
+.pymo-home .pymo-dash-request-info small{display:block;font-size:13px;color:var(--pd-muted);margin-top:3px}
+.pymo-home .pymo-dash-request .pymo-dash-text-action{margin-left:auto}
+.pymo-home .pymo-dash-ticket-head,.pymo-home .pymo-dash-ticket{display:grid;grid-template-columns:minmax(92px,.75fr) minmax(150px,1.65fr) minmax(105px,.9fr) minmax(105px,.8fr) 18px;align-items:center;gap:12px;padding:11px 15px}
+.pymo-home .pymo-dash-ticket-head{background:#f5f7f9;font-size:12px;color:var(--pd-muted);font-weight:700;border-bottom:1px solid var(--pd-line)}
+.pymo-home .pymo-dash-ticket{min-height:65px;border:0;border-bottom:1px solid #e7ecef;border-radius:0;font-size:14px;color:var(--pd-ink);text-decoration:none;background:#fff}
+.pymo-home .pymo-dash-ticket-id{min-width:0;overflow-wrap:anywhere}
+.pymo-home .pymo-dash-ticket-id strong{display:block;font-size:14px}
+.pymo-home .pymo-dash-ticket-date{font-variant-numeric:tabular-nums;color:var(--pd-muted);overflow-wrap:anywhere}
+.pymo-home .pymo-dash-ticket-date span{display:block;font-size:12px}
+.pymo-home .pymo-dash-ticket-stat{justify-self:start;min-width:0}
+.pymo-home .pymo-dash-ticket-arrow{color:#8193a3}
+.pymo-home .pymo-dash-ticket-arrow .esi-icon{width:16px;height:16px}
+.pymo-home .pymo-dash-interventions{border-top:1px solid var(--pd-line)}
+.pymo-home .pymo-dash-interventions>.pymo-dash-group-head:last-child{border-bottom:0}
+.pymo-home .pymo-dash-task{display:flex;align-items:center;gap:12px;padding:12px 15px;min-height:66px;border-bottom:1px solid #e8edf0}
+.pymo-home .pymo-dash-task .pymo-dash-record{flex:1}
+.pymo-home .pymo-dash-task-button{background:#fff;color:#177446;border:1px solid #a9cab7;border-radius:6px;font-size:13px;font-weight:700;min-height:44px;padding:9px 12px;white-space:normal}
+.pymo-home .pymo-dash-task-button:hover:not(:disabled){background:#e6f4eb}
+.pymo-home .pymo-dash-history{background:#f5f7f9;border-top:1px solid var(--pd-line);padding:0 15px}
+.pymo-home .pymo-dash-history summary{min-height:44px;padding:12px 0;color:var(--pd-muted);font-size:13px;font-weight:700;cursor:pointer}
+.pymo-home .pymo-dash-history .pymo-dash-task{padding-inline:0}
+.pymo-home .pymo-dash-admin-tools{display:flex;justify-content:flex-end}
+.pymo-home .pymo-dash :focus-visible,.pymo-home .pymo-dash-header :focus-visible{outline:2px solid #0785c3;outline-offset:-3px}
+@media(min-width:851px) and (max-width:1080px){
+ .pymo-home .pymo-dash-movement{grid-template-columns:59px minmax(0,1fr);gap:8px 10px}
+ .pymo-home .pymo-dash-movement-right{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .pymo-home .pymo-dash-movement-right .pymo-dash-text-action{min-height:36px}
+}
+@media(max-width:850px){
+ .pymo-home .pymo-dash-header{padding:10px 20px}
+ .pymo-home .pymo-dash{padding:20px;gap:20px}
+ .pymo-home .pymo-dash-top{grid-template-columns:1fr;gap:20px}
+ .pymo-home .pymo-dash-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pymo-home .pymo-dash-tile{min-height:76px}
+}
+@media(max-width:660px){
+ .pymo-home .pymo-dash-header{padding:10px 15px;gap:8px}
+ .pymo-home .pymo-dash-account{max-width:45%}
+ .pymo-home .pymo-dash-nav{flex-basis:100%;justify-content:flex-end}
+ .pymo-home .pymo-dash{padding:15px;gap:18px}
+ .pymo-home .pymo-dash h1{font-size:24px}
+ .pymo-home .pymo-dash h2{font-size:17px}
+ .pymo-home .pymo-dash-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pymo-home .pymo-dash-ticket-head{display:none}
+ .pymo-home .pymo-dash-ticket{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 16px;gap:6px 10px;padding:12px 15px}
+ .pymo-home .pymo-dash-ticket-id{grid-column:1;grid-row:1}
+ .pymo-home .pymo-dash-ticket>.pymo-dash-record{grid-column:2;grid-row:1/3}
+ .pymo-home .pymo-dash-ticket-date{grid-column:1;grid-row:2;font-size:12px}
+ .pymo-home .pymo-dash-ticket-stat{grid-column:2;grid-row:3}
+ .pymo-home .pymo-dash-ticket-arrow{grid-column:3;grid-row:1/4;align-self:center}
+ .pymo-home .pymo-dash-task{flex-wrap:wrap}
+ .pymo-home .pymo-dash-task .pymo-dash-record{flex-basis:100%}
+}
+@media(max-width:480px){
+ .pymo-home .pymo-dash-movement{grid-template-columns:53px minmax(0,1fr);gap:8px 10px;padding:12px}
+ .pymo-home .pymo-dash-movement-right{grid-column:2;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ .pymo-home .pymo-dash-movement-right .pymo-dash-text-action{min-height:40px}
+ .pymo-home .pymo-dash-section-head{align-items:flex-start}
+ .pymo-home .pymo-dash-count{white-space:normal;text-align:right}
+ .pymo-home .pymo-dash-request{flex-wrap:wrap}
+ .pymo-home .pymo-dash-request .pymo-dash-text-action{margin-left:auto}
+ .pymo-home .pymo-dash-brand{gap:7px}
+ .pymo-home .pymo-dash-account{max-width:46%}
+ .pymo-home .pymo-dash-user-icon{display:none}
+ .pymo-home .pymo-dash-brand-name{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.pymo-home .pymo-dash-tile{transition:none}}
