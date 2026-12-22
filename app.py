@@ -1066,10 +1066,12 @@ def _colis_member_summaries(selected_items, colis_by_esi):
             colis_ref = _as_text((colis_by_esi or {}).get(esi_id)).strip()
             if not esi_id or not colis_ref:
                 continue
+            from reception_article_details import unit_display
+            display=unit_display(item,esi_id)
             summaries.setdefault(colis_ref, []).append({
                 'esi_id': esi_id,
-                'reference': _as_text(item.get('reference')).strip(),
-                'description': _as_text(item.get('designation') or item.get('description')).strip(),
+                'reference': _as_text(display['reference']).strip(),
+                'description': _as_text(display['designation']).strip(),
                 'partie_label': _as_text(part_map.get(esi_id)).strip(),
                 'parent_esi': _as_text(parent_map.get(esi_id)).strip(),
                 **{k: _as_text(item[k]).strip() for k in ('dossier', 'projet') if k in item},
@@ -2059,15 +2061,17 @@ def _build_article_labels_from_selected(selected_items, dossier, client, lieu, c
         part_map = item.get("partie_par_esi") if isinstance(item.get("partie_par_esi"), dict) else {}
         parent_map = item.get("parent_esi_par_esi") if isinstance(item.get("parent_esi_par_esi"), dict) else {}
         for esi_id in item.get("esi_ids") or []:
+            from reception_article_details import unit_display
+            display=unit_display(item,esi_id)
             labels.append({
                 "titre": "ARTICLE",
                 "principal": esi_id,
                 "esi_id": esi_id,
                 "dossier": item.get("dossier") or dossier,
                 "client": client,
-                "charge_projet": _as_text(charge_projet).strip(),
-                "reference": _as_text(item.get("reference")).strip(),
-                "designation": _as_text(item.get("designation") or item.get("description")).strip(),
+                "charge_projet": _as_text(display["charge_projet"] if display["charge_projet"] is not None else charge_projet).strip(),
+                "reference": _as_text(display["reference"]).strip(),
+                "designation": _as_text(display["designation"]).strip(),
                 "partie": _as_text(part_map.get(esi_id)).strip(),
                 "article_principal": _as_text(parent_map.get(esi_id)).strip(),
                 "quantite": "1",
@@ -2427,13 +2431,14 @@ def _ensure_articles_for_ticket(ticket, save=True):
 
 def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réceptionné",
                               colis=None, colis_by_esi=None, colis_type_by_esi=None,
-                              colis_esi_by_ref=None, reception_ref="", receptionne_par="", projet_by_esi=None):
+                              colis_esi_by_ref=None, reception_ref="", receptionne_par="", projet_by_esi=None, details_by_esi=None, photos_by_esi=None, expected_client=None):
     """Met à jour la fiche globale des articles après une réception, avec colis et type précis par ESI."""
     colis_by_esi = dict(colis_by_esi or {})
     colis_type_by_esi = dict(colis_type_by_esi or {})
     colis_esi_by_ref = dict(colis_esi_by_ref or {})
     fallback = list(colis or [])
     parent_ids_to_sync = set()
+    issues=[]
     for esi_id in esi_ids or []:
         esi_id = _as_text(esi_id).strip()
         if not esi_id:
@@ -2444,8 +2449,11 @@ def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réc
         safe_esi = urllib.parse.quote(esi_id, safe='-')
         rows = supabase_rest_request("GET", "articles", f"select=*&esi_id=eq.{safe_esi}&limit=1") or []
         if not rows:
+            if expected_client is not None: raise ValueError("Article reçu introuvable.")
             continue
         current = dict(rows[0])
+        if expected_client is not None and _as_text(current.get("client")).strip().casefold()!=expected_client.casefold():
+            raise ValueError("Article hors client de la réception.")
         raw = current.get("raw_json") if isinstance(current.get("raw_json"), dict) else {}
         raw = dict(raw or {})
         part_meta = _article_part_meta(current)
@@ -2473,6 +2481,19 @@ def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réc
                  "updated_at": datetime.now().isoformat(), "raw_json": raw}
         if esi_id in (projet_by_esi or {}):
             patch['projet'] = projet_by_esi[esi_id]
+        if esi_id in (details_by_esi or {}):
+            from reception_article_details import details_patch
+            patch.update(details_patch(_article_row_to_public(current),raw,details_by_esi[esi_id],_article_calculated_metrics))
+        if esi_id in (photos_by_esi or {}):
+            filename,mime,content=photos_by_esi[esi_id]
+            storage_path=f'article_photos/{safe_filename(esi_id)}/{datetime.now().strftime("%Y%m%d%H%M%S%f")}_{safe_filename(filename)}'
+            try:
+                supabase_upload_bytes(storage_path,content,mime)
+                raw.update(photo_storage_path=storage_path,photo_filename=filename,photo_content_type=mime,photo_updated_at=datetime.now().isoformat())
+                raw.pop('photo_deleted_at',None)
+            except Exception:
+                issues.append(esi_id)
+                app.logger.exception("Photo de réception non enregistrée pour %s",esi_id)
         merged = dict(current); merged.update(patch); patch["search_text"] = _article_search_text(merged)
         supabase_rest_request("PATCH", "articles", f"esi_id=eq.{safe_esi}", patch, prefer="return=minimal")
 
@@ -2481,6 +2502,7 @@ def _update_article_logistics(esi_ids, lieu_stockage="", statut_logistique="Réc
             _sync_parent_parts_logistics(parent_esi)
         except Exception as e:
             print(f"[ARTICLES] Synchronisation article principal {parent_esi} impossible: {e}")
+    return issues
 
 
 def _article_ids_for_received_units(item, previous_qty, qty_received):
@@ -5583,7 +5605,8 @@ def _prepacking_label_content(colis_ref, selected_items=None, colis_by_esi=None,
         for item in selected_items:
             for esi_id in item.get('esi_ids') or []:
                 if (colis_by_esi or {}).get(esi_id) == colis_ref:
-                    members[esi_id] = item
+                    from reception_article_details import unit_display
+                    members[esi_id] = dict(item,**unit_display(item,esi_id))
                 else:
                     members.pop(esi_id, None)
     # Une entree par identifiant ESI, sans fusion des valeurs identiques.
@@ -12243,7 +12266,7 @@ def api_avis_arrivee_pdf(ticket_id):
 
 
 @app.route('/api/tickets/<ticket_id>/reception-avis-arrivee', methods=['POST'])
-def api_reception_avis_arrivee(ticket_id):
+def api_reception_avis_arrivee(ticket_id, data_override=None, reception_article_updates=None, reception_article_display=None, reception_article_photos=None, expected_client=None):
     """Valide une réception partielle/totale d'un avis d'arrivée et génère les étiquettes."""
     ticket = load_ticket(ticket_id)
     if not ticket:
@@ -12253,7 +12276,7 @@ def api_reception_avis_arrivee(ticket_id):
     if module_normalise != "Avis d'arrivée" and not _as_text(ticket_id).startswith('ARR-'):
         return jsonify({'ok': False, 'error': "Ce ticket n'est pas un avis d'arrivée"}), 400
 
-    data = request.get_json(silent=True) or {}
+    data = data_override if data_override is not None else (request.get_json(silent=True) or {})
     receptionne_par = _as_text(data.get('receptionne_par')).strip()
     lieu_stockage = _as_text(data.get('lieu_stockage')).strip()
     numero_dossier = _as_text(data.get('numero_dossier')).strip()
@@ -12277,6 +12300,8 @@ def api_reception_avis_arrivee(ticket_id):
         return jsonify({'ok': False, 'error': 'Le nombre de nouveaux Pre-Packings ne peut pas être négatif'}), 400
 
     avis = dict(ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {})
+    if expected_client is not None and _as_text(avis.get('client') or ticket.get('dossier')).strip().casefold()!=expected_client.casefold():
+        return jsonify({'ok':False,'error':'Client de l’avis modifié.'}),409
     numero_dossier = _as_text(avis.get('dossier_ref') or ticket.get('dossier') or numero_dossier).strip()
     if not numero_dossier:
         return jsonify({'ok': False, 'error': 'N° dossier obligatoire pour numéroter les Pre-Packings'}), 400
@@ -12438,6 +12463,18 @@ def api_reception_avis_arrivee(ticket_id):
         except ValueError as e:
             return jsonify({'ok': False, 'error': str(e)}), 400
 
+        from reception_article_details import bind_details
+        try:
+            article_edits = bind_details(selected,reception_article_updates or {},reception_article_display)
+            # Map photos without saving image data in the reception history.
+            article_photos = {u['esi_id']:reception_article_photos[k]
+                              for item in selected for u in item.get('reception_units',[])
+                              if (k:=f"{u['index']}:{u['unit_offset']}:{u['part_index']}") in (reception_article_photos or {})}
+            if len(article_photos)!=len(reception_article_photos or {}):
+                raise ValueError('Une photo ne correspond plus à une unité physique.')
+        except ValueError as e:
+            return jsonify({'ok':False,'error':str(e)}),400
+
         nombre_colis = len(colis_refs)
 
         charge_projet = _as_text(avis.get('coordinateur') or ticket.get('chargeProjet') or '').strip()
@@ -12578,8 +12615,9 @@ def api_reception_avis_arrivee(ticket_id):
         ticket['updatedAt'] = now.isoformat()
 
         save_ticket(ticket)
+        article_update_warning=False
         try:
-            _update_article_logistics(
+            issues=_update_article_logistics(
                 reception_esi_ids,
                 lieu_stockage=lieu_stockage,
                 statut_logistique="Réceptionné",
@@ -12589,8 +12627,11 @@ def api_reception_avis_arrivee(ticket_id):
                 reception_ref=reception_ref,
                 receptionne_par=receptionne_par,
                 projet_by_esi={esi: item['projet'] for item in selected for esi in item.get('esi_ids', [])},
+                details_by_esi=article_edits,photos_by_esi=article_photos,expected_client=expected_client,
             )
+            article_update_warning=bool(issues)
         except Exception as e:
+            article_update_warning=True
             print(f"[ARTICLES] Mise à jour logistique avis impossible: {e}")
 
     return jsonify({
@@ -12604,6 +12645,7 @@ def api_reception_avis_arrivee(ticket_id):
         'bon_reception_filename': reception_pdf_filename,
         'etiquettes_articles_filename': article_labels_filename,
         'etiquettes_colis_filename': colis_labels_filename,
+        'article_update_warning':article_update_warning,
         'status': ticket.get('status')
     })
 
@@ -12809,14 +12851,16 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
         if esi_ids:
             for esi_id in esi_ids:
                 part_label = _as_text(partie_par_esi.get(esi_id)).strip()
-                designation = _as_text(row.get('designation') or row.get('description')).strip()
+                from reception_article_details import unit_display
+                display=unit_display(row,esi_id)
+                designation = _as_text(display['designation']).strip()
                 if part_label:
                     designation = (designation + f" - Partie {part_label}").strip(" -")
                 colis_ref = _as_text(colis_par_esi.get(esi_id)).strip()
                 colis_type = _normalise_colis_type(type_colis_par_esi.get(esi_id) or bon_colis_types.get(colis_ref))
                 unit_rows.append({
                     'esi_id': esi_id,
-                    'reference': row.get('reference'),
+                    'reference': display['reference'],
                     'designation': designation,
                     'partie': part_label,
                     'parent_esi': _as_text(parent_esi_par_esi.get(esi_id)).strip(),
@@ -12824,7 +12868,7 @@ def _build_reception_form_pdf_bytes(ticket, bon, source_type="enlevement"):
                     'colis_type': colis_type,
                     'dossier': row.get('dossier') or dossier,
                     'projet': row.get('projet', projet),
-                    'dimensions': row.get('dimensions'),
+                    'dimensions': display['dimensions'],
                     'quantite': '1',
                     'lieu_stockage': row.get('lieu_stockage') or bon.get('lieu_stockage'),
                 })
