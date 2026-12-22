@@ -121,7 +121,9 @@ def register_security(app, db_request, load_ticket):
             if path == '/client-pymo' or path.startswith('/client-pymo/') or path == '/changer-mot-de-passe':
                 return None
             return forbidden()
-        if path == '/' and role in ('DEMANDEUR', 'GESTIONNAIRE', 'ADMIN'):
+        if role == 'DEMANDEUR' and path in ('/', '/accueil'):
+            return redirect('/demandeur')
+        if path == '/' and role in ('GESTIONNAIRE', 'ADMIN'):
             return redirect('/accueil')
         if (path == '/caisserie' or path.startswith(('/caisserie/', '/api/caisserie/'))) and role not in ('ADMIN', 'CAISSERIE'):
             return forbidden()
@@ -327,6 +329,8 @@ def register_security(app, db_request, load_ticket):
                                 return redirect('/client-pymo')
                             if user['profil']=='AGENT_PYMO':
                                 return redirect('/agent-pymo')
+                            if user['profil']=='DEMANDEUR' and urlsplit(next_path).path in ('/', '/accueil'):
+                                return redirect('/demandeur')
                             return redirect('/operateur' if user['profil']=='OPERATEUR' and not (next_path.startswith('/article/') or urlsplit(next_path).path == '/operateur') else next_path)
                         error = 'Mot de passe incorrect.'
                     else:
@@ -491,6 +495,8 @@ def register_security(app, db_request, load_ticket):
         if not user: return redirect('/login')
         error = ''; success=False
         next_path = safe_next(request.args.get('next'))
+        if user['profil'] == 'DEMANDEUR' and urlsplit(next_path).path in ('/', '/accueil'):
+            next_path = '/demandeur'
         if request.method == 'POST':
             if not hmac.compare_digest(request.form.get('csrf',''), session.get('esi_csrf','')): abort(403)
             old = request.form.get('ancien',''); new = request.form.get('nouveau','')
