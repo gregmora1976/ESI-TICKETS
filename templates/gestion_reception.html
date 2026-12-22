@@ -220,9 +220,6 @@ html body.gestion-reception-pilot .ticket-modal .day-list-ticket{border-radius:6
 #gestion-reception-app #planningFullscreenBtn svg{width:15px;height:15px}
 #gestion-reception-app .r-day{cursor:pointer}
 #gestion-reception-app .r-daybutton:focus-visible{outline:2px solid #087db3!important;outline-offset:1px}
-#gestion-reception-app .r-day.is-overflow .r-daycount{display:inline-flex!important;align-items:center;background:#e0edf5;color:#075e8a;font-size:12px;font-weight:700;border-radius:4px;padding:3px 6px;white-space:nowrap;line-height:1.2}
-#gestion-reception-app .r-day.is-overflow .r-day-events{visibility:hidden;pointer-events:none}
-#gestion-reception-app .r-day.is-overflow .r-day-events[aria-hidden=true]{visibility:hidden}
 @media(min-width:768px){
   html body.gestion-reception-pilot{height:100dvh;min-height:0!important;overflow:hidden}
   #gestion-reception-app{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
@@ -243,7 +240,6 @@ html body.gestion-reception-pilot .ticket-modal .day-list-ticket{border-radius:6
   #gestion-reception-app .r-dayhead{flex:0 0 auto;min-height:24px}
   #gestion-reception-app .r-day-events{flex:1 1 0;min-height:0;overflow:hidden;gap:4px}
   #gestion-reception-app .r-grid button.r-event{flex:0 0 auto;min-height:0!important;padding:4px 6px 4px 7px!important;gap:2px}
-  #gestion-reception-app .r-grid .r-day:not(.r-measured) .r-day-events{visibility:hidden}
   #gestion-reception-app .r-daycount{font-size:11px}
   #gestion-reception-app .r-footer{flex:0 0 auto;padding:5px 12px}
 }
@@ -261,7 +257,6 @@ html body.gestion-reception-pilot .ticket-modal .day-list-ticket{border-radius:6
 }
 @media(max-width:767px){
   #gestion-reception-app #planningFullscreenBtn{display:none!important}
-  #gestion-reception-app .r-day.is-overflow .r-day-events{visibility:visible;pointer-events:auto}
 }
 /* Le plein écran natif concerne le document entier : les fenêtres de détail,
    qui sont des sœurs du planning, restent visibles et utilisables. */
@@ -270,6 +265,38 @@ html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app mai
 html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app main>.r-shortcuts,
 html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app main>.r-pending{display:none!important}
 html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app main{padding:8px}
+
+
+/* Each date always exposes its first three tickets; the day modal remains exhaustive.
+   Fullscreen shows the reference/type line, normal view only the client name. */
+#gestion-reception-app .r-daycount{display:inline!important;font-variant-numeric:tabular-nums}
+#gestion-reception-app .r-day.has-more .r-daycount{color:#075e8a;font-weight:700;background:#e0edf5;padding:2px 5px;border-radius:4px;line-height:1.15;white-space:nowrap}
+html body.gestion-reception-pilot #gestion-reception-app .r-grid button.r-event{min-width:0;min-height:0!important;overflow:hidden;padding:3px 6px!important;gap:0;justify-content:center}
+#gestion-reception-app .r-grid button.r-event strong{font-weight:700;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gestion-reception-app .r-grid button.r-event small{display:none!important;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-grid button.r-event small{display:block!important}
+@media(min-width:768px){
+  #gestion-reception-app .r-grid .r-day{padding:3px 5px;gap:2px}
+  #gestion-reception-app .r-dayhead{min-height:18px;gap:4px}
+  html body.gestion-reception-pilot #gestion-reception-app .r-daybutton{min-height:18px!important;padding:0 5px!important;line-height:1.1}
+  #gestion-reception-app .r-day-events{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));align-content:start;align-items:start;gap:2px;min-height:0;overflow:hidden}
+  html body.gestion-reception-pilot #gestion-reception-app .r-grid button.r-event{height:100%;max-height:23px;min-height:0!important;padding:0 6px!important;gap:0;align-items:flex-start}
+  html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-grid button.r-event{max-height:39px;padding:1px 6px!important}
+  #gestion-reception-app .r-grid button.r-event strong{font-size:clamp(9px,1.52dvh,12px)}
+  #gestion-reception-app .r-grid button.r-event small{font-size:clamp(9px,1.4dvh,11px)}
+}
+@media(min-width:768px) and (max-height:780px){
+  #gestion-reception-app .r-grid .r-day{padding:2px 4px;gap:1px}
+  #gestion-reception-app .r-dayhead{min-height:16px}
+  html body.gestion-reception-pilot #gestion-reception-app .r-daybutton{min-height:16px!important;font-size:11px}
+  #gestion-reception-app .r-daycount{font-size:10px}
+  #gestion-reception-app .r-day-events{gap:1px}
+  html body.gestion-reception-pilot.planning-fullscreen #gestion-reception-app .r-grid button.r-event{padding:0 5px!important}
+}
+@media(max-width:767px){
+  #gestion-reception-app .r-grid button.r-event{min-height:27px!important}
+  #gestion-reception-app .r-daycount{font-size:10px}
+}
 
 </style>
 </head>
@@ -1690,6 +1717,7 @@ function renderCalendar(){
       const dayTickets=(g[key]||[]).sort((a,b)=>planningEventText(a).localeCompare(planningEventText(b)));
       if(!other)monthCount+=dayTickets.length;if(!dayTickets.length)day.classList.add('empty');
       day.dataset.ticketCount=String(dayTickets.length);
+      if(dayTickets.length>3)day.classList.add('has-more');
       const num=document.createElement('div');num.className='r-dayhead';
       const numLabel=document.createElement('button');numLabel.type='button';numLabel.className='r-daybutton';numLabel.setAttribute('aria-label',formatPlanningDateLabel(key)+' — '+dayTickets.length+' ticket'+(dayTickets.length===1?'':'s'));
       const weekday=document.createElement('span');weekday.className='r-mobileweekday';weekday.textContent=d.toLocaleDateString('fr-FR',{weekday:'short'})+' ';numLabel.appendChild(weekday);
@@ -1698,7 +1726,8 @@ function renderCalendar(){
       day.appendChild(num);
       day.addEventListener('click',()=>openDayModal(key,dayTickets));
       const eventsBox=document.createElement('div');eventsBox.className='r-day-events';day.appendChild(eventsBox);
-      dayTickets.forEach(t=>{
+      // Preview only: the click handler above retains the full dayTickets list.
+      dayTickets.slice(0,3).forEach(t=>{
         const e=document.createElement('button');e.type='button';e.className=['r-event',...planningCardClasses(t)].join(' ');
         const clientName=document.createElement('strong');clientName.textContent=planningClient(t);
         const reference=document.createElement('small');reference.textContent=planningCardMeta(t);
@@ -1714,28 +1743,8 @@ function renderCalendar(){
   grid.style.setProperty('--planning-weeks',String(Math.max(1,Math.ceil(grid.children.length/5))));
   document.getElementById('planningMonthCount').textContent=monthCount+' ticket'+(monthCount===1?'':'s')+' ce mois';
   renderPending();
-  schedulePlanningFit();
 }
 
-let planningFitFrame=0;
-function fitPlanningCells(){
-  const desktop=window.matchMedia('(min-width: 768px)').matches;
-  const grid=document.getElementById('monthGrid');
-  grid.querySelectorAll('.r-day').forEach(day=>{
-    const box=day.querySelector('.r-day-events');
-    const count=Number(day.dataset.ticketCount||0);
-    // visibility:hidden does not change scrollHeight: measuring a previously
-    // collapsed day after a resize remains reliable.
-    const overflow=desktop&&count>0&&box.scrollHeight>box.clientHeight+1;
-    day.classList.toggle('is-overflow',overflow);
-    day.classList.add('r-measured');
-    if(overflow)box.setAttribute('aria-hidden','true');else box.removeAttribute('aria-hidden');
-  });
-}
-function schedulePlanningFit(){
-  if(planningFitFrame)window.cancelAnimationFrame(planningFitFrame);
-  planningFitFrame=window.requestAnimationFrame(()=>{planningFitFrame=0;fitPlanningCells();});
-}
 const planningFullscreenBtn=document.getElementById('planningFullscreenBtn');
 let planningNativeFullscreen=false;
 function setPlanningFullscreen(active){
@@ -1743,7 +1752,6 @@ function setPlanningFullscreen(active){
   planningFullscreenBtn.setAttribute('aria-pressed',String(active));
   planningFullscreenBtn.setAttribute('aria-label',active?'Quitter le plein écran':'Afficher le planning en plein écran');
   document.getElementById('planningFullscreenLabel').textContent=active?'Quitter le plein écran':'Plein écran';
-  schedulePlanningFit();
 }
 async function togglePlanningFullscreen(){
   if(document.body.classList.contains('planning-fullscreen')){
@@ -1761,17 +1769,13 @@ planningFullscreenBtn.addEventListener('click',togglePlanningFullscreen);
 document.addEventListener('fullscreenchange',()=>{
   if(document.fullscreenElement===document.documentElement&&document.body.classList.contains('planning-fullscreen'))planningNativeFullscreen=true;
   else if(planningNativeFullscreen&&!document.fullscreenElement){planningNativeFullscreen=false;setPlanningFullscreen(false);}
-  schedulePlanningFit();
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!planningNativeFullscreen&&document.body.classList.contains('planning-fullscreen')&&!document.querySelector('.modal-backdrop.open'))setPlanningFullscreen(false);
 },true);
 window.addEventListener('resize',()=>{
   if(!window.matchMedia('(min-width: 768px)').matches&&document.body.classList.contains('planning-fullscreen'))togglePlanningFullscreen();
-  schedulePlanningFit();
 });
-if(typeof ResizeObserver==='function')new ResizeObserver(schedulePlanningFit).observe(document.getElementById('monthGrid'));
-if(document.fonts?.ready)document.fonts.ready.then(schedulePlanningFit);
 
 async function loadTickets(){
   try{
