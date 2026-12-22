@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from flask import g, request, session
 
-HOME = {"OPERATEUR": "/operateur", "CAISSERIE": "/caisserie", "AGENT_PYMO": "/agent-pymo"}
+HOME = {"DEMANDEUR": "/demandeur", "OPERATEUR": "/operateur", "CAISSERIE": "/caisserie", "AGENT_PYMO": "/agent-pymo"}
 LABELS = {"ADMIN": "Administrateur", "GESTIONNAIRE": "Gestionnaire",
           "DEMANDEUR": "Demandeur", "OPERATEUR": "Opérateur",
           "CAISSERIE": "Caisserie", "AGENT_PYMO": "Agent PYMO"}
@@ -45,7 +45,7 @@ def permitted_page(path, role):
         return False
     if role != "ADMIN" and any(inside(path, p) for p in ("/administrateur", "/admin", "/reporting", "/cleaner", "/caisserie")):
         return False
-    if role == "DEMANDEUR" and any(inside(path, p) for p in ("/gestionnaire", "/mise-en-caisse")):
+    if role == "DEMANDEUR" and any(inside(path, p) for p in ("/accueil", "/gestionnaire", "/mise-en-caisse")):
         return False
     return any(inside(path, p) for p in COMMON)
 
