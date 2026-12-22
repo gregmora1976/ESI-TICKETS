@@ -20,7 +20,7 @@ def load_adapter(rows):
         mapping={i:by_id[i].get('dernier_colis') for i in ids if by_id.get(i,{}).get('dernier_colis') in refs}
         return dict(colis_by_esi=mapping,colis_esi_by_ref={v:refs[v] for v in mapping.values()})
     env=dict(clean=clean,is_pymo=is_pymo,norm=norm,re=re,assert_pymo_dossier=assert_dossier,public_article=lambda r:r,
-             ns=lambda:{'_article_part_meta':meta,'_existing_prepacking_assignment':existing})
+             general_reception=lambda:False,ns=lambda:{'_article_part_meta':meta,'_existing_prepacking_assignment':existing,'_article_row_to_public':lambda r:r})
     exec(compile(ast.Module(body=[fn],type_ignores=[]),'agent_pymo.py','exec'),env)
     return env['prepare_arrival']
 
@@ -29,7 +29,7 @@ def article(esi,**kwargs):
 
 class AdapterTests(unittest.TestCase):
     def plan(self,rows,qty=1,parts=1,got=0):
-        ticket=make(got=got);info=arrival_info(ticket)
+        ticket=make(got=got,planned=3 if got else qty);info=arrival_info(ticket)
         return load_adapter(rows)(ticket,info,dict(version=info['version'],items=[dict(index=0,quantite_recue=qty,parts=parts,projet='Expo')]))
     def test_partial_uses_correct_esi(self):
         items,units,parts,token=self.plan([article('ESI-1'),article('ESI-2'),article('ESI-3')],got=1)

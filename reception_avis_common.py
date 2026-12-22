@@ -123,6 +123,41 @@ def register_arrival_creation(bp):
             if clean(a.get('client')).casefold()==c.casefold() and a.get('categorie_metier')=='ARTICLE' and not clean(a.get('statut_logistique')).casefold().startswith('annul'):
                 return a
         return None
+    def avis_duplicate_review(raw,s):
+        from article_duplicate_detection import load_index
+        if not isinstance(raw,dict): raise ValueError('Données invalides.')
+        c='PYMO' if s=='pymo' else text_field(raw.get('client'),250)
+        if s=='pymo' and raw.get('client') and not is_pymo(raw['client']): raise PermissionError()
+        if not c: raise ValueError('Renseignez le client.')
+        rows=raw.get('items')
+        if not isinstance(rows,list) or len(rows)>100: raise ValueError('Lignes invalides.')
+        fields={}
+        for i,row in enumerate(rows):
+            if not isinstance(row,dict): raise ValueError('Ligne invalide.')
+            if text_field(row.get('esi_id'),80): continue
+            reference=text_field(row.get('reference'),150)
+            if reference: fields[str(i)]={'reference':reference,'dossier':text_field(row.get('dossier'),60)}
+        if not fields:
+            from article_duplicate_detection import snapshot_token
+            return dict(matches={},token=snapshot_token({},{}))
+        d=text_field(raw.get('dossier_ref'),60)
+        if not d: raise ValueError('Renseignez le dossier principal.')
+        check_dossier(d,c,s)
+        for dossier in {row['dossier'] or d for row in fields.values()}:
+            check_dossier(dossier,c,s)
+        return load_index(c).review(fields)
+
+    @bp.post('/api/nouvel-avis/correspondances')
+    def common_arrival_duplicates():
+        s=scope()
+        try:
+            return jsonify(ok=True,**avis_duplicate_review(request.get_json(silent=True),s))
+        except PermissionError: abort(403)
+        except ValueError as exc: return error(str(exc))
+        except Exception:
+            current_app.logger.exception('Contrôle correspondances avis')
+            return error('Contrôle des correspondances indisponible.',503)
+
     @bp.get('/nouvel-avis')
     def common_arrival_new():
         s=scope()
@@ -170,6 +205,8 @@ def register_arrival_creation(bp):
         try:
             raw=json.loads(request.form.get('avis',''))
             avis=clean_avis(raw,s,lambda d,c:check_dossier(d,c,s),lookup)
+            from article_duplicate_detection import require_review
+            require_review(avis_duplicate_review(raw,s),raw.get('duplicate_confirmation'))
             if len(request.files.getlist('files'))>20: raise ValueError('20 pièces jointes maximum.')
         except PermissionError: abort(403)
         except (ValueError,TypeError) as exc: return error(str(exc))

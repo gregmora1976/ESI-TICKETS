@@ -4,10 +4,11 @@ const form=document.getElementById('pymo-arrival-form');if(!form)return;
 const $=id=>document.getElementById(id);
 const rows=[...form.querySelectorAll('[data-row-index]')].filter(r=>Number(r.dataset.remaining)>0);
 const prep=$('arrival-prepare'),submit=$('arrival-validate'),planBlock=$('arrival-plan'),count=$('arrival-package-count'),message=$('arrival-message');
-let plan=null,units=[],selections=[],busy=false;
+let plan=null,units=[],selections=[],busy=false,duplicateSequence=0,duplicateTimer,visibleToken="";
+const matchesUI=window.ESIReceptionMatches;
 const types=['Softpack','Carton','Caisse bois'];
 function say(t,error=false){message.textContent=t;message.classList.toggle('alert',error);}
-function invalidate(){plan=null;units=[];selections=[];planBlock.hidden=true;$('arrival-article-details').replaceChildren();$('arrival-pack-types').replaceChildren();$('arrival-units').replaceChildren();count.min=0;count.max=0;count.value=0;}
+function invalidate(){++duplicateSequence;clearTimeout(duplicateTimer);visibleToken="";plan=null;units=[];selections=[];planBlock.hidden=true;$('arrival-article-details').replaceChildren();$('arrival-pack-types').replaceChildren();$('arrival-units').replaceChildren();count.min=0;count.max=0;count.value=0;}
 function readSelections(){
     return rows.map(r=>({index:Number(r.dataset.rowIndex),quantite_recue:Number(r.querySelector('[data-arrival-qty]').value),
         projet:r.querySelector('[data-arrival-project]').value.trim(),parts:Number(r.querySelector('[data-arrival-parts]').value)})).filter(r=>r.quantite_recue>0);
@@ -28,13 +29,31 @@ function defaultCount(){return new Set(free().map(u=>u.dossier)).size;}
 const schema=JSON.parse($('arrival-field-schema').textContent);
 function groupFor(key){if(key.startsWith('oeuvre_')||key==='artiste')return 'Œuvre';if(key.startsWith('source_')||key.startsWith('preteur_'))return 'Informations source';if(key.startsWith('ima_')||key==='statut_douanier')return 'Douane';return 'Article';}
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
+async function checkDuplicates(){
+  const seq=++duplicateSequence;
+  const review=await call(form.dataset.duplicates,{version:form.dataset.version,plan,items:selections,article_details:articleChanges()});
+  if(seq!==duplicateSequence||!plan)return null;
+  for(const editor of $('arrival-article-details').querySelectorAll('[data-unit]')){
+    const found=review.matches[editor.dataset.unit]||[];
+    matchesUI.render(editor.querySelector('[data-duplicate-panel]'),found,null,true);
+    if(found.length)editor.open=true;
+  }
+  return review;
+}
+function scheduleDuplicates(){
+  ++duplicateSequence;clearTimeout(duplicateTimer);visibleToken='';
+  if(!plan)return;
+  for(const editor of $('arrival-article-details').querySelectorAll('[data-unit]'))matchesUI.render(editor.querySelector('[data-duplicate-panel]'),[]);
+  duplicateTimer=setTimeout(async()=>{try{const review=await checkDuplicates();if(review)visibleToken=review.token;}catch(e){if(!busy)say(e.message,true);}},650);
+}
 function renderEditors(){
   const target=$('arrival-article-details');target.replaceChildren();
   for(const u of units){
     const editor=el('details','article-editor');editor.dataset.unit=u.key;
-    const summary=el('summary','',[u.esi_id||'N° ESI à attribuer',u.reference,u.description,u.part_index?'Partie '+u.part_index+'/'+u.part_total:''].filter(Boolean).join(' · '));
+    const summary=el('summary','',[u.esi_id||'N° ESI à attribuer',u.reference,u.description,u.statut_logistique,u.part_index?'Partie '+u.part_index+'/'+u.part_total:''].filter(Boolean).join(' · '));
     editor.append(summary);if(units.length===1)editor.open=true;
     const inner=el('div','article-editor-inner');editor.append(inner);
+    const panel=matchesUI.panel();panel.dataset.duplicatePanel='';inner.append(panel);
     const groups=new Map();
     for(const [key,label,type] of schema){
       const name=groupFor(key);if(!groups.has(name)){
@@ -50,7 +69,7 @@ function renderEditors(){
       const calc=prefix=>{const l=number(prefix+'longueur_cm'),w=number(prefix+'largeur_cm'),h=number(prefix+'hauteur_cm');return fmt(l===null||w===null||h===null?null:l*w*h/1e6)+' m³ · '+fmt(l===null||w===null?null:l*w/1e4)+' m²';};
       metric.textContent='Article : '+calc('')+' / Œuvre : '+calc('oeuvre_');
     }
-    inner.append(metric);editor.addEventListener('input',updateMetric);updateMetric();
+    inner.append(metric);editor.addEventListener('input',e=>{updateMetric();if(['reference','oeuvre_reference','oeuvre_inventaire','artiste','oeuvre_titre','oeuvre_longueur_cm','oeuvre_largeur_cm','oeuvre_hauteur_cm','longueur_cm','largeur_cm','hauteur_cm'].includes(e.target.dataset.field))scheduleDuplicates();});updateMetric();
     const photo=el('div','article-photo');photo.append(el('strong','','Photo principale'));
     if(u.esi_id&&u.has_photo){const img=el('img');img.src='/api/articles/'+encodeURIComponent(u.esi_id)+'/photo';img.alt='Photo actuelle';img.loading='lazy';photo.append(img);}
     const label=el('label','','Ajouter ou remplacer la photo (JPG, PNG, WEBP)');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.dataset.photo=u.key;label.append(file);photo.append(label);inner.append(photo);
@@ -104,7 +123,7 @@ prep.onclick=async()=>{
         count.min=n;count.max=remaining;count.value=n;
         $('arrival-new-options').hidden=remaining===0;
         $('arrival-pack-types').replaceChildren();$('arrival-units').replaceChildren();planBlock.hidden=false;
-        renderEditors();renderGrouping();say('Complétez les fiches articles puis vérifiez la répartition et le type de chaque Pre-packing.');
+        renderEditors();renderGrouping();scheduleDuplicates();say('Complétez les fiches articles puis vérifiez la répartition et le type de chaque Pre-packing.');
         planBlock.scrollIntoView({behavior:'smooth',block:'start'});
     }catch(e){say(e.message,true);}finally{setBusy(false);}
 };
@@ -117,10 +136,21 @@ form.addEventListener('submit',async e=>{
     const dossierPerGroup=new Map();
     for(const a of assignments){const unit=units.find(u=>u.key===a.key);if(dossierPerGroup.has(a.group)&&dossierPerGroup.get(a.group)!==unit.dossier){say('Séparez les Pre-packings par dossier.',true);return;}dossierPerGroup.set(a.group,unit.dossier);}
     if(dossierPerGroup.size!==groups.length){say('Chaque nouveau Pre-packing doit contenir au moins une unité.',true);return;}
-    if(!confirm('Valider la réception physique et créer les bons et étiquettes ?'))return;
+    setBusy(true);clearTimeout(duplicateTimer);
+    let review;
+    try{
+      const previous=visibleToken;review=await checkDuplicates();
+      if(!review)throw Error('La préparation a changé. Vérifiez à nouveau les articles.');
+      visibleToken=review.token;
+      if(matchesUI.hasMatches(review)){
+        if(previous!==review.token){say('Des correspondances sont affichées dans les fiches articles. Vérifiez-les avant de valider.',true);setBusy(false);return;}
+
+      }
+    }catch(e){say(e.message,true);setBusy(false);return;}
+    if(!confirm(matchesUI.hasMatches(review)?'Je confirme avoir vérifié les correspondances : les articles sous des N° ESI différents sont distincts et les statuts sont cohérents. Valider la réception et créer les PDF ?':'Valider la réception physique et créer les bons et étiquettes ?')){setBusy(false);return;}
     const body=new FormData();
-    body.append('payload',JSON.stringify({version:form.dataset.version,plan,items:selections,lieu_stockage:$('arrival-location').value.trim(),commentaire:$('arrival-comment').value,groups,assignments,article_details:articleChanges()}));
-    let bytes=0;for(const f of $('arrival-article-details').querySelectorAll('[data-photo]'))if(f.files.length){const file=f.files[0];bytes+=file.size;if(file.size>15*1024*1024||bytes>40*1024*1024){say('Photos : 15 Mo par fichier, 40 Mo au total.',true);return;}body.append('photo:'+f.dataset.photo,file);}
+    body.append('payload',JSON.stringify({version:form.dataset.version,plan,items:selections,lieu_stockage:$('arrival-location').value.trim(),commentaire:$('arrival-comment').value,groups,assignments,article_details:articleChanges(),duplicate_confirmation:review.token}));
+    let bytes=0;for(const f of $('arrival-article-details').querySelectorAll('[data-photo]'))if(f.files.length){const file=f.files[0];bytes+=file.size;if(file.size>15*1024*1024||bytes>40*1024*1024){say('Photos : 15 Mo par fichier, 40 Mo au total.',true);setBusy(false);return;}body.append('photo:'+f.dataset.photo,file);}
     setBusy(true);say('Enregistrement de la réception…');
     try{const data=await call(form.dataset.validate,body);
         location.assign(data.redirect);

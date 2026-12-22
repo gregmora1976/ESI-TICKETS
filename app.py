@@ -11400,6 +11400,8 @@ def api_create_ticket(form_override=None):
     incoming_files = [fs for fs in request.files.getlist('files') if fs and fs.filename]
     is_enlevement = module in ("Demande d'enlèvement", "Demande d'enlevement")
     is_avis_arrivee = module == "Avis d'arrivée"
+    if is_avis_arrivee and form_override is None:
+        return jsonify({'ok': False, 'error': "Utilisez le formulaire commun de création d'avis d'arrivée pour vérifier les correspondances.", 'redirect': '/agent-pymo/nouvel-avis?espace=esi'}), 409
     is_mise_en_caisse = module == 'Mise en caisse'
     is_sortie_stock = module == 'Sortie de stock'
     avis_arrivee = None
@@ -12268,6 +12270,8 @@ def api_avis_arrivee_pdf(ticket_id):
 @app.route('/api/tickets/<ticket_id>/reception-avis-arrivee', methods=['POST'])
 def api_reception_avis_arrivee(ticket_id, data_override=None, reception_article_updates=None, reception_article_display=None, reception_article_photos=None, expected_client=None):
     """Valide une réception partielle/totale d'un avis d'arrivée et génère les étiquettes."""
+    if data_override is None or expected_client is None:
+        return jsonify({'ok': False, 'error': 'Utilisez la réception physique commune pour vérifier les correspondances Articles.'}), 409
     ticket = load_ticket(ticket_id)
     if not ticket:
         return jsonify({'ok': False, 'error': 'Ticket introuvable'}), 404

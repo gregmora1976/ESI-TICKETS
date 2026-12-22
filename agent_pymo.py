@@ -331,6 +331,7 @@ def articles():
 @bp.post('/api/action/<action>')
 def create_action(action):
     if action not in ACTIONS: abort(404)
+    if action=='reception': return error('Utilisez le formulaire commun de création d’avis d’arrivée.',409)
     if request.files: return error('Pièces jointes non prises en charge sur ce formulaire.')
     form=request.get_json(silent=True)
     if not isinstance(form,dict): return error('Données invalides.')
@@ -634,7 +635,7 @@ def prepare_arrival(ticket,info,data):
                 fields=initial_fields(article)
                 units.append(dict(key=f'{index}:{offset}:{part}',index=index,unit_offset=offset,part_index=part,dossier=d,
                                   esi_id=eid,description=fields['description'],reference=fields['reference'],project=r['projet'],part_total=n,
-                                  fields=fields,article_version=clean(source.get('updated_at')) if source else '',
+                                  fields=fields,statut_logistique=clean(child.get('statut_logistique')) if child else '',article_version=clean(source.get('updated_at')) if source else '',
                                   has_photo=bool((source.get('raw_json') or {}).get('photo_storage_path')) if source else False))
                 if len(units)>500: raise ValueError('500 unités physiques maximum par réception.')
     # Identifier avec le même moteur les Pre-Packings existants qui doivent être réutilisés.
@@ -668,6 +669,31 @@ def arrival_prepare(ticket_id):
         current_app.logger.exception('Préparation réception PYMO')
         return error('Préparation indisponible. Actualisez la page.',503)
 
+def physical_duplicate_review(info,units,changes):
+    from article_duplicate_detection import load_index
+    rows={u['key']:dict(u['fields'],**changes.get(u['key'],{}),
+                        esi_id=u['esi_id'],dossier=u['dossier']) for u in units}
+    # Ne pas confondre deux unités ou parties déjà prévues dans cet avis.
+    excluded={esi for row in info['rows'] for esi in row['ids']}
+    excluded.update(u['esi_id'] for u in units if u['esi_id'])
+    return load_index(info['client']).review(rows,excluded,check_linked=True)
+
+@bp.post('/api/receptions/<ticket_id>/correspondances')
+def arrival_duplicates(ticket_id):
+    from reception_article_details import validate_details
+    data=request.get_json(silent=True)
+    if not isinstance(data,dict): return error('Données invalides.')
+    try:
+        ticket,info=scoped_arrival(ticket_id)
+        _,units,_,token=prepare_arrival(ticket,info,data)
+        if data.get('plan')!=token: return error('La préparation a changé. Préparez à nouveau la réception.',409)
+        changes=validate_details(units,data.get('article_details',{}))
+        return jsonify(ok=True,**physical_duplicate_review(info,units,changes))
+    except ValueError as exc: return error(str(exc))
+    except Exception:
+        current_app.logger.exception('Contrôle correspondances réception')
+        return error('Contrôle des correspondances indisponible.',503)
+
 @bp.post('/api/receptions/<ticket_id>/valider')
 def arrival_validate(ticket_id):
     from pymo_reception import pack_assignments
@@ -686,6 +712,8 @@ def arrival_validate(ticket_id):
             groups=data.get('groups')
             distribution=pack_assignments(units,groups,data.get('assignments'))
             changes=validate_details(units,data.get('article_details',{}))
+            from article_duplicate_detection import require_review
+            require_review(physical_duplicate_review(info,units,changes),data.get('duplicate_confirmation'))
             photos=validate_photos(units,request.files)
             display={u['key']:display_snapshot(u,changes.get(u['key'],{})) for u in units}
             payload=dict(receptionne_par=fullname(),lieu_stockage=location,numero_dossier=info['dossier'],

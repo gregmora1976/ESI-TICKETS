@@ -1,0 +1,6 @@
+.esi-match-panel {background:#fff8e7;border:1px solid #e6c46f;border-left:4px solid #173451;border-radius:8px;padding:12px;margin:12px 0;color:#273747;display:grid;gap:8px;overflow-wrap:anywhere}
+.esi-match-panel[hidden]{display:none}
+.esi-match-panel .esi-match-row {display:grid;gap:4px;background:#fff;border:1px solid #e8dfc7;border-radius:6px;padding:10px;font-size:13px}
+.esi-match-panel .esi-match-reason {font-weight:600;color:#80570c}
+.esi-match-panel .quiet {justify-self:start;min-height:44px}
+.esi-match-panel p {margin:0;font-size:13px}
