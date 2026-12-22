@@ -2294,7 +2294,7 @@ els.tabCaisse.addEventListener('click', ()=>{activateModule('caisse'); refreshRe
 els.tabDevis.addEventListener('click', ()=>{activateModule('devis'); refreshReferenceAutocompleteBindings(); renderDoneTickets();});
 els.tabAllerVoir.addEventListener('click', ()=>{activateModule('aller-voir'); refreshReferenceAutocompleteBindings(); renderDoneTickets();});
 els.tabEnlevement.addEventListener('click', ()=>{ window.location.href = '/bon-sortie'; });
-els.tabAvisArrivee.addEventListener('click', ()=>{activateModule('avis-arrivee'); refreshReferenceAutocompleteBindings(); renderDoneTickets();});
+els.tabAvisArrivee.addEventListener('click', ()=>{window.location.assign('/agent-pymo/nouvel-avis?espace=esi');});
 els.tabMiseEnCaisse.addEventListener('click', ()=>{ window.location.href = '/mise-en-caisse'; });
 document.getElementById('chooseCaisseFiles').addEventListener('click', (e)=>{e.stopPropagation(); els.fileInputCaisse.click();});
 document.getElementById('chooseDevisFiles').addEventListener('click', (e)=>{e.stopPropagation(); els.fileInputDevis.click();});
@@ -2381,7 +2381,8 @@ if (!state.directTicketId) {
 const validHomeModules=['caisse','devis','aller-voir','enlevement','avis-arrivee'];
 const requestedHomeModule=urlParams.get('module');
 const initialModule=!state.directTicketId && validHomeModules.includes(requestedHomeModule) ? requestedHomeModule : (!state.directTicketId && validHomeModules.includes(savedDemandeurContext.module) ? savedDemandeurContext.module : 'caisse');
-activateModule(initialModule);
+if(!state.directTicketId && requestedHomeModule==='avis-arrivee') window.location.replace('/agent-pymo/nouvel-avis?espace=esi');
+activateModule(!state.directTicketId && initialModule==='avis-arrivee'?'caisse':initialModule);
 renderAllFiles();
 loadAllReferentiels();
 refreshReferenceAutocompleteBindings();
