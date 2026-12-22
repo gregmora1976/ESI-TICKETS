@@ -21,8 +21,8 @@
 
 <div id="rx" data-remaining="{{arrival.remaining}}">
 <div class="rx-top">
-  <div class="rx-title">{{icon('receive')}}<div><h1>Réceptionner · {{arrival.id}}</h1><small>{{'Gestion Réception' if general_reception else 'Agent PYMO'}}</small></div>
-  <a class="quiet" href="{{'/gestion-reception' if general_reception else url_for('agent_pymo.arrival_queue')}}">Retour à la liste</a>
+  <div class="rx-title"><div><h1>Réceptionner · {{arrival.id}}</h1><small>{{'Gestion Réception' if general_reception else 'Agent PYMO'}}</small></div>
+  <a class="quiet" href="{{url_for('agent_pymo.arrival_pdf',ticket_id=arrival.id,espace='esi' if general_reception else None)}}" target="_blank" rel="noopener">{{icon('file')}} Avis PDF</a>
   <button type="button" id="rx-full" hidden aria-label="Plein écran" title="Plein écran"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button></div>
   <div class="rx-summary"><div><strong>{{arrival.client}}</strong><small>Dossier {{arrival.dossier}} · {{event.project or '—'}}</small></div>
   <span>{{icon('calendar')}} {{date_label(event.date)}}</span>
@@ -46,7 +46,7 @@
 {% for row in arrival.rows %}
 <div class="rx-row" data-row-index="{{row.index}}" data-remaining="{{row.remaining}}">
 <input type="checkbox" aria-label="Sélectionner la ligne {{loop.index}}" {{'disabled' if not row.remaining}}>
-<div class="rx-name"><strong>{{row.reference or 'Sans référence'}}</strong><div>{{row.description or 'Article'}}</div>
+<div class="rx-name"><strong>{{row.reference or row.description or 'Article'}}</strong>{% if row.reference and row.description and row.reference!=row.description %}<div>{{row.description}}</div>{% endif %}
 <small>{% if row.dimensions %}{{row.dimensions}} · {% endif %}Dossier {{row.dossier}} · {{row.received}} / {{row.planned}} reçu(s){% if row.ids %} · {{row.ids|join(', ')}}{% endif %}</small></div>
 {% if row.remaining %}
 <label><span>Projet / Expo</span><input aria-label="Projet / Expo" data-arrival-project value="{{row.project}}" maxlength="250"></label>
@@ -80,7 +80,9 @@
 <button type="submit" id="arrival-validate" hidden>Valider la réception et générer les PDF</button>
 </div></form>
 {% else %}<p class="arrival-success">Réception clôturée : toutes les unités de cet avis ont été reçues.</p>{% endif %}
-<div class="rx-docs"><a class="quiet" href="{{url_for('agent_pymo.arrival_pdf',ticket_id=arrival.id,espace='esi' if general_reception else None)}}" target="_blank" rel="noopener">Voir l’avis d’arrivée PDF</a>
+<div class="rx-docs">
+  <a class="quiet" href="{{'/gestion-reception' if general_reception else url_for('agent_pymo.arrival_queue')}}">Retour à la liste</a>
+  {% if g.esi_user.profil=='ADMIN' %}<a class="quiet" href="/administrateur">Administration</a>{% elif g.esi_user.profil in ('DEMANDEUR','GESTIONNAIRE') %}<a class="quiet" href="/demandeur">Retour au menu</a>{% endif %}
 {% if documents %}<h3>Réceptions déjà réalisées</h3><div class="receipt-list">{% for r in documents %}<div class="receipt-card arrival-doc"><div><strong>{{r.ref}}</strong><small>{{r.date}}</small></div><div class="arrival-doc-links">{% for d in r.documents %}<a class="quiet" href="{{url_for('agent_pymo.arrival_document',ticket_id=arrival.id,filename=d.filename,espace='esi' if general_reception else None)}}" target="_blank" rel="noopener">{{d.label}}</a>{% endfor %}{% if arrival.client|lower=="pymo" %}<a class="primary" href="{{url_for('agent_pymo.constat_reception',ticket=arrival.id,ref=r.ref)}}">Constats</a>{% else %}<a class="quiet" href="/constats">Constats</a>{% endif %}</div></div>{% endfor %}</div>{% endif %}
 </div></div>
 {% endif %}
