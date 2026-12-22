@@ -1,0 +1,22 @@
+/* Strictly scoped to the shared physical reception page. */
+.pymo-arrival_receive #arrival-plan {padding:20px;margin-top:24px;border:1px solid #d6e0e8;border-radius:12px;background:#fff}
+.pymo-arrival_receive #arrival-plan[hidden]{display:none}
+.pymo-arrival_receive #arrival-article-details {display:grid;gap:12px;margin:12px 0 26px}
+.pymo-arrival_receive .article-editor {border:1px solid #d5e0e9;border-radius:10px;background:#fff;overflow:hidden}
+.pymo-arrival_receive .article-editor summary {cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:15px 18px;font-weight:650;background:#eff5f8;gap:12px;color:#18354a}
+.pymo-arrival_receive .article-editor summary::after {content:'Modifier +';font-size:12px;color:#086c9a;white-space:nowrap}
+.pymo-arrival_receive .article-editor[open] summary::after {content:'Réduire −'}
+.pymo-arrival_receive .article-editor-inner {padding:16px;display:grid;gap:16px}
+.pymo-arrival_receive .article-editor-inner fieldset {border:0;margin:0;padding:0;min-width:0}
+.pymo-arrival_receive .article-editor-inner legend {font-weight:700;color:#18354a;margin-bottom:10px}
+.pymo-arrival_receive .article-editor-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pymo-arrival_receive .article-editor-fields label {min-width:0;display:grid;gap:4px}
+.pymo-arrival_receive .article-editor-fields input {width:100%;min-width:0}
+.pymo-arrival_receive .article-editor-fields .field-wide {grid-column:span 2}
+.pymo-arrival_receive .article-editor-inner .article-photo {display:grid;gap:8px}
+.pymo-arrival_receive .article-editor-inner .article-photo img {max-height:120px;max-width:180px;object-fit:contain}
+.pymo-arrival_receive .article-editor-inner .article-photo input {max-width:100%}
+.pymo-arrival_receive .article-metrics {font-size:13px;color:#536c80;margin:8px 0}
+.pymo-arrival_receive #arrival-message {margin-top:12px}
+@media(max-width:850px){.pymo-arrival_receive .article-editor-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.pymo-arrival_receive #arrival-plan{padding:10px}.pymo-arrival_receive .article-editor-fields{grid-template-columns:1fr}.pymo-arrival_receive .article-editor-fields .field-wide{grid-column:auto}.pymo-arrival_receive .article-editor summary{padding:12px;font-size:13px}.pymo-arrival_receive .article-editor-inner{padding:10px}}

@@ -81,7 +81,7 @@ def scoped_ids(rows, values, category=None):
     for v in values:
         row=indexed.get(v)
         if not row or not is_pymo(row.get('client')):
-            raise ValueError('Un élément sélectionné est hors périmètre PYMO.')
+            raise ValueError('Un élément sélectionné est hors périmètre du client.')
         a=public_article(row)
         if category and a['categorie_metier'] not in category:
             raise ValueError('Type d’élément incompatible.')
@@ -286,9 +286,7 @@ def detail(ticket_id):
 
 @bp.get('/avis/<ticket_id>/pdf')
 def arrival_pdf(ticket_id):
-    t=ns()['load_ticket'](ticket_id)
-    if not t or not matches_ticket(t) or ticket_summary(t,today()) is None or ticket_summary(t,today())['kind']!='arrival':
-        abort(404)
+    t,_=scoped_arrival(ticket_id)
     if norm(t.get('status')).startswith('annul'): abort(409)
     from io import BytesIO
     from pathlib import Path
@@ -535,10 +533,16 @@ def arrival_queue():
         return page(view='arrival_queue',arrivals=[],completed=[],queue_error=True,history=history),503
     return page(view='arrival_queue',arrivals=arrivals,completed=completed,queue_error=False,history=history)
 
+def general_reception():
+    scope=request.args.get('espace','pymo')
+    if scope not in ('pymo','esi'): abort(400)
+    if scope=='esi' and user().get('profil') not in ('ADMIN','GESTIONNAIRE'): abort(403)
+    return scope=='esi'
+
 def scoped_arrival(ticket_id):
     from pymo_reception import arrival_info
     ticket=ns()['load_ticket'](ticket_id)
-    info=arrival_info(ticket)
+    info=arrival_info(ticket,all_clients=general_reception())
     if not info: abort(404)
     return ticket,info
 
@@ -557,7 +561,9 @@ def active_arrival_documents(ticket):
 @bp.get('/receptions/<ticket_id>')
 def arrival_receive(ticket_id):
     ticket,info=scoped_arrival(ticket_id)
-    return page(view='arrival_receive',arrival=info,event=ticket_summary(ticket,today()),documents=active_arrival_documents(ticket))
+    from reception_article_details import FIELDS
+    general=general_reception()
+    return page(view='arrival_receive',arrival=info,event=ticket_summary(ticket,today(),all_clients=general),documents=active_arrival_documents(ticket),general_reception=general,article_fields=FIELDS)
 
 @bp.get('/receptions/<ticket_id>/document/<filename>')
 def arrival_document(ticket_id,filename):
@@ -572,8 +578,21 @@ def prepare_arrival(ticket,info,data):
     selected=selected_rows(info,data.get('items'))
     # Le circuit natif peut attribuer les ESI manquants de toutes les lignes.
     # Vérifier donc tous les dossiers du bon (y compris les dossiers secondaires).
-    scoped={d:assert_pymo_dossier(d,allow_new=True) for d in {info['dossier'],*(r['dossier'] for r in info['rows'])}}
-    by_dossier={d:{clean(a.get('esi_id')):a for a in rows if is_pymo(a.get('client'))} for d,rows in scoped.items()}
+    general=general_reception()
+    def compatible(value): return clean(value).casefold()==info['client'].casefold()
+    def scope_rows(d):
+        if not general: return assert_pymo_dossier(d,allow_new=True)
+        rows=dossier_rows(dossier_format(d))
+        if any(not compatible(a.get('client')) for a in rows):
+            raise ValueError('Dossier associé à un autre client ou à vérifier.')
+        return rows
+    scoped={d:scope_rows(d) for d in {info['dossier'],*(r['dossier'] for r in info['rows'])}}
+    by_dossier={d:{clean(a.get('esi_id')):a for a in rows if compatible(a.get('client'))} for d,rows in scoped.items()}
+    for row in info['rows']:
+        for esi in row['ids']:
+            existing=by_dossier[row['dossier']].get(esi)
+            if not existing or public_article(existing)['categorie_metier']!='ARTICLE':
+                raise ValueError('Un article de cet avis est hors dossier ou hors client.')
     parts_by_dossier={}
     for d,rows in scoped.items():
         by_parent={}
@@ -589,7 +608,7 @@ def prepare_arrival(ticket,info,data):
             esi=r['ids'][pos] if pos<len(r['ids']) else ''
             raw=by_dossier[d].get(esi) if esi else None
             if esi and (not re.fullmatch(r'ESI-[A-Za-z0-9_-]+',esi) or not raw or public_article(raw)['categorie_metier']!='ARTICLE' or norm(raw.get('statut_logistique')).startswith('annul')):
-                raise ValueError('Un article n’existe plus dans ce dossier PYMO. Demandez une vérification au gestionnaire.')
+                raise ValueError('Un article n’existe plus dans ce dossier. Demandez une vérification au gestionnaire.')
             if esi and esi in used_ids: raise ValueError('Un même N° ESI est présent plusieurs fois dans la sélection.')
             if esi: used_ids.add(esi)
             children=parts_by_dossier[d].get(esi,[]) if esi else []
@@ -605,12 +624,18 @@ def prepare_arrival(ticket,info,data):
             for part in (range(1,n+1) if n>1 else (0,)):
                 child=children[part-1][1] if children else (raw if n==1 else None)
                 eid=clean(child.get('esi_id')) if child else ''
-                if child and (not re.fullmatch(r'ESI-[A-Za-z0-9_-]+',eid) or not is_pymo(child.get('client')) or public_article(child)['categorie_metier']!='ARTICLE' or norm(child.get('statut_logistique')).startswith('annul')):
-                    raise ValueError('Partie indisponible ou hors périmètre PYMO.')
+                if child and (not re.fullmatch(r'ESI-[A-Za-z0-9_-]+',eid) or not compatible(child.get('client')) or public_article(child)['categorie_metier']!='ARTICLE' or norm(child.get('statut_logistique')).startswith('annul')):
+                    raise ValueError('Partie indisponible ou hors périmètre du client.')
                 if children and eid in used_ids: raise ValueError('Un article ou une partie est sélectionné deux fois.')
                 if children and eid: used_ids.add(eid)
+                from reception_article_details import initial_fields
+                source=child or raw
+                article=ns()['_article_row_to_public'](source) if source else dict((ticket.get('avisArrivee') or ticket.get('avis_arrivee') or {})['items'][index])
+                fields=initial_fields(article)
                 units.append(dict(key=f'{index}:{offset}:{part}',index=index,unit_offset=offset,part_index=part,dossier=d,
-                                  esi_id=eid,description=r['description'],reference=r['reference'],project=r['projet'],part_total=n))
+                                  esi_id=eid,description=fields['description'],reference=fields['reference'],project=r['projet'],part_total=n,
+                                  fields=fields,article_version=clean(source.get('updated_at')) if source else '',
+                                  has_photo=bool((source.get('raw_json') or {}).get('photo_storage_path')) if source else False))
                 if len(units)>500: raise ValueError('500 unités physiques maximum par réception.')
     # Identifier avec le même moteur les Pre-Packings existants qui doivent être réutilisés.
     for d in {u['dossier'] for u in units}:
@@ -619,7 +644,7 @@ def prepare_arrival(ticket,info,data):
         for ref,pp_esi in (found.get('colis_esi_by_ref') or {}).items():
             pp=by_dossier[d].get(pp_esi)
             if not pp or public_article(pp)['categorie_metier']!='PRE-PACKING':
-                raise ValueError('Pre-packing existant hors périmètre PYMO.')
+                raise ValueError('Pre-packing existant hors périmètre du client.')
         for u in units:
             if u['dossier']==d:
                 ref=(found.get('colis_by_esi') or {}).get(u['esi_id'],'')
@@ -646,7 +671,10 @@ def arrival_prepare(ticket_id):
 @bp.post('/api/receptions/<ticket_id>/valider')
 def arrival_validate(ticket_id):
     from pymo_reception import pack_assignments
-    data=request.get_json(silent=True)
+    from reception_article_details import validate_details,validate_photos,display_snapshot
+    try:
+        data=json.loads(request.form.get('payload','')) if request.mimetype=='multipart/form-data' else request.get_json(silent=True)
+    except (ValueError,TypeError): return error('Données invalides.')
     if not isinstance(data,dict): return error('Données invalides.')
     try:
         with _ARRIVAL_AGENT_LOCK:
@@ -657,13 +685,14 @@ def arrival_validate(ticket_id):
             if not location: return error('Renseignez le lieu de stockage.')
             groups=data.get('groups')
             distribution=pack_assignments(units,groups,data.get('assignments'))
+            changes=validate_details(units,data.get('article_details',{}))
+            photos=validate_photos(units,request.files)
+            display={u['key']:display_snapshot(u,changes.get(u['key'],{})) for u in units}
             payload=dict(receptionne_par=fullname(),lieu_stockage=location,numero_dossier=info['dossier'],
                          commentaire=clean(data.get('commentaire'))[:2500],items_reception=items,
                          nombre_colis=len(groups),colis_types=groups,colis_repartition=distribution,article_parts=parts)
-            # Le handler natif relit le JSON mis en cache par Flask. Remplacer son contenu
-            # par cette liste blanche reconstruite côté serveur, sans ouvrir l'API gestionnaire.
-            data.clear(); data.update(payload)
-            response=current_app.make_response(ns()['api_reception_avis_arrivee'](ticket_id))
+            # Paramètres internes : reconstruits et vérifiés côté serveur.
+            response=current_app.make_response(ns()['api_reception_avis_arrivee'](ticket_id,data_override=payload,reception_article_updates=changes,reception_article_display=display,reception_article_photos=photos,expected_client=info['client']))
             res=response.get_json(silent=True) or {}
             if response.status_code>=400 or not res.get('ok'):
                 if response.status_code in (400,409):
@@ -671,7 +700,7 @@ def arrival_validate(ticket_id):
                 return error('Réception non confirmée. Vérifiez le bon dans la liste avant de réessayer.',503)
             ref=clean(res.get('reference'))
             confirmed=ns()['load_ticket'](ticket_id)
-            if not confirmed or not matches_ticket(confirmed) or not any(r['ref']==ref for r in active_arrival_documents(confirmed)):
+            if not confirmed or not (general_reception() or matches_ticket(confirmed)) or clean((confirmed.get('avisArrivee') or confirmed.get('avis_arrivee') or {}).get('client') or confirmed.get('dossier')).casefold()!=info['client'].casefold() or not any(r['ref']==ref for r in active_arrival_documents(confirmed)):
                 return error('Réception non confirmée. Vérifiez le ticket auprès du gestionnaire.',503)
             # Le handler historique peut enregistrer le bon malgré une erreur d'actualisation
             # logistique. Vérifier les ESI réellement reçus et signaler sans réessayer.
@@ -683,12 +712,12 @@ def arrival_validate(ticket_id):
                 checked=set()
                 for start in range(0,len(ids),80):
                     query='select=esi_id,client,derniere_reception_ref&esi_id=in.('+ns()['_in_filter'](ids[start:start+80])+')&order=esi_id.asc'
-                    checked.update(clean(a.get('esi_id')) for a in pages('articles',query) if is_pymo(a.get('client')) and clean(a.get('derniere_reception_ref'))==ref)
-                warning=warning or checked!=set(ids)
+                    checked.update(clean(a.get('esi_id')) for a in pages('articles',query) if clean(a.get('client')).casefold()==info['client'].casefold() and clean(a.get('derniere_reception_ref'))==ref)
+                warning=warning or checked!=set(ids) or bool(res.get('article_update_warning'))
             except Exception:
                 warning=True
                 current_app.logger.exception('Contrôle logistique post-réception PYMO')
-            return jsonify(ok=True,reference=ref,redirect=url_for('agent_pymo.arrival_receive',ticket_id=ticket_id,success=ref,verification='1' if warning else None))
+            return jsonify(ok=True,reference=ref,redirect=url_for('agent_pymo.arrival_receive',ticket_id=ticket_id,espace='esi' if general_reception() else None,success=ref,verification='1' if warning else None))
     except ValueError as exc: return error(str(exc))
     except RuntimeError:
         current_app.logger.exception('Validation réception PYMO')

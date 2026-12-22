@@ -11,12 +11,13 @@ def positive_int(value, label, low=0, high=500):
         raise ValueError(f'{label} : valeur entière comprise entre {low} et {high}.')
     return value
 
-def arrival_info(ticket):
-    if not ticket or not matches_ticket(ticket) or module_kind(ticket)!='arrival' or norm(ticket.get('status')).startswith('annul'):
+def arrival_info(ticket, all_clients=False):
+    if not ticket or (not all_clients and not matches_ticket(ticket)) or module_kind(ticket)!='arrival' or norm(ticket.get('status')).startswith('annul'):
         return None
     data=ticket_data(ticket)
     # Le circuit natif utilise exactement ce client pour ses écritures.
-    if not is_pymo(data.get('client') or ticket.get('dossier')): return None
+    client=clean(data.get('client') or (ticket.get('dossier') if is_pymo(ticket.get('dossier')) else ''))
+    if not client or (not all_clients and not is_pymo(client)): return None
     dossier=first(data.get('dossier_ref'),ticket.get('dossier'))
     rows=[]
     for idx,item in enumerate(data.get('items') or []):
@@ -35,7 +36,7 @@ def arrival_info(ticket):
     total=sum(r['planned'] for r in rows); received=sum(r['received'] for r in rows)
     # Hash des données réellement utilisées, empêche une soumission sur un avis modifié.
     version=digest([ticket.get('id'),ticket.get('status'),data,ticket.get('receptionsAvisArrivee'),ticket.get('receptionAvisArrivee')])
-    return dict(id=clean(ticket.get('id')),dossier=dossier,rows=rows,total=total,received=received,remaining=total-received,version=version)
+    return dict(id=clean(ticket.get('id')),client=client,dossier=dossier,rows=rows,total=total,received=received,remaining=total-received,version=version)
 
 def digest(value):
     return sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,default=str).encode()).hexdigest()

@@ -946,6 +946,8 @@ function closeReceptionModal(){
 }
 async function openReceptionModal(){
   if(!openedTicket || !isAvisArrivee(openedTicket)) return;
+  location.assign('/agent-pymo/receptions/'+encodeURIComponent(openedTicket.id)+'?espace=esi');
+  return;
   const a=avisData(openedTicket), aitems=Array.isArray(a.items)?a.items:[];
   await loadArrivalExistingPrepackings(avisDossiers(openedTicket));
   const allFullyReceived=aitems.length>0&&aitems.every(i=>receivedQty(i)>=plannedQty(i));
