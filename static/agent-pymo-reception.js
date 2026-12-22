@@ -14,10 +14,102 @@ function readSelections(){
         projet:r.querySelector('[data-arrival-project]').value.trim(),parts:Number(r.querySelector('[data-arrival-parts]').value)})).filter(r=>r.quantite_recue>0);
 }
 function setBusy(on){busy=on;prep.disabled=on;submit.disabled=on||!plan;$('arrival-all').disabled=on;
-    form.querySelectorAll('input,textarea,select').forEach(e=>{if(!e.readOnly)e.disabled=on;});
+    form.querySelectorAll('input,textarea,select').forEach(e=>{if(!e.readOnly)e.disabled=on;});controls();
 }
-rows.forEach(r=>r.addEventListener('input',()=>{invalidate();say('');}));
-$('arrival-all').onclick=()=>{rows.forEach(r=>{r.querySelector('[data-arrival-qty]').value=r.dataset.remaining;});invalidate();say('');};
+let step=1;
+const tabs=[...form.querySelectorAll('[data-go]')], back=$('rx-back'), next=$('rx-next');
+const qty=r=>r.querySelector('[data-arrival-qty]');
+const sameItems=()=>plan&&JSON.stringify(readSelections())===JSON.stringify(selections);
+function updateRows(){
+  let total=0,selected=0,all=true;
+  for(const r of rows){
+    const value=Number(qty(r).value),max=Number(r.dataset.remaining);
+    total+=value;
+    if(value>0)selected++;
+    if(value!==max)all=false;
+    r.classList.toggle('picked',value>0);
+    r.querySelector('input[type=checkbox]').checked=value>0;
+    for(const b of r.querySelectorAll('[data-delta]'))b.disabled=busy||(Number(b.dataset.delta)<0?value<=0:value>=max);
+  }
+  const remaining=Number($('rx').dataset.remaining);
+  $('rx-total').textContent=total+' / '+remaining+' unités sélectionnées';
+  $('rx-selection').textContent=selected+(selected===1?' ligne sélectionnée':' lignes sélectionnées');
+  $('rx-left').textContent=(remaining-total)+(remaining-total===1?' unité restante':' unités restantes');
+  $('arrival-all').textContent=all?'Tout désélectionner':'Tout sélectionner';
+}
+function groupingStatus(){
+  const groups=[...$('arrival-pack-types').querySelectorAll('select')];
+  const sizes=groups.map(()=>0), dossiers=groups.map(()=>new Set());
+  const byKey=new Map(units.map(u=>[u.key,u]));
+  for(const sel of $('arrival-units').querySelectorAll('[data-key]')){
+    sizes[sel.value]++;
+    dossiers[sel.value].add(byKey.get(sel.dataset.key).dossier);
+  }
+  groups.forEach((g,i)=>g.parentElement.firstChild.textContent='Pre-packing '+(i+1)+' · '+sizes[i]+' unité(s)');
+  const error=!count.validity.valid||groups.length!==Number(count.value)?'Vérifiez le nombre de Pre-packings.':
+    dossiers.some(d=>d.size>1)?'Séparez les Pre-packings par dossier.':
+    sizes.includes(0)?'Le Pre-packing '+(sizes.indexOf(0)+1)+' est vide. Affectez-lui une unité.':
+    groups.some(g=>!g.value)?'Choisissez le type de chaque Pre-packing.':'';
+  $('rx-check').textContent=error||'Toutes les unités sont réparties.';
+  $('rx-check').classList.toggle('rx-warn',!!error);
+  submit.disabled=busy||!!error||step!==3;
+}
+function controls(){
+  back.disabled=next.disabled=busy;
+  tabs.forEach(b=>{b.disabled=busy||Number(b.dataset.go)>step;b.setAttribute('aria-current',Number(b.dataset.go)===step?'step':'false');});
+  updateRows();
+  if(step===3)groupingStatus();
+}
+function go(n){
+  step=n;
+  $('rx-first').hidden=n!==1;
+  planBlock.hidden=n===1;
+  $('rx-edit').hidden=n!==2;
+  $('rx-pack').hidden=n!==3;
+  prep.hidden=n!==1;next.hidden=n!==2;submit.hidden=n!==3;
+  back.textContent=n===1?'Réinitialiser':'Retour';
+  say('');controls();
+  window.scrollTo(0,0);
+}
+tabs.forEach(b=>b.onclick=()=>{if(!busy&&Number(b.dataset.go)<step)go(Number(b.dataset.go));});
+back.onclick=()=>{
+  if(busy)return;
+  if(step>1)return go(step-1);
+  if(!confirm('Effacer les saisies de cette réception, y compris les fiches et les photos ?'))return;
+  form.reset();invalidate();go(1);
+};
+next.onclick=()=>{if(!busy&&sameItems())go(3);};
+rows.forEach(r=>{
+  r.addEventListener('input',()=>{updateRows();say('');});
+  const box=r.querySelector('input[type=checkbox]');
+  box.onclick=()=>{qty(r).value=box.checked?r.dataset.remaining:0;updateRows();say('');};
+  for(const b of r.querySelectorAll('[data-delta]'))b.onclick=()=>{
+    qty(r).value=Math.min(Number(r.dataset.remaining),Math.max(0,Number(qty(r).value)+Number(b.dataset.delta)));updateRows();say('');
+  };
+});
+$('arrival-all').onclick=()=>{
+  const all=rows.every(r=>qty(r).value===r.dataset.remaining);
+  rows.forEach(r=>qty(r).value=all?0:r.dataset.remaining);updateRows();say('');
+};
+$('rx-pack').addEventListener('change',groupingStatus);
+count.addEventListener('input',groupingStatus);
+form.noValidate=true;
+const full=$('rx-full');
+full.hidden=false;
+function expand(on){
+  document.body.classList.toggle('rx-expanded',on);
+  full.title=on?'Quitter le plein écran':'Plein écran';
+  full.setAttribute('aria-label',full.title);
+  full.setAttribute('aria-pressed',String(on));
+}
+full.onclick=async()=>{
+  if(document.fullscreenElement){await document.exitFullscreen();return;}
+  if(document.body.classList.contains('rx-expanded'))return expand(false);
+  try{await document.documentElement.requestFullscreen();}catch{expand(true);}
+};
+document.addEventListener('fullscreenchange',()=>expand(!!document.fullscreenElement));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement)expand(false);});
+go(1);
 async function call(url,body){
     const multipart=body instanceof FormData; const headers={'X-ESI-CSRF':form.dataset.csrf};if(!multipart)headers['Content-Type']='application/json';
     const res=await fetch(url,{method:'POST',headers,body:multipart?body:JSON.stringify(body),cache:'no-store'});
@@ -44,14 +136,14 @@ function scheduleDuplicates(){
   ++duplicateSequence;clearTimeout(duplicateTimer);visibleToken='';
   if(!plan)return;
   for(const editor of $('arrival-article-details').querySelectorAll('[data-unit]'))matchesUI.render(editor.querySelector('[data-duplicate-panel]'),[]);
-  duplicateTimer=setTimeout(async()=>{try{const review=await checkDuplicates();if(review)visibleToken=review.token;}catch(e){if(!busy)say(e.message,true);}},650);
+  duplicateTimer=setTimeout(async()=>{try{const review=await checkDuplicates();if(review&&step===2)visibleToken=review.token;}catch(e){if(!busy)say(e.message,true);}},650);
 }
 function renderEditors(){
   const target=$('arrival-article-details');target.replaceChildren();
   for(const u of units){
     const editor=el('details','article-editor');editor.dataset.unit=u.key;
     const summary=el('summary','',[u.esi_id||'N° ESI à attribuer',u.reference,u.description,u.statut_logistique,u.part_index?'Partie '+u.part_index+'/'+u.part_total:''].filter(Boolean).join(' · '));
-    editor.append(summary);if(units.length===1)editor.open=true;
+    editor.append(summary);if(!target.children.length)editor.open=true;
     const inner=el('div','article-editor-inner');editor.append(inner);
     const panel=matchesUI.panel();panel.dataset.duplicatePanel='';inner.append(panel);
     const groups=new Map();
@@ -112,23 +204,28 @@ function renderGrouping(){
 count.addEventListener('change',renderGrouping);
 prep.onclick=async()=>{
     if(busy)return;
-    const items=readSelections();invalidate();if(!items.length){say('Indiquez les quantités effectivement reçues.',true);return;}
-    if(!form.reportValidity())return;
-    if(items.some(r=>!r.projet)){say('Renseignez le projet de chaque ligne sélectionnée.',true);return;}
-    invalidate();setBusy(true);say('Préparation des articles et Pre-packings…');
+    const items=readSelections();if(!items.length){say('Indiquez les quantités effectivement reçues.',true);return;}
+    for(const input of $('rx-first').querySelectorAll('input,textarea'))if(!input.reportValidity())return;
+    if(!$('arrival-location').value.trim()){say('Précisez le lieu de stockage.',true);return;}
+    const missing=rows.find(r=>Number(qty(r).value)>0&&!r.querySelector('[data-arrival-project]').value.trim());
+    if(missing){say('Renseignez le projet de chaque ligne sélectionnée.',true);missing.querySelector('[data-arrival-project]').focus();return;}
+    if(sameItems())return go(2);
+    if(plan&&!confirm('La sélection a changé. Refaire la préparation effacera les modifications des fiches, photos et affectations. Continuer ?'))return;
+    setBusy(true);say('Préparation des articles et Pre-packings…');
     try{const data=await call(form.dataset.prepare,{version:form.dataset.version,items});
-        plan=data.plan;units=data.units;selections=items;
+        invalidate();plan=data.plan;units=data.units;selections=items;
         const remaining=free().length,n=defaultCount();
         $('arrival-plan-info').textContent=units.length+' unité(s) physique(s) · '+remaining+' à affecter à un nouveau Pre-packing · '+(units.length-remaining)+' déjà rattachée(s).';
         count.min=n;count.max=remaining;count.value=n;
         $('arrival-new-options').hidden=remaining===0;
         $('arrival-pack-types').replaceChildren();$('arrival-units').replaceChildren();planBlock.hidden=false;
-        renderEditors();renderGrouping();scheduleDuplicates();say('Complétez les fiches articles puis vérifiez la répartition et le type de chaque Pre-packing.');
-        planBlock.scrollIntoView({behavior:'smooth',block:'start'});
+        renderEditors();renderGrouping();scheduleDuplicates();
+        $('rx-edited').textContent=units.length+(units.length===1?' fiche':' fiches');
+        go(2);
     }catch(e){say(e.message,true);}finally{setBusy(false);}
 };
 form.addEventListener('submit',async e=>{
-    e.preventDefault();if(busy||!plan)return;
+    e.preventDefault();if(busy||step!==3||!sameItems()||submit.disabled)return;
     if(!form.reportValidity())return;
     const groups=[...$('arrival-pack-types').querySelectorAll('select')].map(e=>e.value);
     if(groups.length!==Number(count.value)||groups.some(v=>!v)){say('Choisissez le type de chaque Pre-packing.',true);return;}
@@ -143,14 +240,14 @@ form.addEventListener('submit',async e=>{
       if(!review)throw Error('La préparation a changé. Vérifiez à nouveau les articles.');
       visibleToken=review.token;
       if(matchesUI.hasMatches(review)){
-        if(previous!==review.token){say('Des correspondances sont affichées dans les fiches articles. Vérifiez-les avant de valider.',true);setBusy(false);return;}
+        if(previous!==review.token){go(2);say('Des correspondances sont affichées dans les fiches articles. Vérifiez-les avant de valider.',true);setBusy(false);return;}
 
       }
     }catch(e){say(e.message,true);setBusy(false);return;}
     if(!confirm(matchesUI.hasMatches(review)?'Je confirme avoir vérifié les correspondances : les articles sous des N° ESI différents sont distincts et les statuts sont cohérents. Valider la réception et créer les PDF ?':'Valider la réception physique et créer les bons et étiquettes ?')){setBusy(false);return;}
     const body=new FormData();
     body.append('payload',JSON.stringify({version:form.dataset.version,plan,items:selections,lieu_stockage:$('arrival-location').value.trim(),commentaire:$('arrival-comment').value,groups,assignments,article_details:articleChanges(),duplicate_confirmation:review.token}));
-    let bytes=0;for(const f of $('arrival-article-details').querySelectorAll('[data-photo]'))if(f.files.length){const file=f.files[0];bytes+=file.size;if(file.size>15*1024*1024||bytes>40*1024*1024){say('Photos : 15 Mo par fichier, 40 Mo au total.',true);setBusy(false);return;}body.append('photo:'+f.dataset.photo,file);}
+    let bytes=0;for(const f of $('arrival-article-details').querySelectorAll('[data-photo]'))if(f.files.length){const file=f.files[0];bytes+=file.size;if(file.size>15*1024*1024||bytes>40*1024*1024){go(2);say('Photos : 15 Mo par fichier, 40 Mo au total.',true);setBusy(false);return;}body.append('photo:'+f.dataset.photo,file);}
     setBusy(true);say('Enregistrement de la réception…');
     try{const data=await call(form.dataset.validate,body);
         location.assign(data.redirect);
