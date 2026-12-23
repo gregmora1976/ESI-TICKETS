@@ -197,6 +197,24 @@ def style_screen(body, group, user):
     return body
 
 
+def style_dialogs(body):
+    """Include once on complete pages, including dialogs created after a click."""
+    markers = ("<dialog", "modal-backdrop", 'class="modal"', "packing-inventory.js",
+               "esi-chat-modal", "linkedArticleDetailModal", 'class="notice" id="notice"')
+    if "/static/esi-dialogs.css" in body or not any(marker in body for marker in markers):
+        return body
+    head = re.search(r"</head\s*>", body, re.I)
+    if not head:
+        return body
+    # Declare the dialog layer before the common workspace layer so the scoped
+    # overrides take precedence over the historical !important rules.
+    pos = body.find('<link rel="stylesheet" media="screen" href="/static/esi-workspace.css')
+    if pos < 0 or pos > head.start():
+        pos = head.start()
+    link = '<link rel="stylesheet" href="/static/esi-dialogs.css?v=1" media="screen">'
+    return body[:pos] + link + body[pos:]
+
+
 def register_navigation(app):
     # Flask executes this after the shell has been inserted. The client and
     # scanner retain their independent navigation and role checks.
@@ -207,10 +225,11 @@ def register_navigation(app):
                 or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
             return response
         group = screen_group(request.path)
-        if not group:
+        if not group and b"<head" not in response.get_data():
             return response
         body = response.get_data(as_text=True)
         styled = style_screen(body, group, getattr(g, "esi_user", None) or {})
+        styled = style_dialogs(styled)
         if styled != body:
             response.set_data(styled)
             response.headers.pop("ETag", None)
