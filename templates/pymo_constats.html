@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Mes constats · ESI TICKETS</title>
+<link rel="icon" href="/static/logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#172e43;background:#f3f5f7;font:14px/1.45 Arial,sans-serif}
+main{max-width:1640px;margin:auto;padding:21px 24px}
+button,input,select{font:inherit;background:white;color:#172e43;border:1px solid #d5dee4;border-radius:6px;min-width:0;padding:10px 12px}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600}
+button:hover{background:#edf5fa;border-color:#7899ae}
+button:focus-visible{outline:3px solid #3498c6;outline-offset:-3px}
+input,select{background:#f8fafb;font-size:13px}
+svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;letter-spacing:-.7px}
+h2{font-size:17px;letter-spacing:-.2px}
+h3{font-size:15px}
+small,.muted{color:#536878;font-size:12px}
+.flex,.head,.titlebar,.tools,.filter{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.push{margin-right:auto}
+.titlebar{margin-bottom:18px}
+.titlebar p{font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:#e4f6ed;color:#146740;border-radius:5px;padding:5px 8px}
+.pill svg{width:15px}
+.plain{background:#e8eff4;color:#405d70}
+.warn{background:#ffefeb;color:#9e3b2b}
+.primary,.active{background:#172e43;color:white;border-color:#172e43}
+.primary:hover,.active:hover{background:#244961}
+.layout{display:grid;grid-template-columns:minmax(355px,.84fr) minmax(0,1.56fr);gap:17px;align-items:start}
+.panel{background:white;border:1px solid #dce3e9;border-radius:9px;min-width:0;overflow:hidden}
+.head,.tools{padding:15px 16px;border-bottom:1px solid #e3e9ee}
+.mark{width:34px;height:34px;display:grid;place-items:center;background:#edf3f7;border-radius:5px;color:#456377}
+.tools{align-items:stretch}
+.tools select{flex:1}
+.search{position:relative;width:100%}
+.search input{padding-left:34px;width:100%}
+.search svg{position:absolute;left:11px;top:11px;color:#607582}
+.tools label{display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}
+.tools input[type=checkbox]{width:16px;height:16px;accent-color:#075e8a;margin:0}
+.link{background:none;border:0;color:#075e8a;padding:4px}
+.link:hover{background:none;text-decoration:underline}
+aside{position:sticky;top:12px}
+#list{overflow:auto;max-height:max(210px,calc(100dvh - 415px))}
+.item{width:100%;display:flex;gap:12px;text-align:left;justify-content:flex-start;border-radius:0;border:0;border-bottom:1px solid #e5eaee;padding:14px 15px;font-weight:400}
+.item[aria-current=true]{background:#edf6fb;box-shadow:inset 3px 0 #0877a7}
+.item b{font-size:14px;color:#075e8a}
+.item small{display:block;margin-top:3px}
+.item .shot{width:65px;flex:none;border-radius:5px}
+.item .end{color:#607582;display:grid;justify-items:end;gap:10px}
+.item .end svg{width:14px}
+.item .end small{white-space:nowrap}
+.item .pill{font-size:11px;padding:3px 5px}
+.shot{display:block;position:relative;aspect-ratio:1;overflow:hidden}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 15px;padding:14px 17px;background:#f8fafb;border-bottom:1px solid #e3e9ee}
+.facts b{display:block;font-size:13px}
+.obs{margin:15px 16px 0;border-radius:6px;background:#f4f8fa;border-left:3px solid #64849b;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.obs.attention{border-left-color:#c88a29;background:#fffaef}
+.obs b{font-size:13px}
+.obs p{font-size:13px;margin-top:2px}
+.gallery{padding:17px}
+.filter{margin:12px 0;gap:6px}
+.filter button{padding:8px 11px;font-size:12px}
+.filter span{opacity:.83}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.tile{display:block;text-align:left;padding:0;border:1px solid #dce3e9;border-radius:7px;overflow:hidden}
+.tile .shot{width:100%}
+.tile .shot i{position:absolute;bottom:8px;right:8px;background:#172e43c9;border-radius:5px;padding:6px;color:white}
+.caption{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;gap:5px;flex-wrap:wrap}
+.caption small{font-weight:400}
+.tile:hover .shot{filter:brightness(.95)}
+.endnote{padding:12px 0;text-align:center}
+.empty{padding:30px;text-align:center}
+.wide .layout{display:block}
+.wide aside,.wide .titlebar,.wide #ctHeader{display:none}
+.wide main{max-width:1250px;padding:10px}
+.wide .photos{grid-template-columns:repeat(4,1fr)}
+dialog{width:min(920px,97vw);max-height:97dvh;border:0;border-radius:10px;padding:0;color:white;background:#102537}
+dialog::backdrop{background:#081726bd}
+dialog .head{border-color:#ffffff20}
+dialog button{background:#1f3a50;border:1px solid #ffffff42;color:white}
+dialog button:hover{background:#2b4d65}
+dialog small{color:#cee0ee}
+.stage{height:calc(94dvh - 165px);overflow:auto;background:#091621;display:grid;place-items:center;touch-action:pan-x pan-y}
+.stage .shot{width:min(100%,calc(94dvh - 165px));cursor:zoom-in}
+.stage.large .shot{width:max(155%,800px);cursor:zoom-out;justify-self:start;align-self:start}
+.viewerbar{padding:12px;justify-content:center}
+button:disabled{opacity:.45;cursor:default}
+.mobile{display:none}
+#message{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172e43;color:white;padding:11px 16px;border-radius:6px}
+#message:empty,[hidden]{display:none!important}
+
+@media(max-width:1100px){.layout{grid-template-columns:335px minmax(0,1fr)}
+main{padding:14px}
+.photos{grid-template-columns:1fr 1fr}
+.item{padding:12px 10px;gap:8px}
+.item .shot{width:50px}
+.item .end small{font-size:11px}
+.facts{grid-template-columns:1fr 1fr}
+.tools{padding:12px}
+}
+
+@media(max-width:780px){.layout{display:block}
+aside{position:static}
+#list{max-height:none}
+.mobile{display:inline-flex}
+.wide .photos{grid-template-columns:1fr 1fr}
+body:not(.reading) #detail,body.reading aside,.wide .mobile{display:none}
+#ctHeader .g-nav{display:none}
+#ctHeader .g-header{padding:10px 13px}
+#ctHeader .g-avatar{display:none}
+.titlebar{margin-bottom:12px}
+h1{font-size:23px}
+.head,.gallery{padding:12px}
+.viewerbar{gap:4px}
+.viewerbar button{font-size:12px;padding:9px}
+.photos{gap:8px}
+.filter button{padding:7px}
+.caption{font-size:12px;padding:7px}
+.stage{height:calc(92dvh - 215px)}
+.stage .shot{width:min(100%,calc(92dvh - 215px))}
+}
+
+.push,.layout>*{min-width:0}
+main,dialog{overflow-wrap:anywhere}
+.item .shot,.tile img{object-fit:cover;background:#edf3f7}
+.tile img{width:100%;height:100%}
+.obs p{white-space:pre-line}
+a.primary{display:inline-flex;align-items:center;gap:7px;text-decoration:none;padding:10px 12px;border-radius:6px;font-size:13px;font-weight:bold}
+.stage img{width:100%;height:100%;object-fit:contain;cursor:zoom-in;min-height:0;min-width:0}
+.stage.large{display:block}
+.stage.large img{width:200%;height:200%;cursor:zoom-out}
+.stage{grid-template:100% / 100%;touch-action:pan-y}
+.stage.large{touch-action:auto}
+#viewer[open]{display:flex;flex-direction:column;height:94dvh}
+#viewer .stage{flex:1;min-height:0}
+#viewer .head,#viewer .viewerbar{flex:none}
+@media(max-width:780px){.item .end{max-width:80px}.item .pill{text-align:center}.head .push{flex-basis:50%}}
+
+#ctHeader{background:#172e43;color:white;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 24px;min-height:62px}
+#ctHeader img{display:block;background:white;width:72px;height:41px;object-fit:contain;padding:4px;border-radius:4px}
+#ctHeader strong{letter-spacing:.5px;border-left:1px solid #ffffff42;padding-left:13px}
+#ctHeader a,#ctHeader button{font:600 13px Arial;color:white;text-decoration:none;padding:10px;border:1px solid #ffffff35;border-radius:6px;background:transparent}
+#ctHeader a:hover,#ctHeader button:hover,#ctHeader [aria-current]{background:#ffffff20}
+#ctHeader nav{display:flex;gap:6px;flex-wrap:wrap}
+#ctHeader small{color:#dce7ef}
+@media(max-width:980px){ #ctHeader nav{order:5;width:100%}#ctHeader{padding:10px 14px;gap:8px}#ctHeader a{padding:8px 6px;font-size:12px}}
+@media(max-width:560px){ #ctHeader small{display:none}#ctHeader strong{font-size:12px}#ctHeader nav{gap:4px}}
+</style>
+<!-- Standalone layout. Skip automatic legacy layers esi-block-outline.css and esi-visual-theme.css. -->
+</head><body>
+<header id="ctHeader">
+<img src="{{url_for('static',filename='logo.png')}}" alt="ESI"><strong class="push">ESI TICKETS</strong>
+<nav aria-label="Espace client">
+<a href="{{url_for('client_pymo.home')}}">Accueil</a>
+<a href="{{url_for('client_pymo.demandes')}}">Mes demandes</a>
+<a href="{{url_for('client_pymo.constats')}}" aria-current="page">Constats d’état</a>
+<a href="{{url_for('client_pymo.articles')}}">Articles</a>
+</nav>
+{% if g.esi_user.profil=='CLIENT_PYMO' %}
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{client_csrf}}"><button>Déconnexion</button></form>
+{% elif g.esi_user.profil=='ADMIN' %}
+<small>Aperçu administrateur</small><a href="/administrateur">Retour administration</a>
+{% else %}<small>Aperçu interne</small><a href="/demandeur">Retour au menu</a>{% endif %}
+</header>
+<main>
+<div class="titlebar"><div class="push"><h1>Mes constats</h1><p class="muted">Pierre Yovanovitch · PYMO</p></div><span class="pill plain" id="read"></span></div>
+<div class="layout">
+<aside class="panel">
+<div class="head"><span class="mark" id="clock"></span><h2 class="push">Historique des constats</h2><small id="count"></small></div>
+<div class="tools"><div class="search"><span id="glass"></span><input type="search" placeholder="Dossier, n° ESI, référence, désignation…" id="search" autocomplete="off" aria-label="Rechercher un constat"></div>
+<select id="type" aria-label="Type de fiche"><option value="">Tous les types</option><option>Article</option><option>Pre-packing</option></select>
+<select id="order" aria-label="Tri"><option value="recent">Plus récents</option><option value="old">Plus anciens</option></select>
+<label class="push"><input type="checkbox" id="issues">Avec anomalie</label><button class="link" onclick="reset()">Réinitialiser</button></div>
+<div id="list">
+{% for item in reports %}
+{% set d=item.finished_at or item.created_at %}
+<button class="item" data-id="{{item.id}}"
+ data-kind="{{item.target_kind or ''}}" data-issue="{{item.anomalies}}"
+ data-search="{{item.reference}} {{item.dossier}} {{item.target_label or ''}} {{item.lieu or ''}} ">
+ {% if item.cover %}<img class="shot" loading="lazy" alt="" data-src="{{url_for('client_pymo.constat_photo',rid=item.id,pid=item.cover,kind='thumb')}}">{% else %}<span class="mark" data-icon="file"></span>{% endif %}
+ <span class="push"><b>{{item.titre}}</b><small>{{'Pre-packing' if item.target_kind=='PRE-PACKING' else 'Article' if item.target_kind=='ARTICLE' else 'Constat'}} · {{item.target_esi or item.reference}}</small>
+ <small>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}} · {{item.photo_count}} photo{{'s' if item.photo_count>1 else ''}}</small></span>
+ <span class="end">{% if item.anomalies %}<span class="pill warn">{{item.anomalies}} anomalie{{'s' if item.anomalies>1 else ''}}</span>{% endif %}<span data-icon="next"></span></span>
+</button>
+{% endfor %}
+<p class="empty" id="none" hidden>Aucun constat terminé pour cette recherche.</p>
+</div></aside>
+<div id="detail" aria-live="polite"></div></div></main>
+<dialog id="viewer" aria-label="Photographies">
+<div class="head"><div class="push"><h2 id="caption"></h2><small id="position"></small></div><button aria-label="Fermer" onclick="viewer.close()" data-icon="close"></button></div>
+<div class="stage" id="stage"><img id="image" alt="" onclick="zoomPic()"></div>
+<div class="flex viewerbar"><button id="prev" onclick="move(-1)">Précédente</button><button id="variant" onclick="variantPic()"></button><button id="zoom" onclick="zoomPic()">Agrandir</button><button id="next" onclick="move(1)">Suivante</button></div>
+</dialog>
+<script>
+
+const $=id=>document.getElementById(id);
+const paths={photo:'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',file:'M5 2h10l4 4v16H5zM14 2v6h5M9 12h6M9 16h6',eye:'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',download:'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',check:'M4 12l5 5L20 6',close:'M5 5l14 14M5 19L19 5'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+$('read').innerHTML=icon('eye')+' Consultation seule';$('clock').innerHTML=icon('clock');$('glass').innerHTML=icon('zoom');
+const rows=Array.from(document.querySelectorAll('.item')),viewer=$('viewer'),detail=$('detail');
+const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const base={{url_for('client_pymo.constats')|tojson}};
+const params=new URLSearchParams(location.search);
+let current,controller,gallery=[],idx=0,original=false;
+
+function icons(root){root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))}
+icons(document);
+for(const row of rows){
+ row.query=norm([row.textContent,row.dataset.search].join(' '));
+ row.onclick=()=>choose(row,true);
+}
+const linked=rows.find(row=>row.dataset.id===params.get('ref'));
+if(params.has('q'))$('search').value=params.get('q');
+function reset(){
+ $('type').value=$('search').value='';$('issues').checked=false;$('order').value='recent';filter();
+}
+function filter(){
+ const search=$('search').value,words=norm(search).split(/\s+/),type=$('type').value,issues=$('issues').checked,order=$('order').value;
+ const visible=[];
+ for(const row of rows){
+  const d=row.dataset;
+  row.hidden=!!((type&&type.toUpperCase()!==d.kind)||(issues&&!Number(d.issue))||!words.every(w=>row.query.includes(w)));
+  if(!row.hidden){
+   visible.push(row);
+   const img=row.querySelector('img[data-src]');
+   if(img){img.src=img.dataset.src;delete img.dataset.src}
+  }
+ }
+ if(order==='old')visible.reverse();
+ if($('list').dataset.order!==order){
+  for(const row of order==='old'?[...rows].reverse():rows)$('list').append(row);
+  $('list').dataset.order=order;
+ }
+ $('none').hidden=visible.length>0;
+ $('count').textContent=visible.length+' / '+rows.length;
+
+ choose(visible.includes(current)?current:visible[0],false);
+}
+function backToList(){
+ document.body.classList.remove('reading','wide');
+ history.replaceState(null,'',base);
+ current?.scrollIntoView({block:'nearest'});
+}
+async function choose(row,reading){
+ controller?.abort();
+ current?.removeAttribute('aria-current');
+ current=row;
+ if(!row){
+  detail.innerHTML='<div class="panel empty">Aucun constat à afficher.</div>';
+  backToList();return;
+ }
+ row.setAttribute('aria-current','true');
+ const url=new URL(base,location.origin);
+ url.searchParams.set('ref',row.dataset.id);
+ if(reading){document.body.classList.add('reading');window.scrollTo(0,0)}
+ history.replaceState(null,'',document.body.classList.contains('reading')?url:base);
+ if(detail.dataset.id===row.dataset.id)return;
+ delete detail.dataset.id;
+ detail.innerHTML='<p class="panel empty">Chargement du constat…</p>';
+ url.searchParams.set('panel',row.dataset.id);
+ controller=new AbortController();
+ const {signal}=controller;
+ try{
+  const res=await fetch(url,{signal});
+  if(!res.ok||res.redirected)throw Error();
+  const body=await res.text();
+  if(signal.aborted)return;
+  if(!body.includes('<article class="panel">'))throw Error();
+  detail.innerHTML=body;
+  detail.dataset.id=row.dataset.id;
+  icons(detail);
+  detail.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>category(b.dataset.cat));
+  category('');
+ }catch(e){
+  if(!signal.aborted)detail.innerHTML='<div class="panel empty">Constat indisponible. <button onclick="filter()">Réessayer</button> <button onclick="backToList()">Retour</button></div>';
+ }
+}
+for(const id of ['search','type','issues','order'])$(id).oninput=filter;
+function category(cat){
+ gallery=[];
+ detail.querySelectorAll('.filter button').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
+ const tiles=detail.querySelectorAll('.tile');
+ for(const tile of tiles){
+  tile.hidden=!!cat&&cat!==tile.dataset.cat;
+  if(!tile.hidden){gallery.push(tile);tile.onclick=()=>openPic(gallery.indexOf(tile))}
+ }
+ $('total').textContent=gallery.length+' / '+tiles.length+' photo(s)';
+}
+function showIssues(){category('Anomalies');openPic(0)}
+function openPic(i){
+ if(!gallery[i])return;
+ idx=i;original=false;
+ $('stage').classList.remove('large');$('zoom').textContent='Agrandir';
+ paint();
+ if(!viewer.open)viewer.showModal();
+}
+function paint(){
+ const d=gallery[idx].dataset;
+ $('image').alt=d.cat;
+ $('image').src=(!original&&d.annotated)||d.original;
+ $('caption').textContent=d.cat;
+ $('position').textContent='Photo '+(idx+1)+' / '+gallery.length;
+ $('variant').hidden=!d.annotated;
+ $('variant').textContent=original?'Voir l’annotation':'Voir l’original';
+ $('prev').disabled=!idx;$('next').disabled=idx===gallery.length-1;
+}
+function variantPic(){original=!original;paint()}
+function zoomPic(){
+ const box=$('stage'),large=box.classList.toggle('large');
+ $('zoom').textContent=large?'Ajuster':'Agrandir';
+ box.scrollLeft=(box.scrollWidth-box.clientWidth)/2;box.scrollTop=(box.scrollHeight-box.clientHeight)/2;
+}
+function move(n){openPic(idx+n)}
+viewer.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+let startX;
+viewer.ontouchstart=e=>startX=e.touches[0].clientX;
+viewer.ontouchend=e=>{const dx=e.changedTouches[0].clientX-startX;if(!$('stage').classList.contains('large')&&Math.abs(dx)>70)move(dx<0?1:-1)};
+current=linked;
+if(linked)document.body.classList.add('reading');
+filter();
+if(linked)current?.scrollIntoView({block:'nearest'});
+
+</script></body></html>

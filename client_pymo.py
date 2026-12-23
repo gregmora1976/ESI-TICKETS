@@ -145,6 +145,7 @@ def _report_view(row):
             "target_esi", "target_kind", "target_label", "observations", "lieu")
     view = {k: _text(row.get(k)) for k in keys}
     view["reference"] = constat_ref(row)
+    view["historical"] = bool(row.get("historical_sha256"))
     date_iso = view["finished_at"] or view["created_at"]
     view["date_fr"] = f"{date_iso[8:10]}/{date_iso[5:7]}/{date_iso[:4]}" if re.match(r"^\d{4}-\d{2}-\d{2}", date_iso) else "—"
     return view
@@ -163,7 +164,7 @@ def _get_article(esi_id):
 
 def _get_report(rid):
     rows = _db("esi_constats", {"select": CONSTAT_FIELDS, "client": "ilike.PYMO",
-                                "statut": "eq.Terminé", "deleted_at":"is.null", "historical_pending":"eq.false", "id": "eq." + str(rid), "limit": 1})
+                                "statut": "eq.Terminé", "deleted_at": "is.null", "historical_pending": "eq.false", "id": "eq." + str(rid), "limit": 1})
     if not rows or str(rows[0].get("id")) != str(rid) or not _is_finished_pymo(rows[0]):
         abort(404)
     return rows[0]
@@ -308,16 +309,61 @@ def article_photo(esi_id):
         abort(404)
     return send_file(out, mimetype="image/jpeg")
 
+def _constat_history():
+    """Only index authorized reports. Fetch photo metadata in batches, never storage paths."""
+    from esi_constats import discarded_category
+    records = []
+    offset = 0
+    while True:
+        batch = _db("esi_constats", {
+            "select": "id,client,dossier,titre,statut,created_at,finished_at,target_esi,target_kind,target_label,lieu,deleted_at,historical_pending",
+            "client": "ilike.PYMO", "statut": "eq.Terminé", "deleted_at": "is.null", "historical_pending": "eq.false",
+            "order": "finished_at.desc.nullslast,created_at.desc,id.asc",
+            "limit": PAGE_SIZE, "offset": offset,
+        })
+        index = {}
+        for row in batch:
+            if _is_finished_pymo(row):
+                record = _report_view(row)
+                record.update(photo_count=0, anomalies=0)
+                index[record["id"]] = record
+        start = 0
+        while index:
+            images = _db("esi_constat_photos", {
+                "select": "id,constat_id,categorie",
+                "constat_id": "in.(" + ",".join(index) + ")",
+                "order": "created_at.asc,id.asc", "limit": 500, "offset": start,
+            })
+            for image in images:
+                report = index.get(str(image.get("constat_id")))
+                if report and not discarded_category(image.get("categorie")):
+                    report.setdefault("cover", image["id"])
+                    report["photo_count"] += 1
+                    if image.get("categorie") == "Anomalies":
+                        report["anomalies"] += 1
+            if len(images) < 500:
+                break
+            start += len(images)
+        records.extend(index.values())
+        if len(batch) < PAGE_SIZE:
+            return records
+        offset += len(batch)
+
+
 @bp.get("/constats")
 def constats():
-    q, page = _page_args()
-    params = _list_params(CONSTAT_FIELDS, {"client":"ilike.PYMO", "statut":"eq.Terminé", "deleted_at":"is.null", "historical_pending":"eq.false"},
-                          "finished_at.desc.nullslast,created_at.desc,id.asc",
-                          ("titre","dossier","lieu","target_label","target_esi"), q, page)
-    rows = _db("esi_constats", params)
-    records = [_report_view(row) for row in rows[:PAGE_SIZE] if _is_finished_pymo(row)]
-    return render_template("client_pymo.html", view="constats", records=records,
-                           q=q, page=page, has_next=len(rows) > PAGE_SIZE)
+    from uuid import UUID
+    if "panel" in request.args:
+        try:
+            rid = UUID(request.args["panel"])
+        except ValueError:
+            abort(404)
+        report = _report_view(_get_report(rid))
+        images = [_photo_view(p) for p in _get_photos(rid)]
+        categories = list(dict.fromkeys(p["categorie"] for p in images))
+        return render_template("pymo_constat_panel.html", r=report, photos=images,
+                               categories=categories, ref=report["reference"])
+    return render_template("pymo_constats.html", reports=_constat_history())
 
 @bp.get("/constats/<uuid:rid>")
 def constat_detail(rid):
@@ -328,10 +374,17 @@ def constat_detail(rid):
 @bp.get("/constats/<uuid:rid>/photo/<uuid:pid>/<kind>")
 def constat_photo(rid, pid, kind):
     _get_report(rid)
-    if kind not in ("thumb", "full"):
+    if kind not in ("thumb", "full", "unmarked"):
         abort(404)
     from esi_constats import photo_jpeg, active_annotations
     photo = _get_photo(rid, pid)
+    from esi_constats import discarded_category
+    if discarded_category(photo.get("categorie")):
+        abort(404)
+    if kind == "unmarked":
+        if not active_annotations(photo):
+            abort(404)
+        return send_file(BytesIO(photo_jpeg(rid, photo, "editor")), mimetype="image/jpeg")
     variant = "thumb" if kind == "thumb" else ("annotated" if active_annotations(photo) else "pdf")
     return send_file(BytesIO(photo_jpeg(rid, photo, variant)), mimetype="image/jpeg")
 

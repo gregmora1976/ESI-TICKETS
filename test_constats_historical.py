@@ -151,6 +151,26 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.client.post('/constats/'+rid+'/restaurer',headers=self.token).status_code,302)
         self.assertEqual(self.analyze().json['existing']['id'],rid)
         self.assertEqual(self.client.get('/constats/'+rid).status_code,404)
+    def test_latest_client_pymo_history_and_panel(self):
+        active, deleted, pending = (str(uuid4()) for _ in range(3))
+        base=dict(client='PYMO',dossier='100530',statut='Terminé',created_at='2026-08-03T00:00:00+00:00',
+                  target_esi='ESI-1',owner_id='u1',historical_sha256='example',historical_pending=False)
+        self.reports[active]=dict(base,id=active,titre='PYMO visible')
+        self.reports[deleted]=dict(base,id=deleted,titre='PYMO corbeille invisible',deleted_at='2026-08-04T00:00:00+00:00')
+        self.reports[pending]=dict(base,id=pending,titre='PYMO import incomplet',historical_pending=True)
+        self.role='CLIENT_PYMO'
+        response=self.client.get('/client-pymo/constats')
+        self.assertEqual(response.status_code,200)
+        self.assertIn(b'PYMO visible',response.data)
+        self.assertNotIn(b'PYMO corbeille invisible',response.data)
+        self.assertNotIn(b'PYMO import incomplet',response.data)
+        response=self.client.get('/client-pymo/constats?panel='+active)
+        self.assertEqual(response.status_code,200)
+        self.assertIn(b'PDF complet',response.data)
+        for rid in (deleted,pending):
+            for url in ('/client-pymo/constats?panel='+rid,'/client-pymo/constats/'+rid,
+                        '/client-pymo/constats/'+rid+'/pdf','/client-pymo/constats/'+rid+'/photo/'+str(uuid4())+'/thumb'):
+                self.assertEqual(self.client.get(url).status_code,404)
     def test_role_visibility(self):
         self.assertEqual(self.client.get(self.root).status_code,200)
         for role in ['GESTIONNAIRE','DEMANDEUR','OPERATEUR','AGENT_PYMO','CLIENT_PYMO']:
