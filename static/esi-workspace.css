@@ -1,0 +1,201 @@
+/* Écrans historiques uniquement. La couche prioritaire isole les corrections
+   des anciennes règles !important sans toucher aux documents imprimés. */
+@layer esiWorkspace {
+@media screen {
+html[data-esi-ui] {
+  --esi-page:#f3f5f7; --esi-page-top:#f3f5f7; --esi-surface:#fff;
+  --esi-ink:#172e43; --esi-navy:#172e43; --esi-primary:#172e43;
+  --esi-label:#354c5d; --esi-muted:#546677; --esi-accent:#075e8a;
+  --esi-field:#f8fafb; --esi-line:#dce3e9; --esi-block-outline:#dce3e9;
+  --esi-radius-header:8px; --esi-radius-block:8px; --esi-radius-item:6px;
+  --esi-radius-field:6px; --esi-radius-button:6px;
+  --esi-title-size:27px; --esi-page-title-size:24px;
+  --esi-label-size:13px; --esi-section-size:16px;
+  --esi-shell-height:62px;
+  color-scheme:light;
+}
+html[data-esi-ui] body {
+  background:#f3f5f7!important; color:#172e43;
+  font-family:Arial,Helvetica,sans-serif!important;
+}
+/* Barre commune. Conserver les liens et la hauteur mesurée par esi-shell. */
+html[data-esi-ui] #esi-shell {
+  background:#172e43!important; border:0!important; box-shadow:none!important;
+  min-height:62px!important; padding:10px clamp(12px,2vw,24px)!important;
+  gap:8px!important; color:#fff!important;
+}
+.esi-ui-brand {display:inline-flex;align-items:center;gap:12px;margin-right:auto}
+.esi-ui-brand img,html[data-esi-ui] :is(.client-brand,.esi-login-brand,main>header) img:is([src$="logo.png"],.logo) {
+  display:block;object-fit:contain!important;background:white!important;
+  width:72px!important;height:41px!important;padding:4px!important;
+  border-radius:4px!important;box-sizing:border-box;flex:none;
+}
+.esi-ui-brand strong {
+  border-left:1px solid #ffffff45;padding:4px 0 4px 12px;color:#fff;
+  white-space:nowrap;font:bold 14px Arial;letter-spacing:.5px;
+}
+#esi-shell .esi-shell-role {
+  order:1;margin:0 6px 0 auto!important;text-align:right;font:12px/1.35 Arial!important;
+  color:#d5e0e9!important;max-width:30vw;overflow:hidden;text-overflow:ellipsis;
+}
+#esi-shell .esi-shell-role strong {
+  display:block;font-size:13px;color:white;overflow:hidden;text-overflow:ellipsis;
+}
+#esi-shell .esi-shell-links {order:2}
+#esi-shell #esi-shell-logout {order:3;margin:0!important}
+html[data-esi-ui] #esi-shell :is(a,button),html[data-esi-ui] .client-header .btn {
+  border:1px solid #ffffff40!important;background:transparent!important;
+  border-radius:6px!important;color:white!important;min-height:40px!important;
+  padding:8px 11px!important;box-shadow:none!important;font:600 13px/1.25 Arial!important;
+}
+html[data-esi-ui] #esi-shell :is(a,button):hover,html[data-esi-ui] .client-header .btn:hover {
+  background:#ffffff1f!important;
+}
+/* N'afficher le logo qu'une fois quand la barre est présente. */
+html[data-esi-ui][data-esi-shell] :is(.home-header,.esi-report-header,.header,.hero-top,.identity,.topbar-left,.esi-planning-brand,.topbar,.brand-row .brand,main>header.card,main.page>header)>img:is([src$="logo.png"],[src$="logo.jpg"],.logo,.logo-big),
+html[data-esi-ui][data-esi-shell] :is(.hero-top,.header,.identity,.brand-row,.esi-report-heading) :is(.eyebrow,.esi-eyebrow),
+html[data-esi-ui][data-esi-shell] .esi-planning-eyebrow,
+html[data-esi-ui="agent"][data-esi-shell] header.hero :is(.esi-brand,.user,form[action="/logout"]),
+html[data-esi-ui="workshop"][data-esi-shell] .account-actions form[action="/logout"] {
+  display:none!important;
+}
+html[data-esi-ui] :is(.home-header,.esi-report-header,.header,.hero-top,.topbar,.headline,.head>.brand,.brand-row,.hero:has(>.hero-top),header.hero,.hero:has(>.headline)) {
+  border:0!important;outline:0!important;box-shadow:none!important;background:#f3f5f7!important;
+  color:#172e43!important;border-radius:0!important;
+}
+html[data-esi-ui] :is(.home-header,.esi-report-header,.hero-top,.header,.headline) {
+  padding:14px 0!important;gap:12px!important;
+}
+html[data-esi-ui] :is(.topbar,.hero-top,.header,.headline,.esi-report-header,.home-header,.page-title,.identity,.brand-row,.client-page-heading,.hero) :is(h1,.title,.brand>strong) {
+  font:700 clamp(21px,2vw,27px)/1.18 Arial!important;
+  letter-spacing:-.55px!important;color:#172e43!important;overflow-wrap:anywhere;
+}
+html[data-esi-ui] :is(.home-header,.hero-top,.header,.identity,.topbar,.esi-report-header) :is(.muted,.sub,p) {
+  color:#546677!important;font-size:13px!important;
+}
+html[data-esi-ui] :is(.card,.panel,.home-section,.stat-card,.kpi-card,.client-module,.client-result,.client-kanban-column,.client-kanban-card,.modal-card,.modal-panel,.dialog-card,dialog) {
+  border-radius:8px!important;box-shadow:none!important;
+}
+html[data-esi-ui] :is(.card,.panel,.home-section,.client-module,.client-result,.client-kanban-card,.stat-card):not(:focus-visible,:hover,.selected,.active,.warning,.danger,.success,[aria-selected=true]) {
+  outline-color:#dce3e9!important;
+}
+html[data-esi-ui] :is(.card,.panel,.home-section,.client-section-head,.client-module,.page-title)>h2 {
+  font:bold 16px/1.35 Arial!important;letter-spacing:normal;color:#172e43!important;
+}
+html[data-esi-ui] :is(.modal-head,.modal-header,.dialog-header,.dialog-head) {
+  background:#172e43!important;color:white!important;border-radius:8px 8px 0 0!important;
+}
+html[data-esi-ui] :is(.modal-head,.modal-header,.dialog-header,.dialog-head) :is(h2,h3,.title,.subtitle,.muted) {color:white!important}
+html[data-esi-ui] :is(input:not([type]),input[type=text],input[type=date],input[type=email],input[type=number],input[type=password],input[type=search],input[type=tel],input[type=time],select,textarea):not([readonly],:disabled,[aria-invalid=true],.error,.invalid,:user-invalid) {
+  background-color:#f8fafb!important;border-color:#d5dee4!important;border-radius:6px!important;
+  color:#172e43!important;box-shadow:none!important;
+}
+html[data-esi-ui] :is(input,textarea,select,button,a,[tabindex]):focus-visible {
+  outline:3px solid #4096c1!important;outline-offset:2px!important;
+}
+html[data-esi-ui] :is(.btn,.button-link,button,.home-action,.quiet,.tab):not(.icon,.icon-btn,.round,.fab,.dot,.swatch,.color,.day,.close,[role=switch]) {
+  border-radius:6px!important;
+}
+html[data-esi-ui] :is(.btn.primary,button.primary,a.primary,.home-action.primary,.tab.active,.caisserie-nav a.active,.caisserie-nav [aria-current=page],.client-nav [aria-current=true],.client-create-form button[type=submit]):not(.success,.danger,.warning,.green,.red,.task-next,:disabled),
+html[data-esi-ui="account"] .card button:not(.quiet,.secondary,.danger,:disabled),
+html[data-esi-ui="admin"] form button:not([class],[style],:disabled) {
+  color:white!important;background:#172e43!important;border-color:#172e43!important;box-shadow:none!important;
+}
+html[data-esi-ui] :is(.btn.primary,button.primary,a.primary,.home-action.primary,.tab.active):not(.success,.danger,.warning,.green,.red,.task-next,:disabled):hover {
+  background:#254660!important;border-color:#254660!important;
+}
+html[data-esi-ui] :is(.btn,.quiet,.button-link,.client-nav a,.tab,.caisserie-nav a):not(.primary,.selected,.active,.success,.danger,.warning,.green,.red,.delete,.cancel,.task-next,.esi-nav-close,.esi-nav-back,[aria-current],[aria-pressed=true],[style*="background"],:disabled) {
+  color:#172e43!important;background:#fff!important;border-color:#d5dee4!important;
+}
+html[data-esi-ui] :is(.btn,.quiet,.button-link,.tab,.home-action,.client-result,.client-module):not(.primary,.active,.success,.danger,.warning,.green,.red,.selected,[aria-current],[aria-pressed=true],:disabled):hover {
+  border-color:#83a8bc!important;background:#edf5fa!important;
+}
+html[data-esi-ui] :is(.tablewrap,.table-wrap,.table-container,.client-result-list,.table-scroll) {border-radius:7px!important}
+html[data-esi-ui] thead th:not([class*="status"],.active,[style*="background"],.selected,.today) {
+  background-color:#edf2f6!important;color:#40576a!important;border-color:#dce3e9!important;
+}
+html[data-esi-ui] :is(.home-wrap,.client-wrap,.wrap,.container) {box-sizing:border-box}
+html[data-esi-ui="home"] .home-wrap {max-width:1480px;gap:16px}
+html[data-esi-ui="home"] .home-section {padding:18px;border:1px solid #dce3e9}
+html[data-esi-ui="home"] .home-action {border:1px solid #dce3e9;padding:14px 16px;box-shadow:none}
+html[data-esi-ui="home"] .home-action.primary :is(span,strong) {color:white!important}
+html[data-esi-ui="home"] .home-action:not(.primary) {background:white;color:#172e43}
+html[data-esi-ui="admin"] .hero:has(>.header) {background:transparent!important;outline:none!important;border:none!important;box-shadow:none!important}
+html[data-esi-ui="admin"] .hero>.body {padding:0!important}
+html[data-esi-ui="admin"] .card>h2,html[data-esi-ui="report"] .card>h2 {border-bottom:1px solid #e4e9ed;padding-bottom:12px}
+html[data-esi-ui="account"] .card {border:1px solid #dce3e9!important;overflow-wrap:anywhere}
+html[data-esi-ui="account"] .esi-login-brand {
+  background:#172e43!important;padding:14px 16px!important;gap:14px;border-radius:6px!important;
+}
+html[data-esi-ui="account"] .esi-login-brand :is(h1,p) {color:white!important}
+html[data-esi-ui="account"] .esi-login-brand h1 {font:bold 18px Arial!important;letter-spacing:.02em}
+html[data-esi-ui="account"] .card:not(:has(.esi-login-brand)) {border-top:5px solid #172e43!important}
+html[data-esi-ui="account"] .card :is(input:not([type=checkbox],[type=hidden]),button) {min-height:42px}
+html[data-esi-ui="workshop"] .caisserie-nav {
+  display:flex;flex-wrap:wrap;gap:7px;padding:12px 0!important;background:transparent!important;
+}
+html[data-esi-ui="workshop"] .caisserie-nav a {
+  font:600 13px Arial!important;border:1px solid #dce3e9;border-radius:6px!important;padding:10px 12px!important;
+}
+html[data-esi-ui="workshop"] .brand-row .brand,html[data-esi-ui="workshop"] .brand-row .brand strong {color:#172e43!important}
+html[data-esi-ui="agent"] .esi-header-nav {display:flex;flex-wrap:wrap;gap:8px}
+html[data-esi-ui="agent"] header.hero {padding:12px 0!important;justify-content:flex-end}
+html[data-esi-ui="agent"] :is(.event,.article-row,.section-title) {border-radius:6px!important}
+html[data-esi-ui="estimate"] .tabs {gap:6px}
+html[data-esi-ui="tools"] header.top {background:#fff!important;color:#172e43!important;border-bottom:1px solid #dce3e9!important}
+html[data-esi-ui="tools"] header.top .brand {color:#172e43!important}
+html[data-esi-ui="tools"] header.top .brand small {color:#546677!important}
+/* Le client et le scanner gardent leur navigation autonome. */
+html[data-esi-ui="client"] .client-pymo {
+  --pymo-ink:#172e43;--pymo-accent:#075e8a;--pymo-primary:#172e43;
+  --pymo-muted:#546677;--pymo-field:#f8fafb;--pymo-line:#dce3e9;
+}
+html[data-esi-ui="client"] .client-wrap {padding:0 24px 32px!important;max-width:1640px}
+html[data-esi-ui="client"] .client-header,html[data-esi-ui="scan"] body>main>header {
+  background:#172e43!important;color:white!important;border:0!important;outline:none!important;
+  border-radius:0!important;padding:10px 20px!important;min-height:62px;gap:12px!important;
+}
+html[data-esi-ui="client"] .client-header {margin:0 -24px!important}
+html[data-esi-ui="client"] .client-header h1,html[data-esi-ui="scan"] main>header h1 {
+  font:700 16px/1.25 Arial!important;letter-spacing:0!important;color:white!important;margin:0!important;
+}
+html[data-esi-ui="client"] .client-header .client-kicker,html[data-esi-ui="scan"] main>header :is(small,.muted) {
+  color:#dce7ef!important;font-size:11px!important;
+}
+html[data-esi-ui="client"] .client-brand {gap:13px}
+html[data-esi-ui="client"] .client-admin {gap:10px}
+html[data-esi-ui="client"] .client-header .preview-tag {background:transparent!important;color:#dce7ef!important;font-size:11px!important;padding:0}
+html[data-esi-ui="client"] .client-nav {gap:8px;margin:16px 0!important;flex-wrap:wrap}
+html[data-esi-ui="client"] .client-nav .btn {padding:8px 14px!important;min-height:39px!important}
+html[data-esi-ui="client"] .client-module {border:1px solid #dce3e9!important}
+html[data-esi-ui="client"] .client-kanban-column {background:#edf2f6;border:1px solid #dce3e9}
+html[data-esi-ui="client"] .client-kanban-card {border:1px solid #dce3e9}
+html[data-esi-ui="client"] .client-result {padding:14px 16px!important;border-color:#dce3e9!important}
+html[data-esi-ui="history"][data-esi-shell] .hero-top {display:none!important}
+html[data-esi-ui="history"] .hist-top h2 {font:700 clamp(21px,2vw,27px)/1.2 Arial!important;color:#172e43!important}
+html[data-esi-ui="history"] .hist-card {outline:none!important;box-shadow:none!important;border-radius:8px!important}
+html[data-esi-ui="history"] .hist-wrap {padding:8px 0}
+html[data-esi-ui] :is(.modal-head,.modal-header,.dialog-header,.dialog-head) :is(.modal-close,.close,[aria-label="Fermer"]):not(.btn) {
+  color:#fff!important;background:transparent!important;border:1px solid #ffffff50!important;
+}
+html[data-esi-ui="client"] .client-header .client-admin .btn.back {
+  background:#172e43!important;color:#fff!important;border-color:#ffffff40!important;
+}
+html[data-esi-ui="client"] .client-header .client-admin .btn.back:hover {background:#29475e!important}
+html[data-esi-ui] #esi-shell .esi-shell-expired {background:#fff3d2!important;color:#854d0e!important}
+html[data-esi-ui="scan"] main>header a:not(.btn,.quiet) {color:white!important}
+@media (max-width:780px) {
+  html[data-esi-ui] #esi-shell {gap:5px!important;padding:8px 10px!important;min-height:52px!important}
+  html[data-esi-ui] #esi-shell :is(a,button) {padding:7px 8px!important;min-height:36px!important;font-size:12px!important}
+  .esi-ui-brand strong,#esi-shell .esi-shell-role {display:none!important}
+  .esi-ui-brand img {width:56px!important;height:34px!important}
+  html[data-esi-ui="client"] .client-wrap {padding:0 12px 24px!important}
+  html[data-esi-ui="client"] .client-header {margin:0 -12px!important;padding:10px 12px!important}
+  html[data-esi-ui="client"] .client-header h1 {font-size:14px!important}
+  html[data-esi-ui="client"] .client-admin {margin-left:auto}
+  html[data-esi-ui="client"] .client-nav .btn {flex:1 1 40%}
+  html[data-esi-ui="home"] .home-wrap {padding:14px;gap:12px}
+  html[data-esi-ui="home"] .home-section {padding:14px}
+}
+}
+}
