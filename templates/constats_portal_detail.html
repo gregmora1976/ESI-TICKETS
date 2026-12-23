@@ -6,7 +6,7 @@
  <div class="head"><span class="mark" data-icon="file"></span>
  <div class="push"><h2>{{r.titre}}</h2><small>{{ref}} · {{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}</small></div>
  <span class="pill"><span data-icon="check"></span> Terminé</span>
- {% if photos %}<a class="primary" href="{{url_for('constats.portal_export',rid=r.id)}}"><span data-icon="download"></span>PDF complet</a>{% endif %}
+ {% if photos or r.historical_sha256 %}<a class="primary" href="{{url_for('constats.portal_export',rid=r.id)}}"><span data-icon="download"></span>PDF complet</a>{% endif %}
  <button onclick="document.body.classList.toggle('wide')" aria-label="Agrandir ou réduire" data-icon="full"></button></div>
  <div class="facts">
  {% for label,value in [('Désignation',labels[-1] if labels|length>2 else r.target_label or r.titre),('N° dossier',r.dossier),('Pre-packing' if r.target_kind=='PRE-PACKING' else 'Article' if r.target_kind=='ARTICLE' else 'Rattachement',labels[:-1]|join(' · ') if labels|length>2 else r.target_label or r.target_esi),('Client',r.client),('Lieu',r.lieu),('Opérateur',r.operateur),('Bon de réception',r.reception_ref)] %}

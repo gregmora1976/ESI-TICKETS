@@ -43,7 +43,7 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
         c.setFont('Helvetica',10); c.drawString(165,h-65,'ESI CONSTATS  |  Rapport de consultation')
         c.setStrokeColor(CYAN); c.setLineWidth(1.3); c.line(36,h-92,w-36,h-92)
         c.setStrokeColor(LINE); c.setLineWidth(.6); c.line(36,43,w-36,43)
-        c.setFillColor(NAVY); c.setFont('Helvetica',8); c.drawString(36,29,'ESI FINE ART  |  PDF optimisé — originaux en ligne'); c.drawRightString(w-36,29,f'Page {doc.page}')
+        c.setFillColor(NAVY); c.setFont('Helvetica',8); c.drawString(36,29,'ESI FINE ART  |  Reconstitution historique' if r.get('historical_sha256') else 'ESI FINE ART  |  PDF optimisé — originaux en ligne'); c.drawRightString(w-36,29,f'Page {doc.page}')
     doc=SimpleDocTemplate(out,pagesize=A4,leftMargin=36,rightMargin=36,topMargin=110,bottomMargin=58,title='Constat photographique - '+str(r.get('titre','')),author='ESI Fine Art')
     info=[('N° dossier ESI',r.get('dossier')),('Client',r.get('client')),('Lieu du constat',r.get('lieu')),('Opérateur',r.get('operateur')),('Date du constat',_format_fr_date(r.get('finished_at') or r.get('created_at'))),('Référence du constat',_constat_reference(r))]
     if r.get('target_esi'):
@@ -52,7 +52,7 @@ def build_pdf(r, photos, load_photo, logo_path, url, category=''):
     story=[p('IDENTIFICATION DU CONSTAT',heading),p(r.get('titre'),title),t,Spacer(1,18),p('RELEVÉ PHOTOGRAPHIQUE',heading),p(f'{len(photos)} photographie(s) dans cet export'+(f' — filtre : {category}' if category else ' — toutes catégories'))]
     counts=Counter(x['categorie'] for x in photos)
     if counts: story.extend([Spacer(1,5),p('  |  '.join(f'{k} : {v}' for k,v in counts.items()),small)])
-    story.extend([Spacer(1,16),p('OBSERVATIONS',heading),p(r.get('observations') or 'Aucune observation renseignée.'),Spacer(1,16),p('CONSULTATION EN LIGNE',heading),p('Les photographies de ce PDF sont réduites pour faciliter sa diffusion. Les photos d’anomalies annotées affichent les repères enregistrés. Les fichiers originaux sont disponibles dans ESI CONSTATS, sous réserve des droits d’accès.',small),Spacer(1,6),Paragraph('<link href="'+escape(url,{'"':'&quot;'})+'" color="#0284c7"><u>Accéder au constat numérique</u></link>',normal)])
+    story.extend([Spacer(1,16),p('OBSERVATIONS',heading),p(r.get('observations') or 'Aucune observation renseignée.'),Spacer(1,16),p('CONSULTATION EN LIGNE',heading),p('Ce constat a été reconstitué à partir d’un PDF historique. Le document PDF d’origine n’est pas conservé dans ESI TICKETS. Les images sont des extraits du document.' if r.get('historical_sha256') else 'Les photographies de ce PDF sont réduites pour faciliter sa diffusion. Les photos d’anomalies annotées affichent les repères enregistrés. Les fichiers originaux sont disponibles dans ESI CONSTATS, sous réserve des droits d’accès.',small),Spacer(1,6),Paragraph('<link href="'+escape(url,{'"':'&quot;'})+'" color="#0284c7"><u>Accéder au constat numérique</u></link>',normal)])
     for i,photo in enumerate(photos):
         if i%2==0: story.extend([PageBreak(),p('PHOTOGRAPHIES ET RELEVÉS',heading)])
         data=load_photo(photo)

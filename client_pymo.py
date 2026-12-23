@@ -21,7 +21,7 @@ ARTICLE_FIELDS = (
 )
 CONSTAT_FIELDS = (
     "id,client,dossier,titre,statut,created_at,finished_at,"
-    "target_esi,target_kind,target_label,observations,lieu,operateur"
+    "target_esi,target_kind,target_label,observations,lieu,operateur,deleted_at,historical_pending,historical_sha256"
 )
 
 def register_client_pymo(app, db_request, article_public, download_bytes):
@@ -71,7 +71,7 @@ def _text(value):
     return str(value if value is not None else "").strip()
 
 def _is_finished_pymo(row):
-    return is_pymo(row.get("client")) and _text(row.get("statut")).casefold() == "terminé"
+    return is_pymo(row.get("client")) and _text(row.get("statut")).casefold() == "terminé" and not row.get("deleted_at") and not row.get("historical_pending")
 
 def _article_model(row):
     # Fail closed: require explicit ARTICLE technical type, then confirm métier.
@@ -145,6 +145,7 @@ def _report_view(row):
             "target_esi", "target_kind", "target_label", "observations", "lieu")
     view = {k: _text(row.get(k)) for k in keys}
     view["reference"] = constat_ref(row)
+    view["historical"] = bool(row.get("historical_sha256"))
     date_iso = view["finished_at"] or view["created_at"]
     view["date_fr"] = f"{date_iso[8:10]}/{date_iso[5:7]}/{date_iso[:4]}" if re.match(r"^\d{4}-\d{2}-\d{2}", date_iso) else "—"
     return view
@@ -163,7 +164,7 @@ def _get_article(esi_id):
 
 def _get_report(rid):
     rows = _db("esi_constats", {"select": CONSTAT_FIELDS, "client": "ilike.PYMO",
-                                "statut": "eq.Terminé", "id": "eq." + str(rid), "limit": 1})
+                                "statut": "eq.Terminé", "deleted_at": "is.null", "historical_pending": "eq.false", "id": "eq." + str(rid), "limit": 1})
     if not rows or str(rows[0].get("id")) != str(rid) or not _is_finished_pymo(rows[0]):
         abort(404)
     return rows[0]
@@ -315,8 +316,8 @@ def _constat_history():
     offset = 0
     while True:
         batch = _db("esi_constats", {
-            "select": "id,client,dossier,titre,statut,created_at,finished_at,target_esi,target_kind,target_label,lieu",
-            "client": "ilike.PYMO", "statut": "eq.Terminé",
+            "select": "id,client,dossier,titre,statut,created_at,finished_at,target_esi,target_kind,target_label,lieu,deleted_at,historical_pending",
+            "client": "ilike.PYMO", "statut": "eq.Terminé", "deleted_at": "is.null", "historical_pending": "eq.false",
             "order": "finished_at.desc.nullslast,created_at.desc,id.asc",
             "limit": PAGE_SIZE, "offset": offset,
         })

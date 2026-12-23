@@ -1,0 +1,43 @@
+{% extends 'constats_base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{url_for('static',filename='constats-historical.css')}}">
+<section class="hist-wrap" id="historical" data-csrf="{{csrf}}" data-root="{{url_for('constats.historical_import')}}" data-objects="{{url_for('constats.objects')}}" data-scope="{{scope}}">
+  <div class="hist-top"><div><h2>Importer des constats historiques</h2><p>Extraction des informations et des photographies. Aucun PDF original n’est conservé.</p></div><a href="{{url_for('constats.home',client=scope or none)}}" class="btn quiet">← Gestion des constats</a></div>
+  <div class="hist-card">
+    <label class="hist-drop" for="historic-files"><strong>Sélectionner des PDF ou archives ZIP</strong><span>PDF : 80 Mio et 250 pages maximum par fichier. ZIP classique (sans chiffrement).</span><input type="file" id="historic-files" multiple accept=".pdf,.zip,application/pdf,application/zip"></label>
+    <p id="historic-message" role="status" aria-live="polite"></p>
+    <div class="hist-actions"><button type="button" id="historic-next" disabled>Analyser le suivant</button><button type="button" class="quiet" id="historic-stop" disabled>Arrêter après l’action en cours</button><span id="historic-progress"></span></div>
+  </div>
+  {% if pending %}
+  <details class="hist-card"><summary>Imports interrompus ou incomplets ({{pending|length}})</summary><p class="hist-note">Resélectionnez exactement le même PDF ou ZIP : les photos déjà enregistrées ne seront pas importées à nouveau.</p>
+    <div class="hist-table"><table><thead><tr><th>Constat</th><th>Client / dossier</th><th>Rattachement</th>{% if g.esi_user.profil=='ADMIN' %}<th>Action</th>{% endif %}</tr></thead><tbody>
+    {% for p in pending %}<tr><td>{{p.titre}}</td><td>{{p.client}} · {{p.dossier}}</td><td>{{p.target_esi}}</td>{% if g.esi_user.profil=='ADMIN' %}<td><form method="post" action="{{url_for('constats.trash_report',rid=p.id)}}" onsubmit="return confirm('Placer cet import incomplet dans la corbeille ?')"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit" class="quiet">Supprimer</button></form></td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% endif %}
+  <div class="hist-layout">
+    <section class="hist-card"><h3>Fichiers du lot</h3><div id="historic-list" class="hist-filelist" aria-live="polite">Aucun document sélectionné.</div></section>
+    <section class="hist-card" id="historic-review" hidden>
+      <h3 id="historic-name"></h3><p class="hist-note" id="historic-info"></p>
+      <div id="historic-candidates-wrap"><label for="historic-candidates">Correspondances proposées (à confirmer)</label><select id="historic-candidates"><option value="">Sélectionner ou rechercher manuellement</option></select></div>
+      <form id="historic-form">
+        <div class="hist-fields">
+          <label>Client <input name="client" required maxlength="250"></label>
+          <label>N° dossier ESI <input name="dossier" required maxlength="250"></label>
+          <div class="hist-wide"><label>Article / Pre-packing <select name="target_esi" required><option value="">Choisir un élément</option></select></label><button class="quiet" type="button" id="historic-load">Charger les éléments du dossier</button><p class="hist-note" id="historic-target-status" role="status"></p></div>
+          <label class="hist-wide">Titre <input name="titre" required maxlength="250"></label>
+          <label>Date du constat <input name="date" type="date" required></label>
+          <label>Lieu <input name="lieu" maxlength="250"></label>
+          <label>Opérateur d’origine <input name="operateur" maxlength="150"></label>
+          <label class="hist-wide">Observations extraites <textarea name="observations" rows="6" maxlength="5000"></textarea></label>
+        </div>
+        <details id="historic-photos"><summary>Vérifier et classer les photographies</summary><div id="historic-gallery" class="hist-gallery"></div></details>
+        <p class="hist-note">Les images sont des extraits du document et non les fichiers photographiques d’origine. Vérifiez le client et le rattachement avant de publier.</p>
+        <div class="hist-actions"><button id="historic-commit" type="submit">Valider et importer</button><button id="historic-skip" type="button" class="quiet">Passer ce document</button></div>
+      </form>
+    </section>
+  </div>
+</section>
+<script src="{{url_for('static',filename='constats-historical-zip.js')}}" defer></script>
+<script src="{{url_for('static',filename='constats-historical.js')}}" defer></script>
+{% endblock %}

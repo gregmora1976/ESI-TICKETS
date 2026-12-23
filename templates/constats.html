@@ -182,13 +182,19 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
     {% if portal_enabled and g.esi_user.profil in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR') %}
     <a class="btn quiet" href="{{url_for('constats.portal')}}">{{cticon('eye')}} Espace client</a>
     {% endif %}
+    {% if g.esi_user.profil in ('ADMIN','GESTIONNAIRE') %}<a class="btn quiet" href="{{url_for('constats.historical_import',client=scope or none)}}">Importer des constats</a>{% endif %}
+    {% if g.esi_user.profil=='ADMIN' %}<a class="btn quiet" href="{{url_for('constats.trash')}}">Corbeille</a>{% endif %}
     <button id="ctNew" type="button">＋ Nouveau constat</button>
   </div>
   <div class="ct-layout">
     <aside class="ct-list">
       <div class="ct-history-head"><span class="ct-icon">{{cticon('clock')}}</span><h2>Historique des constats</h2><span class="ct-count" id="historyTotal"></span></div>
       <div class="ct-controls">
-        <input id="search" type="search" placeholder="Rechercher un dossier, client, n° ESI…" aria-label="Rechercher un constat">
+        <form method="get" action="{{url_for('constats.home')}}" style="display:flex;gap:6px;flex:1;min-width:0">
+          {% if scope %}<input type="hidden" name="client" value="{{scope}}">{% endif %}
+          <input id="search" type="search" name="q" value="{{search_term}}" placeholder="Dossier, client, n° ESI…" aria-label="Rechercher dans tous les constats" style="min-width:0;flex:1">
+          <button type="submit" class="quiet" title="Rechercher dans tout l’historique">Rechercher</button>
+        </form>
         <div id="historyTabs" class="history-tabs" aria-label="Filtrer par statut">
         <button type="button" data-status="" class="active" aria-pressed="true">Tous <span>{{reports|length}}</span></button>
         <button type="button" data-status="En cours" aria-pressed="false">En cours <span>{{reports|selectattr('statut','equalto','En cours')|list|length}}</span></button>
@@ -200,7 +206,7 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
       {% for item in reports %}
         {% set date=item.finished_at or item.created_at %}
         <a class="history-card" data-status="{{item.statut}}" {% if r is defined and item.id==r.id %}aria-current="true"{% endif %}
-           href="{{url_for('constats.home',report=item.id,client=scope or none)}}#ctStage">
+           href="{{url_for('constats.home',report=item.id,client=scope or none,page=page,q=search_term or none)}}#ctStage">
           <span class="ct-thumb">{{cticon('photo')}}{% if item.cover %}<img loading="lazy" decoding="async" alt="" src="{{url_for('constats.image',rid=item.id,pid=item.cover[0].id,kind='thumb')}}">{% endif %}</span>
           <span class="ct-text"><strong>{{item.titre}}</strong>
           <small>{{item.target_esi or 'Constat libre'}} · {{item.client or 'Client non renseigné'}} · {{item.dossier}}</small>
@@ -210,7 +216,12 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
         </a>
       {% endfor %}
       <p class="muted ct-pad" id="historyEmpty" hidden>Aucun constat correspondant.</p>
-      {% if reports|length>=200 %}<p class="muted ct-pad">Les 200 constats les plus récents sont affichés.</p>{% endif %}
+
+      </div>
+      <div class="ct-pad" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #dce3e9">
+        {% if page>1 %}<a class="btn quiet" href="{{url_for('constats.home',page=page-1,q=search_term or none,client=scope or none)}}">← Précédent</a>{% endif %}
+        <span class="muted">Page {{page}} · {{reports|length}} constat(s)</span>
+        {% if has_next %}<a class="btn quiet" href="{{url_for('constats.home',page=page+1,q=search_term or none,client=scope or none)}}">Suivant →</a>{% endif %}
       </div>
     </aside>
     <div class="ct-stage" id="ctStage">
@@ -268,7 +279,7 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
   try{
     if(new URLSearchParams(location.search).has('report')){
       const state=JSON.parse(sessionStorage.getItem(key)||'{}');
-      active=state.status||'';search.value=state.search||'';y=state.y||0;
+      active=state.status||'';y=state.y||0;
     }
   }catch(e){}
   filter();
@@ -285,7 +296,7 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
     history.replaceState(null,'',location.pathname+location.search);
     window.scrollTo(0,0);
   }
-  {% if prefill.dossier or prefill.target_esi or not reports %}create.showModal();{% endif %}
+  {% if prefill.dossier or prefill.target_esi %}create.showModal();{% endif %}
 })();
 </script>
 <style>

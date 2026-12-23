@@ -17,6 +17,7 @@ DISPLAY_CATEGORIES = ['État général', 'Emballage', 'Anomalies', 'Avant interv
 def discarded_category(value):
     return str(value or '').startswith(DISCARDED_PREFIX)
 BUCKET = 'esi-constats-prive'
+VISIBLE = 'deleted_at=is.null&historical_pending=eq.false'
 FORMATS = {'JPEG':'jpg','PNG':'png','WEBP':'webp'}
 
 def db(method, table, query='', payload=None):
@@ -41,6 +42,12 @@ def guard():
         if not getattr(g,'esi_user',None) or g.esi_user.get('profil') not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','CAISSERIE') or os.getenv('ESI_CONSTATS_PORTAL_TEST','1') != '1' or request.method not in ('GET','HEAD','OPTIONS'): abort(403)
         return
     if not getattr(g,'esi_user',None) or g.esi_user['profil'] not in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR','AGENT_PYMO'): abort(403)
+    endpoint=request.endpoint or ''
+    if endpoint in ('constats.trash','constats.trash_report','constats.restore_report') and g.esi_user['profil']!='ADMIN': abort(403)
+    if endpoint.startswith('constats.historical_') and not manager(): abort(403)
+    if endpoint.startswith('constats.historical_') and request.method=='POST':
+        maximum=81*1024*1024 if endpoint=='constats.historical_preview' else 5*1024*1024
+        if request.content_length is None or request.content_length>maximum: abort(413)
     if request.method == 'POST' and not hmac.compare_digest(str(request.headers.get('X-Constats-CSRF') or request.form.get('csrf') or ''),csrf()): abort(403)
 
 @bp.after_request
@@ -58,8 +65,8 @@ def storage(method, path, data=None, mime=None):
     with urlopen(Request(base+BUCKET+'/'+quote(path,safe='/'),data=data,headers=headers,method=method),timeout=60) as r: return r.read()
 
 def get_report(rid):
-    rows=db('GET','esi_constats','id=eq.'+q(rid)) or []
-    if not rows: abort(404)
+    rows=db('GET','esi_constats','id=eq.'+q(rid)+'&'+VISIBLE) or []
+    if not rows or rows[0].get('deleted_at') or rows[0].get('historical_pending'): abort(404)
     r=rows[0]
     if agent_pymo() and str(r.get('client') or '').strip().casefold()!='pymo': abort(404)
     if not manager() and r['owner_id']!=uid(): abort(403)
@@ -141,7 +148,7 @@ def article_history(ids):
         client_scope='&client=ilike.PYMO' if agent_pymo() else ''
         offset=0
         while True:
-            batch=db('GET','esi_constats','select=id,titre,statut,created_at,finished_at,target_esi,target_kind,member_esi_ids,owner_id&'+q(cond).replace('%3D','=',1)+client_scope+f'&order=created_at.desc,id.asc&limit=200&offset={offset}') or []
+            batch=db('GET','esi_constats','select=id,titre,statut,created_at,finished_at,target_esi,target_kind,member_esi_ids,owner_id&'+q(cond).replace('%3D','=',1)+client_scope+'&'+VISIBLE+f'&order=created_at.desc,id.asc&limit=200&offset={offset}') or []
             for r in batch:
                 for key in set([r.get('target_esi')]+(r.get('member_esi_ids') or [])) & set(chunk):
                     result[key].append(dict(id=r['id'],titre=r['titre'],statut=r['statut'],date=r.get('finished_at') or r['created_at'],indirect=key!=r.get('target_esi'),url=url_for('constats.detail',rid=r['id']) if manager() or r['owner_id']==uid() else (url_for('constats.portal_detail',rid=r['id']) if not agent_pymo() and os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1' else None)))
@@ -171,7 +178,12 @@ def home():
         fields.update(target_fields(fields))
         rid=str(uuid.uuid4()); db('POST','esi_constats','',[dict(fields,id=rid,owner_id=uid(),operateur=operator)])
         return _after_report(rid, fields['client'])
-    query='order=created_at.desc&limit=200'+('' if manager() else '&owner_id=eq.'+q(uid()))
+    page=max(1,min(100000,request.args.get('page',1,type=int) or 1))
+    term=request.args.get('q','').strip()[:100]
+    query=VISIBLE+f'&order=created_at.desc,id.asc&limit=101&offset={(page-1)*100}'+('' if manager() else '&owner_id=eq.'+q(uid()))
+    if term:
+        pattern='*'+term.replace('\\','\\\\').replace('"','\\"')+'*'
+        query+='&or='+q('('+','.join(f'{key}.ilike."{pattern}"' for key in ('titre','dossier','client','target_esi','target_label','operateur'))+')')
     # Le raccourci historique de l'espace Agent PYMO doit rester sur ce client,
     # quel que soit le profil ESI autorisé. Les droits propriétaire/gestionnaire restent inchangés.
     if agent_pymo() or request.args.get('client','').strip().casefold()=='pymo': query+='&client=ilike.PYMO'
@@ -183,13 +195,19 @@ def home():
     except Exception:
         current_app.logger.warning("Miniatures indisponibles pour la liste de constats")
         rows=db('GET','esi_constats',query) or []
+    has_next=len(rows)>100
+    rows=[r for r in rows[:100] if not r.get('deleted_at') and not r.get('historical_pending')]
     prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')}
     if agent_pymo(): prefill['client']='PYMO'
     scope='PYMO' if agent_pymo() or request.args.get('client','').strip().casefold()=='pymo' else ''
     context=dict(reports=rows,operator=g.esi_user['profil']=='OPERATEUR',prefill=prefill,
-                 scope=scope,workspace=True,portal_enabled=os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1')
+                 scope=scope,workspace=True,page=page,has_next=has_next,search_term=term,portal_enabled=os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1')
     selected=request.args.get('report')
     report=next((x for x in rows if str(x['id'])==selected),None) if selected else (rows[0] if rows else None)
+    if selected and not report:
+        try: report=get_report(uuid.UUID(selected))
+        except ValueError: abort(404)
+        if scope=='PYMO' and str(report.get('client') or '').strip().casefold()!='pymo': abort(404)
     if not report:
         return render_template('constats.html',csrf=csrf(),**context)
     if not manager() and report.get('owner_id') != uid():
@@ -456,14 +474,14 @@ def export(rid):
 
 # Read-only internal test portal. Never use these routes for external accounts.
 def portal_report(rid):
-    rows=db('GET','esi_constats','id=eq.'+q(rid)) or []
-    if not rows or rows[0]['statut'] != 'Terminé': abort(404)
+    rows=db('GET','esi_constats','id=eq.'+q(rid)+'&'+VISIBLE) or []
+    if not rows or rows[0]['statut'] != 'Terminé' or rows[0].get('deleted_at') or rows[0].get('historical_pending'): abort(404)
     return rows[0]
 
 def portal_rows():
     rows=[]
     while True:
-        batch=db('GET','esi_constats',f'statut=eq.{q("Terminé")}&order=finished_at.desc.nullslast,created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
+        batch=db('GET','esi_constats',f'{VISIBLE}&statut=eq.{q("Terminé")}&order=finished_at.desc.nullslast,created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
         rows.extend(batch)
         if len(batch)<200: break
     by_id={r['id']:r for r in rows}
@@ -514,6 +532,10 @@ def portal_export(rid):
     from pathlib import Path
     from .pdf import build_pdf
     r=portal_report(rid); ps=photos(rid); cat=''
-    if not ps: abort(400)
+    if not ps and not r.get('historical_sha256'): abort(400)
     out=build_pdf(r,ps,lambda p:photo_jpeg(rid,p,'pdf'),Path(current_app.static_folder)/'logo.png',url_for('constats.portal_detail',rid=rid,_external=True),cat)
     return send_file(out,mimetype='application/pdf',as_attachment=True,download_name=f'{constat_ref(r)}.pdf')
+
+
+# Register historical import and administrator trash routes on the same blueprint.
+from . import historical_routes  # noqa: E402,F401

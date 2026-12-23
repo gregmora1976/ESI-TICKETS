@@ -428,7 +428,7 @@ def pymo_constat_queue():
             if is_pymo(raw.get('client')):
                 a=ns()['_article_row_to_public'](raw)
                 articles[clean(a.get('esi_id'))]=a
-    reports=list(pages('esi_constats','select=id,client,dossier,statut,owner_id,created_at,target_esi,member_esi_ids,reception_ticket_id,reception_ref&client=ilike.PYMO&order=id.asc')) if ids else []
+    reports=list(pages('esi_constats','select=id,client,dossier,statut,owner_id,created_at,target_esi,member_esi_ids,reception_ticket_id,reception_ref&client=ilike.PYMO&deleted_at=is.null&historical_pending=eq.false&order=id.asc')) if ids else []
     return receipt_queue(receipts,articles,reports,clean(user()['id']),user()['profil'] in ('ADMIN','GESTIONNAIRE'))
 
 @bp.get('/constats')
