@@ -149,6 +149,13 @@ def article_history(ids):
             if len(batch)<200: break
     return result
 
+def _after_report(rid, client):
+    if request.form.get('workspace') == '1':
+        return redirect(url_for('constats.home', report=rid,
+                                client='PYMO' if request.form.get('scope') == 'PYMO' and str(client or '').strip().casefold()=='pymo' else None))
+    return redirect(url_for('constats.detail',rid=rid))
+
+
 @bp.route('/constats',methods=['GET','POST'])
 def home():
     if request.method=='POST':
@@ -163,26 +170,47 @@ def home():
         if not operator: abort(400)
         fields.update(target_fields(fields))
         rid=str(uuid.uuid4()); db('POST','esi_constats','',[dict(fields,id=rid,owner_id=uid(),operateur=operator)])
-        return redirect(url_for('constats.detail',rid=rid))
+        return _after_report(rid, fields['client'])
     query='order=created_at.desc&limit=200'+('' if manager() else '&owner_id=eq.'+q(uid()))
     # Le raccourci historique de l'espace Agent PYMO doit rester sur ce client,
     # quel que soit le profil ESI autorisé. Les droits propriétaire/gestionnaire restent inchangés.
     if agent_pymo() or request.args.get('client','').strip().casefold()=='pymo': query+='&client=ilike.PYMO'
-    rows=db('GET','esi_constats',query) or []
+    # Une seule miniature non écartée par constat, avec les mêmes restrictions de liste.
+    try:
+        rows=db('GET','esi_constats',query+'&select=*,cover:esi_constat_photos(id)'
+                +'&cover.categorie=not.like.'+q(DISCARDED_PREFIX)+'*'
+                +'&cover.order=created_at.asc,id.asc&cover.limit=1') or []
+    except Exception:
+        current_app.logger.warning("Miniatures indisponibles pour la liste de constats")
+        rows=db('GET','esi_constats',query) or []
     prefill={k:request.args.get(k,'') for k in ('dossier','client','target_esi','titre')}
     if agent_pymo(): prefill['client']='PYMO'
-    return render_template('constats.html',reports=rows,csrf=csrf(),operator=g.esi_user['profil']=='OPERATEUR',prefill=prefill)
+    scope='PYMO' if agent_pymo() or request.args.get('client','').strip().casefold()=='pymo' else ''
+    context=dict(reports=rows,operator=g.esi_user['profil']=='OPERATEUR',prefill=prefill,
+                 scope=scope,workspace=True,portal_enabled=os.getenv('ESI_CONSTATS_PORTAL_TEST','1')=='1')
+    selected=request.args.get('report')
+    report=next((x for x in rows if str(x['id'])==selected),None) if selected else (rows[0] if rows else None)
+    if not report:
+        return render_template('constats.html',csrf=csrf(),**context)
+    if not manager() and report.get('owner_id') != uid():
+        abort(403)
+    if agent_pymo() and str(report.get('client') or '').strip().casefold() != 'pymo':
+        abort(404)
+    return _render_report(report['id'],report,**context)
 
 @bp.get('/constats/<uuid:rid>')
 def detail(rid):
-    r=get_report(rid)
+    return _render_report(rid,get_report(rid))
+
+
+def _render_report(rid,r,**context):
     all_photos=[dict(p,display_order=i) for i,p in enumerate(photos(rid,include_discarded=True),1)]
     visible=[p for p in all_photos if not discarded_category(p.get('categorie'))]
     removed=[dict(p,previous_category=p['categorie'][len(DISCARDED_PREFIX):]) for p in all_photos if discarded_category(p.get('categorie'))] if r['statut']=='En cours' else []
     # Historical category names are displayed verbatim, not dropped from the gallery.
     categories=DISPLAY_CATEGORIES+[c for c in dict.fromkeys(p['categorie'] for p in visible) if c not in CATEGORIES and c!=PENDING_CATEGORY]
     return render_template('constat_detail.html',r=r,photos=visible,discarded=removed,categories=categories,
-                           pending_category=PENDING_CATEGORY,discarded_prefix=DISCARDED_PREFIX,csrf=csrf())
+                           pending_category=PENDING_CATEGORY,discarded_prefix=DISCARDED_PREFIX,csrf=csrf(),**context)
 
 @bp.post('/constats/<uuid:rid>/photo')
 def upload(rid):
@@ -414,7 +442,7 @@ def finish(rid):
     if any(p['categorie']==PENDING_CATEGORY for p in ps):
         abort(409, 'Classez toutes les photos avant de valider le constat.')
     db('PATCH','esi_constats',f'id=eq.{q(rid)}&statut=eq.En%20cours',{'statut':'Terminé','observations':request.form.get('observations','')[:5000],'finished_at':datetime.now(timezone.utc).isoformat()})
-    return redirect(url_for('constats.detail',rid=rid))
+    return _after_report(rid, r.get('client'))
 
 @bp.get('/constats/<uuid:rid>/pdf')
 def export(rid):

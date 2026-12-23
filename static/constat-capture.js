@@ -54,6 +54,14 @@
     return result;
   }
   function groupGallery() {
+    if(workspace){
+      const ordered=allCards().sort((a,b)=>Number(a.dataset.order)-Number(b.dataset.order));
+      ordered.forEach((card,i)=>{
+        if(gallery.children[i]!==card)gallery.insertBefore(card,gallery.children[i]||null);
+        card.hidden=!!activeFilter()&&card.dataset.cat!==activeFilter();
+      });
+      return;
+    }
     gallery.classList.add('grouped');
     const order = [...$('filter').options].map(option => option.value).filter(Boolean);
     const items = allCards().sort((a,b) => Number(a.dataset.order)-Number(b.dataset.order));
@@ -103,6 +111,36 @@
     if (editable) updateControls();
   }
 
+  // Commandes de la vue Gestion des constats uniquement.
+  const workspace = $('ctWorkspace');
+  function quickCategory(card) {
+    let select=card.querySelector('.ct-category');
+    if(!select){
+      select=document.createElement('select');
+      select.className='ct-category';
+      select.setAttribute('aria-label','Catégorie de la photo '+card.dataset.order);
+      for(const b of $('classifyCategories').querySelectorAll('[data-cat]')){
+        const value=b.dataset.cat;
+        select.add(new Option(categoryLabel(value),value));
+      }
+      select.addEventListener('change',()=>{
+        const value=select.value;
+        select.value=card.dataset.cat;
+        if(!value||value===card.dataset.cat||mutating)return;
+        if(card.dataset.annotated==='1'&&card.dataset.cat==='Anomalies'){
+          classStatus('Effacez les annotations avant de changer la catégorie.');return;
+        }
+        void mutate('classify',[card],value);
+      });
+      card.querySelector('.photo-tile').after(select);
+    }
+    if(![...select.options].some(o=>o.value===card.dataset.cat)){
+      const opt=new Option(categoryLabel(card.dataset.cat),card.dataset.cat);
+      opt.disabled=true;select.add(opt);
+    }
+    select.value=card.dataset.cat;
+    select.disabled=mutating;
+  }
   function updateControls() {
     const waiting = pendingCards().length;
     const saved = cards().length, sending = pendingUploads();
@@ -117,6 +155,7 @@
     $('discardSelected').disabled = mutating || !selected.size;
     $('classifyCategories').querySelectorAll('[data-cat]').forEach(button => {button.disabled = mutating || !selected.size;});
     for (const card of cards()) {
+      if(workspace)quickCategory(card);
       const chosen = selected.has(card.dataset.id);
       card.classList.toggle('is-selected', chosen);
       card.querySelector('.photo-view').setAttribute('aria-pressed',String(chosen));
@@ -137,6 +176,10 @@
     $('dockTitle').textContent = saved+' photo(s) enregistrée(s)'+(total>saved?' / '+total+' prises':'');
     const blocked = opening || !!stream || taking || !!preview || sending || failed.length || mutating || waiting || !saved;
     $('finishBtn').disabled = !!blocked;
+    if(workspace){
+      $('ctTotal').textContent=saved;
+      $('ctIssues').textContent=cards().filter(c=>c.dataset.cat==='Anomalies').length;
+    }
     $('finishSummary').textContent = saved+' photo(s) enregistrée(s) · '+cards().filter(c=>c.dataset.cat==='Anomalies').length+' anomalie(s)';
     const button = $('dockAction');
     button.disabled = false;
@@ -381,6 +424,26 @@
   gallery.addEventListener('keydown',e=>{if(editable&&e.key===' '&&e.target.classList.contains('photo-view')){e.preventDefault();toggleSelection(e.target.closest('.photo-entry'));}});
   if(!editable){filter();return;}
 
+  if(workspace){
+    const steps=[$('stepCapture'),$('stepClassify'),$('stepFinish')];
+    steps.forEach((b,i)=>{
+      b.tabIndex=0;b.setAttribute('role','button');
+      b.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();b.click()}});
+      b.addEventListener('click',()=>{
+        if(i===2&&!$('finishBtn').disabled){$('finishPanel').showModal();return}
+        if(i===2)classStatus($('finishHint').textContent);
+        const capture=i===0||!allCards().length;
+        if(!capture&&i===2&&pendingCards().length)setFilter(pending);
+        $(capture?'captureSection':'photosSection').scrollIntoView({block:'start'});
+      });
+    });
+    $('captureSection').addEventListener('dragover',e=>e.preventDefault());
+    $('captureSection').addEventListener('drop',e=>{
+      e.preventDefault();
+      const files=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/'));
+      if(files.length){enqueue(files);setFilter(pending);}
+    });
+  }
   $('camera').addEventListener('click',openCamera);
   $('retryUploads').addEventListener('click',retryUploads);$('retryGallery').addEventListener('click',retryUploads);
   $('video').addEventListener('loadedmetadata',updateControls);$('video').addEventListener('playing',updateControls);

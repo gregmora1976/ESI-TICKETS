@@ -1,17 +1,227 @@
-{% extends 'constats_base.html' %}
-{% block content %}
-<link rel="stylesheet" href="{{url_for('static',filename='constats-home.css')}}?v=2">
-<div class="constats-home">
-  <div class="home-heading">
-    <div><h2>Gestion des constats</h2><p class="muted">Créer, reprendre ou consulter un constat photographique.</p></div>
-    {% if g.esi_user.profil in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR') %}
-    <a class="btn quiet" href="{{url_for('constats.portal')}}">Espace client (test)</a>
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Gestion des constats · ESI TICKETS</title>
+<link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="{{url_for('static',filename='constats-ui.css')}}?v=2">
+<style>
+#ctHeader{--navy:#172e43;--ink:#172a3a;--blue:#075e8a;--sub:#546677;--line:#dce3e9;--bg:#f3f5f7;--green:#177446;color-scheme:light;background:var(--bg);color:var(--ink);font:13px/1.45 Arial,Helvetica,sans-serif;overflow:hidden}
+
+#ctHeader *{box-sizing:border-box}
+
+#ctHeader h1,#ctHeader h2,#ctHeader h3,#ctHeader p{margin:0;color:inherit;font-family:inherit;line-height:1.35}
+
+#ctHeader h1{font-size:27px;font-weight:700;letter-spacing:-.7px}
+
+#ctHeader h2{font-size:16px;font-weight:700}
+
+#ctHeader h3{font-size:13px;font-weight:700}
+
+#ctHeader i,#ctHeader svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+
+#ctHeader button,#ctHeader input,#ctHeader select,#ctHeader textarea{font:inherit;color:inherit}
+
+#ctHeader button:focus-visible,#ctHeader input:focus-visible,#ctHeader select:focus-visible,#ctHeader textarea:focus-visible{outline:2px solid #087db3;outline-offset:2px}
+
+#ctHeader [hidden]{display:none!important}
+
+#ctHeader .g-header{min-height:62px;background:var(--navy);color:#fff;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+#ctHeader .g-brand,#ctHeader .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+
+#ctHeader .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
+
+#ctHeader .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
+
+#ctHeader .g-logo img{width:60px;height:35px;object-fit:contain;display:block}
+
+#ctHeader .g-sep{height:28px;width:1px;background:#ffffff35}
+
+#ctHeader .g-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff24;background:#ffffff17}
+
+#ctHeader .g-account strong,#ctHeader .g-account small{display:block}
+
+#ctHeader .g-account small{font-size:11px;color:#c1d0dd}
+html body.ct-home:has(#ctHeader #esi-shell){padding-top:0!important}
+
+html body.ct-home #ctHeader #esi-shell{position:relative!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%;background:transparent!important;color:#fff!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none;z-index:auto}
+
+html body.ct-home #ctHeader:has(.g-account) #esi-shell .esi-shell-role{display:none}
+
+html body.ct-home #ctHeader #esi-shell :is(a,button){background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important}
+
+html body.ct-home #ctHeader #esi-shell .esi-shell-expired{background:#fff3d2!important;color:#854d0e!important;white-space:normal}
+
+html body.ct-home #ctHeader #esi-shell :is(a,button):hover{background:#ffffff18!important}
+
+@media(max-width:690px){html body.ct-home #ctHeader #esi-shell{width:100%;justify-content:flex-start}
+}
+
+#ctHeader #esi-shell-logout{margin:0!important}
+#ctHeader .g-header{background:#172e43!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+
+html body.ct-home{margin:0;background:#f3f5f7!important;color:#172e43;font:14px/1.45 Arial,sans-serif;--navy:#172e43;--blue-dark:#075e8a;--line:#dce3e9}
+#ctWorkspace{max-width:1680px;margin:auto;padding:20px 24px;min-width:0}
+#ctWorkspace [hidden]{display:none!important}
+#ctWorkspace .ct-bar,#ctWorkspace .ct-history-head,#ctWorkspace .ct-controls,#ctWorkspace .history-tabs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#ctWorkspace .ct-bar{margin-bottom:18px}
+#ctWorkspace .ct-bar>div{margin-right:auto}
+#ctWorkspace h1{font:700 27px/1.35 Arial;letter-spacing:-.7px;color:#172e43}
+#ctWorkspace .ct-ico{width:17px;height:17px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#ctWorkspace .ct-layout{display:grid;grid-template-columns:minmax(340px,.84fr) minmax(0,1.56fr);gap:17px;align-items:start}
+#ctWorkspace .ct-list,#ctWorkspace .ct-stage{background:white!important;border:1px solid #dce3e9!important;border-radius:9px!important;min-width:0;box-shadow:none!important}
+#ctWorkspace .ct-list{position:sticky;top:10px;overflow:hidden}
+#ctWorkspace .ct-history-head,#ctWorkspace .ct-controls,#ctWorkspace .heading-main{padding:14px 16px;border-bottom:1px solid #e3e9ee}
+#ctWorkspace .ct-history-head h2,#ctWorkspace .report-title{font:700 17px/1.35 Arial;margin:0;color:#172e43}
+#ctWorkspace .ct-icon{background:#edf3f7;border-radius:5px;width:33px;height:33px;display:grid;place-items:center;color:#456377}
+#ctWorkspace .muted,#ctWorkspace .ct-count{font-size:12px;color:#566a79}
+#ctWorkspace .ct-count{margin-left:auto}
+#ctWorkspace #search,#ctWorkspace .ct-category,#ctCreate :is(input,textarea,select){background:#f8fafb!important;border:1px solid #d5dee4!important;color:#172e43!important;border-radius:6px!important;padding:10px 12px!important;font:14px Arial;box-shadow:none!important}
+#ctWorkspace :is(.ct-bar,.ct-controls,.capture-actions,.filter-tabs,.gallery-actions,.heading-main,.workflow-dock,.photo-heading) :is(button,.btn),#ctCreate button,#ctWorkspace .ct-primary{font:600 13px/1.4 Arial!important;padding:9px 12px!important;border:1px solid #d5dee4!important;border-radius:6px!important;min-height:39px;background:#fff!important;color:#172e43!important;box-shadow:none!important;text-decoration:none}
+#ctWorkspace :is(#ctNew,.history-tabs button.active,#camera,#dockAction,#pdf,.filter-tabs button.active),#ctCreate button[type=submit],#ctWorkspace button.ct-primary{background:#172e43!important;border-color:#172e43!important;color:white!important}
+#ctWorkspace #discardSelected,#ctWorkspace .anomaly-action{color:#a73535!important}
+#ctWorkspace .history-tabs{gap:5px}
+#ctWorkspace .history-tabs span{opacity:.82}
+#ctWorkspace #reportList{max-height:calc(100dvh - 337px);min-height:140px;overflow:auto;overscroll-behavior:contain}
+#ctWorkspace .history-card{padding:14px;display:flex;gap:12px;align-items:center;text-decoration:none;background:white!important;color:#172e43;border:0!important;border-bottom:1px solid #e3e9ee!important;border-radius:0!important}
+#ctWorkspace .history-card:hover,#ctWorkspace .history-card[aria-current]{background:#edf6fb!important}
+#ctWorkspace .history-card[aria-current]{box-shadow:inset 3px 0 #0877a7!important}
+#ctWorkspace .ct-thumb{width:59px;height:59px;flex:none;border-radius:5px;display:grid;place-items:center;overflow:hidden;background:#edf3f7;color:#537085}
+#ctWorkspace .ct-thumb>*{grid-area:1/1}
+#ctWorkspace .ct-thumb img{width:59px;height:59px;object-fit:cover}
+#ctWorkspace .ct-text{flex:1;min-width:0;overflow-wrap:anywhere}
+#ctWorkspace .ct-text strong{display:block;color:#075e8a}
+#ctWorkspace .ct-text small{display:block;color:#566a79;font-size:12px;margin-top:3px}
+#ctWorkspace .history-card .badge{align-self:flex-start;white-space:nowrap;font-size:11px}
+#ctWorkspace .ct-pad{padding:16px}
+#ctWorkspace .constat-page{gap:0;display:grid;grid-template-columns:minmax(0,1fr);padding:0!important}
+#ctWorkspace .detail-nav{display:none}
+#ctWorkspace .ct-stage :is(.report-heading,.capture-strip,.photos-section,.workflow-steps,.observations-card,.summary-metrics,.discarded-panel){background:white!important;box-shadow:none!important;border-radius:0!important;border:0!important;border-bottom:1px solid #e3e9ee!important}
+#ctWorkspace .report-heading{padding:0;border-radius:9px 9px 0 0!important}
+#ctWorkspace .heading-main .identity-kicker{font:12px Arial;color:#566a79;margin-top:3px}
+#ctWorkspace .heading-main>div{display:flex;flex-direction:column-reverse}
+#ctWorkspace .report-meta{margin:0;background:#f8fafb;padding:13px 16px;display:flex;gap:12px 24px;flex-wrap:wrap}
+#ctWorkspace .report-meta dt{font:12px Arial;text-transform:none;letter-spacing:normal}
+#ctWorkspace .report-meta dd{font-size:13px;overflow-wrap:anywhere}
+#ctWorkspace .target-line{padding:6px 16px;margin:0;font-size:12px}
+#ctWorkspace .step{cursor:pointer;border-right:0;background:white;min-height:48px}
+#ctWorkspace .step.active{box-shadow:inset 0 -3px #075e8a;color:#075e8a}
+#ctWorkspace .step.active .step-icon{background:#172e43}
+#ctWorkspace .capture-strip{padding:10px 16px}
+#ctWorkspace .capture-primary{min-width:auto}
+#ctWorkspace .capture-strip h2,#ctWorkspace .photo-heading h2{font-size:14px;margin:0}
+#ctWorkspace .capture-strip>div:first-child p{display:none}
+#ctWorkspace .photos-section{padding:14px 16px}
+#ctWorkspace .detail-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+#ctWorkspace .photo-entry{border:1px solid #dce3e9!important;box-shadow:none!important;border-radius:7px!important}
+#ctWorkspace .photo-view img{aspect-ratio:1;object-fit:contain}
+#ctWorkspace .photo-entry:has(.ct-category) .photo-view small{display:none}
+#ctWorkspace .ct-category{width:calc(100% - 14px);margin:7px;padding:8px 5px!important;font-size:13px}
+#ctWorkspace .workflow-dock{position:sticky;bottom:0;transform:none;left:auto;width:100%;padding:12px 15px;background:white;border-radius:0 0 9px 9px;box-shadow:0 -3px 12px #172e4309}
+#ctWorkspace .selection-categories{flex-wrap:wrap}
+#ctWorkspace .dock-context{display:none}
+#ctWorkspace .completed-summary{gap:0}
+#ctWorkspace #ctExpand{padding:9px!important}
+#ctCreate{padding:0;border:0;border-radius:10px;width:min(620px,96%);max-height:92dvh;color:#172e43}
+#ctCreate::backdrop{background:#12263780}
+#ctCreate .row{background:#172e43;color:white;padding:13px 18px}
+#ctCreate h2{margin:0;color:white}
+#ctCreate form{padding:18px}
+#ctCreate .row button{background:transparent!important;color:white!important;border-color:#ffffff60!important}
+#ctCreate .actions{padding-top:12px;border-top:1px solid #e3e9ee}
+body.ct-focus #ctHeader,body.ct-focus #ctWorkspace :is(.ct-list,.ct-bar){display:none}
+body.ct-focus #ctWorkspace{max-width:1220px;padding:10px}
+body.ct-focus #ctWorkspace .ct-layout{grid-template-columns:1fr}
+body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1050px){
+ #ctWorkspace{padding:12px}
+ #ctWorkspace .ct-layout{grid-template-columns:320px minmax(0,1fr);gap:12px}
+ #ctWorkspace .detail-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ctWorkspace .history-card{gap:7px;padding:10px}
+ #ctWorkspace .ct-thumb,#ctWorkspace .ct-thumb img{width:42px;height:42px}
+ #ctWorkspace .ct-controls{padding:10px}
+ #ctWorkspace .history-tabs button{padding:7px 8px!important}
+}
+@media(max-width:780px),(max-height:570px){
+ #ctWorkspace .ct-layout{grid-template-columns:1fr}
+ #ctWorkspace .ct-list{position:static}
+ #ctWorkspace #reportList{max-height:220px}
+ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ctWorkspace .step{font-size:12px;gap:3px;padding:8px 2px}
+ #ctWorkspace .workflow-dock{padding:8px}
+ #ctCreate .fields{grid-template-columns:1fr}
+}
+#ctWorkspace .heading-main>div{flex:1;min-width:145px}
+#ctWorkspace .ct-stage{align-self:start}
+#ctWorkspace .ct-stage .report-heading{min-width:0}
+#ctWorkspace .ct-stage .photo-view{min-width:0}
+#ctWorkspace .ct-stage #gallery{align-items:start}
+#ctWorkspace .ct-stage .photo-entry.is-selected{outline:2px solid #087aa7}
+#ctWorkspace .ct-stage .photo-entry .annotation-actions{flex-wrap:wrap}
+#ctWorkspace .ct-stage .badge{white-space:nowrap}
+#ctWorkspace .ct-stage .report-meta>div{min-width:0;max-width:100%}
+#ctWorkspace .ct-stage .report-meta>div dd{margin-left:0}
+#ctWorkspace .ct-stage .workflow-dock .dock-info{min-width:0}
+#ctWorkspace .ct-stage .step:focus-visible{outline:2px solid #087aa7;outline-offset:-2px}
+
+</style></head>
+<body class="ct-home"><div id="ctHeader"><header class="g-header">
+ <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+ {% set account=g.esi_user|default({},true) %}{% if account %}<div class="g-account"><span class="g-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 11a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 22q0-6 7-6t7 6"/></svg></span><div><strong>{{ ((account.prenom or '') ~ ' ' ~ (account.nom or ''))|trim or account.email }}</strong><small>{{'Administrateur' if account.profil=='ADMIN' else 'Agent PYMO' if account.profil=='AGENT_PYMO' else account.profil|title}}</small></div></div>
+ {% endif %}</header></div>
+<script>
+  const ctShell=document.getElementById('esi-shell');
+  if(ctShell) document.querySelector('#ctHeader header').appendChild(ctShell);
+</script>
+
+{% macro cticon(name) -%}
+<svg class="ct-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ {'clock':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2','doc':'M5 2h10l4 4v16H5zM14 2v6h5M9 12h6M9 16h6','expand':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6','photo':'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','eye':'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'}[name] }}"/></svg>
+{%- endmacro %}
+<main id="ctWorkspace">
+  <div class="ct-bar">
+    <div><h1>Gestion des constats</h1><p class="muted">Constats photographiques{% if scope %} · PYMO{% endif %}</p></div>
+    {% if portal_enabled and g.esi_user.profil in ('ADMIN','GESTIONNAIRE','DEMANDEUR','OPERATEUR') %}
+    <a class="btn quiet" href="{{url_for('constats.portal')}}">{{cticon('eye')}} Espace client</a>
     {% endif %}
+    <button id="ctNew" type="button">＋ Nouveau constat</button>
   </div>
-  <details id="newReport" class="new-report" {% if prefill.dossier or prefill.target_esi or not reports %}open{% endif %}>
-    <summary><span class="new-icon" aria-hidden="true">+</span><span>Nouveau constat</span><span class="expand-indicator" aria-hidden="true">⌄</span></summary>
-    <div class="new-report-body">
-      <form method="post">
+  <div class="ct-layout">
+    <aside class="ct-list">
+      <div class="ct-history-head"><span class="ct-icon">{{cticon('clock')}}</span><h2>Historique des constats</h2><span class="ct-count" id="historyTotal"></span></div>
+      <div class="ct-controls">
+        <input id="search" type="search" placeholder="Rechercher un dossier, client, n° ESI…" aria-label="Rechercher un constat">
+        <div id="historyTabs" class="history-tabs" aria-label="Filtrer par statut">
+        <button type="button" data-status="" class="active" aria-pressed="true">Tous <span>{{reports|length}}</span></button>
+        <button type="button" data-status="En cours" aria-pressed="false">En cours <span>{{reports|selectattr('statut','equalto','En cours')|list|length}}</span></button>
+        <button type="button" data-status="Terminé" aria-pressed="false">Terminés <span>{{reports|selectattr('statut','equalto','Terminé')|list|length}}</span></button>
+      </div>
+
+      </div>
+      <div id="reportList">
+      {% for item in reports %}
+        {% set date=item.finished_at or item.created_at %}
+        <a class="history-card" data-status="{{item.statut}}" {% if r is defined and item.id==r.id %}aria-current="true"{% endif %}
+           href="{{url_for('constats.home',report=item.id,client=scope or none)}}#ctStage">
+          <span class="ct-thumb">{{cticon('photo')}}{% if item.cover %}<img loading="lazy" decoding="async" alt="" src="{{url_for('constats.image',rid=item.id,pid=item.cover[0].id,kind='thumb')}}">{% endif %}</span>
+          <span class="ct-text"><strong>{{item.titre}}</strong>
+          <small>{{item.target_esi or 'Constat libre'}} · {{item.client or 'Client non renseigné'}} · {{item.dossier}}</small>
+          <small>{{date[8:10]}}/{{date[5:7]}}/{{date[:4]}}{% if item.lieu %} · {{item.lieu}}{% endif %}</small>
+          <span hidden>{{item.target_label or ''}} {{item.operateur or ''}} CT-{{item.dossier}}-{{item.id|string|replace('-','')|upper|truncate(8,true,'',0)}}</span></span>
+          <span class="badge {{'done' if item.statut=='Terminé' else ''}}">{{item.statut}}</span>
+        </a>
+      {% endfor %}
+      <p class="muted ct-pad" id="historyEmpty" hidden>Aucun constat correspondant.</p>
+      {% if reports|length>=200 %}<p class="muted ct-pad">Les 200 constats les plus récents sont affichés.</p>{% endif %}
+      </div>
+    </aside>
+    <div class="ct-stage" id="ctStage">
+      {% block content %}<div class="ct-pad"><h2>{{'Sélectionne un constat' if reports else 'Aucun constat'}}</h2><button class="ct-primary" onclick="document.getElementById('ctNew').click()">＋ Nouveau constat</button></div>{% endblock %}
+    </div>
+  </div>
+</main>
+<dialog id="ctCreate" aria-labelledby="ctNewTitle">
+  <div class="row"><h2 id="ctNewTitle">Nouveau constat</h2><button type="button" aria-label="Fermer" onclick="this.closest('dialog').close()">✕</button></div>
+  <form method="post" action="{{url_for('constats.home',client=scope or none)}}">
+        <input type="hidden" name="workspace" value="1"><input type="hidden" name="scope" value="{{scope}}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <div class="fields">
           <div class="field"><label for="dossier">N° dossier ESI</label><input id="dossier" name="dossier" value="{{prefill.dossier}}" required maxlength="250"></div>
@@ -25,34 +235,7 @@
         </div>
         <div class="actions"><button type="submit">Commencer le constat →</button></div>
       </form>
-    </div>
-  </details>
-  <section class="history-section">
-    <div class="row"><h2>Historique des constats</h2><span class="muted" id="historyTotal">{{reports|length}} constat(s)</span></div>
-    <div class="history-controls">
-      <div id="historyTabs" class="history-tabs" aria-label="Filtrer par statut">
-        <button type="button" data-status="" class="active" aria-pressed="true">Tous <span>{{reports|length}}</span></button>
-        <button type="button" data-status="En cours" aria-pressed="false">En cours <span>{{reports|selectattr('statut','equalto','En cours')|list|length}}</span></button>
-        <button type="button" data-status="Terminé" aria-pressed="false">Terminés <span>{{reports|selectattr('statut','equalto','Terminé')|list|length}}</span></button>
-      </div>
-      <input id="search" placeholder="N° dossier, ESI, client, titre, lieu…" aria-label="Rechercher un constat">
-    </div>
-    <div class="history-grid" id="reportList">
-      {% for r in reports %}
-      {% set d=r.finished_at or r.created_at %}
-      <a class="report history-card {{'completed-report' if r.statut=='Terminé' else 'draft-report'}}" data-status="{{r.statut}}" href="{{url_for('constats.detail',rid=r.id)}}">
-        <div class="history-card-top"><span class="history-id">{{r.target_esi or ('Dossier '+r.dossier)}}</span><span class="badge {{'done' if r.statut=='Terminé' else ''}}">{{r.statut}}</span></div>
-        <strong class="history-title">{{r.titre}}</strong>
-        <div class="history-meta"><span>{{r.dossier}} · {{r.client or 'Client non renseigné'}}</span><span>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}{% if r.lieu %} · {{r.lieu}}{% endif %}</span><span>{{r.operateur or ''}}</span></div>
-        {% if r.target_label and r.target_label!=r.titre %}<span class="history-context">{{r.target_label}}</span>{% endif %}
-        <span class="history-link">{{'Consulter le constat' if r.statut=='Terminé' else 'Reprendre le constat'}} <span aria-hidden="true">→</span></span>
-      </a>
-      {% endfor %}
-    </div>
-    <p class="muted history-empty" id="historyEmpty" {{'hidden' if reports else ''}}>Aucun constat correspondant.</p>
-    {% if reports|length >= 200 %}<p class="muted history-limit">Les 200 constats les plus récents sont affichés.</p>{% endif %}
-  </section>
-</div>
+</dialog>
 <script>
 (()=>{
   const search=document.getElementById('search'),tabs=document.getElementById('historyTabs');
@@ -68,7 +251,41 @@
   tabs.addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){active=b.dataset.status;filter();}});
   search.addEventListener('input',filter);
   const op=document.getElementById('op');if(op){try{op.value=localStorage.getItem('esi_constats_operator')||'';op.addEventListener('change',()=>localStorage.setItem('esi_constats_operator',op.value));}catch(e){}}
+  const list=document.getElementById('reportList'),create=document.getElementById('ctCreate');
+  const expand=document.getElementById('ctExpand');
+  document.getElementById('ctNew').onclick=()=>create.showModal();
+  if(expand)expand.onclick=()=>{
+    const full=document.body.classList.toggle('ct-focus');
+    expand.setAttribute('aria-pressed',String(full));
+    window.scrollTo(0,0);
+  };
+  for(const img of list.querySelectorAll('img')){
+    img.addEventListener('error',()=>img.remove());
+    if(img.complete&&!img.naturalWidth)img.remove();
+  }
+  const key='ct-history-'+(document.getElementById('esi-shell')?.dataset.context||'')+'-{{scope}}';
+  let y=0;
+  try{
+    if(new URLSearchParams(location.search).has('report')){
+      const state=JSON.parse(sessionStorage.getItem(key)||'{}');
+      active=state.status||'';search.value=state.search||'';y=state.y||0;
+    }
+  }catch(e){}
   filter();
+  const current=list.querySelector('[aria-current]');
+  if(current?.hidden){active='';search.value='';filter();}
+  list.scrollTop=y;
+  if(current&&(current.getBoundingClientRect().bottom>list.getBoundingClientRect().bottom||current.getBoundingClientRect().top<list.getBoundingClientRect().top)){
+    list.scrollTop+=current.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  }
+  window.addEventListener('pagehide',()=>{
+    try{sessionStorage.setItem(key,JSON.stringify({status:active,search:search.value,y:list.scrollTop}))}catch(e){}
+  });
+  if(location.hash==='#ctStage'&&!matchMedia('(max-width:780px),(max-height:570px)').matches){
+    history.replaceState(null,'',location.pathname+location.search);
+    window.scrollTo(0,0);
+  }
+  {% if prefill.dossier or prefill.target_esi or not reports %}create.showModal();{% endif %}
 })();
 </script>
 <style>
@@ -84,4 +301,5 @@ function cell(tr,value,sub){const td=tr.insertCell();td.dataset.label=['Choix / 
 function render(){const body=$('target_rows');body.replaceChildren();const terms=norm(search.value).trim().split(/\s+/).filter(Boolean);const filtered=choices().filter(a=>{const hay=norm(Object.values(a).filter(v=>typeof v!=='object').join(' ')+' '+JSON.stringify(a.member_details||[]));return terms.every(t=>hay.includes(t))});for(const a of filtered){const tr=body.insertRow();tr.classList.toggle('chosen',draft===a.esi_id);const c=tr.insertCell(),radio=document.createElement('input');radio.type='radio';radio.name='target_draft';radio.value=a.esi_id;radio.checked=draft===a.esi_id;radio.setAttribute('aria-label','Sélectionner '+label(a));c.append(radio);if(a.photo_url){const img=document.createElement('img');img.loading='lazy';img.src=a.photo_url;img.alt='Photo '+a.esi_id;img.onerror=()=>img.remove();c.append(img)}function choose(){draft=a.esi_id;for(const row of body.rows){const r=row.querySelector('input');r.checked=r.value===draft;row.classList.toggle('chosen',r.checked)}confirm.disabled=false}radio.addEventListener('change',choose);tr.addEventListener('click',choose);cell(tr,a.esi_id,a.partie_label?'Partie '+a.partie_label+' '+(a.parent_esi||''):'');cell(tr,a.reference);const desc=cell(tr,a.description);if(a.member_details?.length){const sm=document.createElement('small');sm.className='target_members';sm.textContent=a.member_details.map(m=>[m.esi_id,m.reference,m.description,m.oeuvre_reference,m.projet].filter(Boolean).join(' · ')).join('\n');desc.append(sm)}cell(tr,a.projet,a.charge_projet);cell(tr,a.kind==='PRE-PACKING'?a.reference:a.dernier_colis,[a.type_colis,a.colis_esi].filter(Boolean).join(' · '));cell(tr,[a.longueur_cm,a.largeur_cm,a.hauteur_cm].map(text).join(' × '),a.poids_kg!=null&&a.poids_kg!==''?a.poids_kg+' kg':'');cell(tr,a.oeuvre_reference,[a.artiste,a.oeuvre_titre,a.oeuvre_technique].filter(Boolean).join(' · '));cell(tr,a.lieu_stockage,[a.statut_logistique,a.ref_caisse_affichee||a.ref_caisse].filter(Boolean).join(' · '));cell(tr,a.constats_count===undefined?'Indisponible':a.constats_count?a.constats_count+' constat(s)':'Aucun',date(a.constats_last));} $('target_count').textContent=filtered.length+' élément(s)';confirm.disabled=!filtered.some(a=>a.esi_id===draft);}
 async function load(){const seq=++generation;items=[];loading=!!(dossier.value.trim()&&client.value.trim());failed=false;renderSummary();if(!loading)return;try{const res=await fetch({{url_for('constats.objects')|tojson}}+'?'+new URLSearchParams({dossier:dossier.value.trim(),client:client.value.trim()}));if(!res.ok)throw Error();const data=await res.json();if(seq!==generation)return;items=data;const a=items.find(a=>a.esi_id===prefill);if(a){mode.value=a.kind==='ARTICLE'?'article':'prepacking';sel.value=a.esi_id}prefill='';}catch(e){if(seq===generation)failed=true}finally{if(seq===generation){loading=false;renderSummary()}}}
 for(const el of [dossier,client])el.addEventListener('input',()=>{++generation;items=[];sel.value='';prefill='';loading=true;failed=false;renderSummary();clearTimeout(timer);timer=setTimeout(load,350)});mode.addEventListener('change',()=>{sel.value='';renderSummary()});$('target_open').onclick=()=>{draft=sel.value;search.value='';$('target_context').textContent=dossier.value+' · '+client.value+' · '+kind();render();dialog.showModal();search.focus()};$('target_close').onclick=$('target_cancel').onclick=()=>dialog.close();search.addEventListener('input',render);confirm.onclick=()=>{const a=choices().find(x=>x.esi_id===draft);if(!a)return;sel.value=a.esi_id;if(!$('titre').value)$('titre').value=a.description||a.reference||a.esi_id;renderSummary();dialog.close()};sel.form.addEventListener('submit',e=>{if(mode.value!=='libre'&&!choices().some(a=>a.esi_id===sel.value)){e.preventDefault();status.textContent='Sélectionnez un Article ou Pre-packing avant de continuer.';if(!$('target_open').disabled)$('target_open').focus()}});load();})();
-</script>{% endblock %}
+</script>
+</body></html>
