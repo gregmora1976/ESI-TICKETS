@@ -101,6 +101,17 @@ def confirmed_details(form):
     return result
 
 
+def confirmed_categories(form):
+    values=form.getlist("categories")
+    if not values and "categorie" in form:
+        values=[form.get("categorie")]
+    if not values:
+        values=["Autre"]
+    if any(value not in CATEGORIES for value in values):
+        raise ValueError("Catégorie invalide.")
+    return list(dict.fromkeys(values))
+
+
 def register_litiges(app, db):
     table = "qualite_mails"
     cases = "qualite_litiges"
@@ -153,7 +164,7 @@ def register_litiges(app, db):
         try:
             rows = db("GET", table, urlencode({"select":"id_import,objet,date_reception,declarant_nom,references_suggerees,categories_suggerees,litige_id",
                 "litige_id":"is.null","supprime_at":"is.null","order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&supprime_at=is.null&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible. Vérifier la migration SQL.", 503
         return render_template("esi_litiges.html", mails=rows[:50], cases=dossiers, page=page, more=len(rows)>50, csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
@@ -260,10 +271,9 @@ def register_litiges(app, db):
             details["date_incident"]=details["date_incident"] or None
             details["titre"]=string(request.form.get("titre","").strip(),300,True)
             details["dossier"]=string(request.form.get("dossier","").strip(),100)
-            category=request.form.get("categorie","Autre")
-            if category not in CATEGORIES:
-                raise ValueError("Catégorie invalide.")
-            details["categorie"]=category
+            selected=confirmed_categories(request.form)
+            details["categorie"]=selected[0]
+            details["categories"]=selected
         except ValueError:
             abort(400)
         try:
@@ -281,7 +291,7 @@ def register_litiges(app, db):
             abort(404)
         try:
             rows = db("GET", table, "id_import=eq."+mail_id+"&supprime_at=is.null&limit=1") or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&supprime_at=is.null&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible.", 503
         if not rows:
@@ -314,10 +324,11 @@ def register_litiges(app, db):
             case_id = str(UUID(existing)) if existing else None
             title = string(request.form.get("titre", "").strip(), 300, not case_id)
             dossier = string(request.form.get("dossier", "").strip(), 100)
-            category = request.form.get("categorie", "Autre")
-            if category not in CATEGORIES:
-                raise ValueError("Catégorie invalide.")
+            selected=confirmed_categories(request.form) if not case_id else ["Autre"]
+            category=selected[0]
             details=confirmed_details(request.form) if not case_id else {}
+            if not case_id:
+                details["categories"]=selected
             db("POST", "rpc/qualite_qualifier_mail_v2", "", {"p_mail":mail_id,"p_case":case_id,
                 "p_titre":title,"p_dossier":dossier,"p_categorie":category,"p_user":str(user["id"]),"p_details":details})
         except ValueError:
