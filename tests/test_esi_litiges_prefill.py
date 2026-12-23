@@ -18,6 +18,11 @@ class PrefillTests(unittest.TestCase):
         self.assertIn("à confirmer",item["lieu_source"])
         self.assertNotIn("Téléphone",item["description"])
 
+    def test_repeated_forward(self):
+        quoted="De : Alice <alice@example.invalid>\nEnvoyé : hier\nÀ : ESI\nObjet : Litige\n\n"
+        v=self.suggest(quoted+"Merci.\n\n"+quoted+"Retard de l’équipe, camion supplémentaire.")
+        self.assertIn("camion",v["description"])
+
     def test_dates(self):
         for body in ("Livraison le 21/12/2026","Incident du 31/02/2026","Incident du 24/12/2026",
                      "Incident du 21/12/2026 et incident du 22/12/2026"):
