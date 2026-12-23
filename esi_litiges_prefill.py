@@ -1,5 +1,6 @@
 """Conservative, deterministic extraction from the stored plain-text email."""
 import json
+from esi_litiges_classification import suggestions
 import re
 import unicodedata
 from datetime import date
@@ -124,11 +125,11 @@ def suggest_mail(mail):
     received=clean(mail.get("date_reception"),64)
     if incident and len(received)>=10 and incident>received[:10]:
         incident=""
-    cats=mail.get("categories_suggerees") or []
+    cats, activities=suggestions(mail.get("objet_normalise") or mail.get("objet"),desc)
     return {"description":desc[:20000],
             "etablissement":place or org,"lieu_source":"Lieu explicitement indiqué dans le texte" if place else ("Organisation de la signature : lieu à confirmer" if org else ""),
             "date_incident":incident,"date_source":"Date explicitement liée à l’incident" if incident else "",
-            "message_source":origin,"categorie":cats[0] if len(cats)==1 else "Autre"}
+            "message_source":origin,"categorie":cats[0] if cats else "Autre","categories":cats,"activites":activities}
 
 def resolve_client(db,dossier):
     if not re.fullmatch(r"\d{5,8}",dossier):
