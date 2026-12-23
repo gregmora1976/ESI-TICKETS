@@ -10,12 +10,14 @@ from uuid import UUID
 from flask import abort, g, jsonify, redirect, render_template, request, session
 
 from esi_litiges_prefill import resolve_client, suggest_mail
+from esi_litiges_classification import NATURES, ACTIVITES, COLLECTOR_CATEGORIES, confirmed_list
+from esi_litiges_reporting import register_quality_reporting
 
 MAX_MAIL = 2 * 1024 * 1024
 PREFIX = re.compile(r'^\s*(?:TR|FW|FWD|RE|RÉP)\s*:\s*', re.I)
 SUBJECT = re.compile(r'^LITIGE(?:\s|$|[-:–—])', re.I)
 HEX = re.compile(r'[a-f0-9]{64}')
-CATEGORIES = ("Dommage", "Emballage", "Caisserie", "Transport", "Manutention", "Stockage", "Administratif", "Autre")
+CATEGORIES = NATURES
 STATUSES = ("Ouvert", "En cours", "Clôturé")
 
 
@@ -69,7 +71,7 @@ def validate_mail(data):
             raise ValueError("Références invalides.")
         suggestions[key] = list(dict.fromkeys(values))
     cats = data.get("categories_suggerees", [])
-    if not isinstance(cats, list) or any(not isinstance(v,str) or v not in CATEGORIES for v in cats):
+    if not isinstance(cats, list) or any(not isinstance(v,str) or v not in COLLECTOR_CATEGORIES for v in cats):
         raise ValueError("Catégories invalides.")
     attachments = data.get("pieces_jointes", [])
     if not isinstance(attachments, list) or len(attachments) > 200:
@@ -102,14 +104,11 @@ def confirmed_details(form):
 
 
 def confirmed_categories(form):
-    values=form.getlist("categories")
-    if not values and "categorie" in form:
-        values=[form.get("categorie")]
-    if not values:
-        values=["Autre"]
-    if any(value not in CATEGORIES for value in values):
-        raise ValueError("Catégorie invalide.")
-    return list(dict.fromkeys(values))
+    return confirmed_list(form,"categories",NATURES,("Autre",))
+
+
+def confirmed_activities(form):
+    return confirmed_list(form,"activites",ACTIVITES)
 
 
 def register_litiges(app, db):
@@ -125,6 +124,8 @@ def register_litiges(app, db):
             if not token or not hmac.compare_digest(token, request.form.get("csrf", "")):
                 abort(403)
         return user
+
+    register_quality_reporting(app,db,admin)
 
     def insert(data):
         row = validate_mail(data)
@@ -164,7 +165,7 @@ def register_litiges(app, db):
         try:
             rows = db("GET", table, urlencode({"select":"id_import,objet,date_reception,declarant_nom,references_suggerees,categories_suggerees,litige_id",
                 "litige_id":"is.null","supprime_at":"is.null","order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories&supprime_at=is.null&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories,activites,classification_confirmee&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible. Vérifier la migration SQL.", 503
         return render_template("esi_litiges.html", mails=rows[:50], cases=dossiers, page=page, more=len(rows)>50, csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
@@ -246,7 +247,7 @@ def register_litiges(app, db):
             return "Service qualité indisponible.", 503
         if not rows:
             abort(404)
-        return render_template("esi_litiges.html", case=rows[0], mails=mails, statuses=STATUSES, categories=CATEGORIES,
+        return render_template("esi_litiges.html", case=rows[0], mails=mails, statuses=STATUSES, categories=CATEGORIES, activities=ACTIVITES,
                                csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
 
     @app.post("/litiges/dossier/<uuid:case_id>/statut")
@@ -274,6 +275,8 @@ def register_litiges(app, db):
             selected=confirmed_categories(request.form)
             details["categorie"]=selected[0]
             details["categories"]=selected
+            details["activites"]=confirmed_activities(request.form)
+            details["classification_confirmee"]=True
         except ValueError:
             abort(400)
         try:
@@ -291,7 +294,7 @@ def register_litiges(app, db):
             abort(404)
         try:
             rows = db("GET", table, "id_import=eq."+mail_id+"&supprime_at=is.null&limit=1") or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories&supprime_at=is.null&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut,categorie,categories,activites,classification_confirmee&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible.", 503
         if not rows:
@@ -311,7 +314,7 @@ def register_litiges(app, db):
             abort(400)
         clients,source=resolve_client(db,dossier) if not mail.get("litige_id") else ([],"")
         prefill.update(dossier=dossier,client=clients[0] if len(clients)==1 else "",clients=clients,client_source=source)
-        return render_template("esi_litiges.html", mail=mail, cases=dossiers, categories=CATEGORIES, prefill=prefill,
+        return render_template("esi_litiges.html", mail=mail, cases=dossiers, categories=CATEGORIES, activities=ACTIVITES, prefill=prefill,
                                csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
 
     @app.post("/litiges/mail/<mail_id>/qualifier")
@@ -329,6 +332,7 @@ def register_litiges(app, db):
             details=confirmed_details(request.form) if not case_id else {}
             if not case_id:
                 details["categories"]=selected
+                details["activites"]=confirmed_activities(request.form)
             db("POST", "rpc/qualite_qualifier_mail_v2", "", {"p_mail":mail_id,"p_case":case_id,
                 "p_titre":title,"p_dossier":dossier,"p_categorie":category,"p_user":str(user["id"]),"p_details":details})
         except ValueError:

@@ -22,10 +22,10 @@ class PrefillTests(unittest.TestCase):
         self.assertIn("camion",v["description"])
 
     def test_multiple_categories(self):
-        item=suggest_mail({**BASE,"contenu_texte":"Retard et casse","categories_suggerees":["Transport","Dommage","Transport"]})
-        self.assertEqual(item["categories"],["Transport","Dommage"])
-        self.assertEqual(item["categorie"],"Transport")
-        self.assertEqual(suggest_mail({**BASE,"categories_suggerees":[]})["categories"],["Autre"])
+        item=suggest_mail({**BASE,"contenu_texte":"Retard du camion et casse pendant la manutention.","categories_suggerees":["Transport","Dommage","Transport"]})
+        self.assertEqual(item["categories"],["Dommage matériel","Retard"])
+        self.assertEqual(item["activites"],["Transport","Manutention"])
+        self.assertEqual(suggest_mail({**BASE,"categories_suggerees":[]})["categories"],[])
 
     def test_dates(self):
         for body in ("Livraison le 21/12/2026","Incident du 31/02/2026","Incident du 24/12/2026",

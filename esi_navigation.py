@@ -148,7 +148,7 @@ _SCREEN_GROUPS = {
                  "/caisserie/devis", "/caisserie/superviseur", "/caisserie/modeles-caisses"),
     "report": ("/reporting", "/reporting/aller-voir", "/reporting/caisse",
                "/reporting/devis", "/reporting/utilisateurs", "/reporting/stockage",
-               "/reporting/scans-caisses"),
+               "/reporting/scans-caisses", "/reporting/qualite"),
     "tools": ("/catalogue-caisses", "/catalogue-methodologies", "/cleaner",
               "/aller-voir", "/mise-en-caisse", "/bon-sortie", "/reception"),
     "estimate": ("/devis-caisses", "/devis-caisses/index.html", "/devis-caisses/admin"),

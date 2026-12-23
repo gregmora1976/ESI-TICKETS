@@ -55,10 +55,15 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <label>Client<input name="client" maxlength="300" value="{{v.client|default('')}}" {% if dossier_readonly and v.clients %}list="quality-clients"{% endif %}></label>
 {% if dossier_readonly and v.clients %}<datalist id="quality-clients">{% for client in v.clients %}<option value="{{client}}">{% endfor %}</datalist>{% endif %}
 <label>Date du litige<input type="date" name="date_incident" value="{{v.date_incident or ''}}"></label>
-<fieldset class="quality-categories"><legend>Catégories (plusieurs possibles)</legend>
-{% set selected=v.categories|default([],true) or [v.categorie|default('Autre')] %}
+{% if v.categories_historiques|default([],true) and not v.classification_confirmee|default(false) %}<p class="quality-source" style="grid-column:1/-1">Classification historique : {{v.categories_historiques|join(', ')}}. Les correspondances proposées sont à vérifier.</p>{% endif %}
+<fieldset class="quality-categories"><legend>Nature du litige (plusieurs possibles)</legend>
+{% set selected=v.categories|default([],true) %}
 <div class="quality-options">{% for c in categories %}<label><input type="checkbox" name="categories" value="{{c}}" {% if c in selected %}checked{% endif %}>{{c}}</label>{% endfor %}</div>
 <small>Sans sélection : Autre.</small></fieldset>
+<fieldset class="quality-categories"><legend>Activités concernées (plusieurs possibles)</legend>
+{% set selected_activities=v.activites|default([],true) %}
+<div class="quality-options">{% for a in activities %}<label><input type="checkbox" name="activites" value="{{a}}" {% if a in selected_activities %}checked{% endif %}>{{a}}</label>{% endfor %}</div>
+<small>Ne renseigner que les activités identifiées.</small></fieldset>
 <label>Établissement où l’incident s’est produit<input name="etablissement" maxlength="300" value="{{v.etablissement|default('')}}"></label>
 </div>
 <label>Description de l’incident<textarea name="description" rows="5" maxlength="20000">{{v.description|default('')}}</textarea></label>
@@ -88,7 +93,7 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception[:16]|replace('T',' ')}} · Transmis par : {{mail.declarant_nom}}</p>
 {% if mail.litige_id %}<a class="quality-tag done" href="/litiges/dossier/{{mail.litige_id}}">Voir le litige rattaché</a>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}
 <p>Dossiers détectés : {{mail.references_suggerees.dossiers|join(', ') or 'Aucun'}} · Articles : {{mail.references_suggerees.articles|join(', ') or 'Aucun'}}</p>
-<p>Catégories suggérées : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p></section>
+<p>Détection initiale du collecteur : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p></section>
 {% if not mail.litige_id %}
 <section class="quality-panel card"><h2>Créer un litige</h2>
 <form method="get" action="/litiges/mail/{{mail.id_import}}" class="quality-search"><label>Rechercher un client par N° dossier<input name="dossier" maxlength="100" value="{{prefill.dossier}}"></label><button class="btn" type="submit">Rechercher</button></form>
@@ -105,6 +110,6 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <section class="quality-panel card"><h2>Mails à qualifier</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>Objet / expéditeur</th><th>Réception</th><th>Dossier suggéré</th><th>Qualification</th><th>Action</th></tr></thead><tbody>
 {% for m in mails %}<tr><td><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a><small>{{m.declarant_nom}}</small></td><td>{{m.date_reception[:16]|replace('T',' ')}}</td><td>{{m.references_suggerees.dossiers|join(', ') or '—'}}</td><td><span class="quality-tag">À qualifier</span></td><td><a class="btn danger" href="/litiges/supprimer/mail/{{m.id_import}}">Supprimer</a></td></tr>{% else %}<tr class="quality-empty"><td colspan="5">Aucun mail en attente de qualification.</td></tr>{% endfor %}
 </tbody></table></div>{% if page > 1 or more %}<div class="quality-pager">{% if page>1 %}<a href="/litiges?page={{page-1}}">Précédent</a>{% else %}<span></span>{% endif %}<span>Page {{page}}</span>{% if more %}<a href="/litiges?page={{page+1}}">Suivant</a>{% else %}<span></span>{% endif %}</div>{% endif %}</section>
-<section class="quality-panel card"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Client</th><th>Date du litige</th><th>Catégories</th><th>Statut</th><th>Action</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td>{{c.client or '—'}}</td><td>{{c.date_incident or '—'}}</td><td>{% for cat in c.categories|default([],true) or [c.categorie|default('Autre')] %}<span class="quality-cat-badge">{{cat}}</span>{% endfor %}</td><td><span class="quality-tag {% if c.statut == 'Clôturé' %}closed{% elif c.statut == 'En cours' %}running{% else %}open{% endif %}">{{c.statut}}</span></td><td><a class="btn danger" href="/litiges/supprimer/litige/{{c.id}}">Supprimer</a></td></tr>{% else %}<tr class="quality-empty"><td colspan="8">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div>{% if cases|length >= 100 %}<p class="quality-sub">100 derniers litiges affichés.</p>{% endif %}</section>
+<section class="quality-panel card"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Client</th><th>Date du litige</th><th>Nature</th><th>Activités</th><th>Statut</th><th>Action</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td>{{c.client or '—'}}</td><td>{{c.date_incident or '—'}}</td><td>{% for cat in c.categories|default([],true) %}<span class="quality-cat-badge">{{cat}}</span>{% else %}—{% endfor %}{% if not c.classification_confirmee %}<small>À revoir</small>{% endif %}</td><td>{% for act in c.activites|default([],true) %}<span class="quality-cat-badge">{{act}}</span>{% else %}—{% endfor %}</td><td><span class="quality-tag {% if c.statut == 'Clôturé' %}closed{% elif c.statut == 'En cours' %}running{% else %}open{% endif %}">{{c.statut}}</span></td><td><a class="btn danger" href="/litiges/supprimer/litige/{{c.id}}">Supprimer</a></td></tr>{% else %}<tr class="quality-empty"><td colspan="9">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div>{% if cases|length >= 100 %}<p class="quality-sub">100 derniers litiges affichés.</p>{% endif %}</section>
 {% endif %}
 </main></body></html>
