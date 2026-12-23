@@ -23,6 +23,12 @@
       {% if not editable %}
       <a class="btn" id="pdf" href="{{url_for('constats.export',rid=r.id)}}">Télécharger le PDF complet</a>
       {% endif %}
+      {% if g.esi_user.profil=='ADMIN' %}
+      <form method="post" action="{{url_for('constats.trash_report',rid=r.id)}}" onsubmit="return confirm('Placer ce constat dans la corbeille ? Il sera masqué aux utilisateurs et clients. Un administrateur pourra le restaurer.')">
+        <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="scope" value="{{scope|default('')}}">
+        <button type="submit" class="quiet" style="color:#a73535!important;border-color:#e4b7b7!important">Supprimer</button>
+      </form>
+      {% endif %}
       {% if workspace|default(false) %}<button type="button" class="quiet" id="ctExpand" title="Agrandir ou réduire" aria-label="Agrandir ou réduire" aria-pressed="false">{{ cticon('expand') }}</button>{% endif %}
     </div>
     <dl class="report-meta">
@@ -34,6 +40,7 @@
       {% if workspace|default(false) %}<div><dt>Photos</dt><dd id="ctTotal">{{photos|length}}</dd></div><div><dt>Anomalies</dt><dd id="ctIssues">{{anomaly_count}}</dd></div>{% endif %}
       {% if r.reception_ref %}<div><dt>Bon de réception</dt><dd>{{r.reception_ref}}</dd></div>{% endif %}
     </dl>
+    {% if r.historical_sha256 %}<div class="target-line"><span>Constat historique :</span> reconstitué à partir du PDF d’origine (non conservé).</div>{% endif %}
     {% if r.target_label and r.target_label != r.titre %}<div class="target-line"><span>Rattachement :</span> {{r.target_label}}</div>{% endif %}
   </section>
   {% if editable %}

@@ -21,7 +21,7 @@ ARTICLE_FIELDS = (
 )
 CONSTAT_FIELDS = (
     "id,client,dossier,titre,statut,created_at,finished_at,"
-    "target_esi,target_kind,target_label,observations,lieu,operateur"
+    "target_esi,target_kind,target_label,observations,lieu,operateur,deleted_at,historical_pending,historical_sha256"
 )
 
 def register_client_pymo(app, db_request, article_public, download_bytes):
@@ -71,7 +71,7 @@ def _text(value):
     return str(value if value is not None else "").strip()
 
 def _is_finished_pymo(row):
-    return is_pymo(row.get("client")) and _text(row.get("statut")).casefold() == "terminé"
+    return is_pymo(row.get("client")) and _text(row.get("statut")).casefold() == "terminé" and not row.get("deleted_at") and not row.get("historical_pending")
 
 def _article_model(row):
     # Fail closed: require explicit ARTICLE technical type, then confirm métier.
@@ -163,7 +163,7 @@ def _get_article(esi_id):
 
 def _get_report(rid):
     rows = _db("esi_constats", {"select": CONSTAT_FIELDS, "client": "ilike.PYMO",
-                                "statut": "eq.Terminé", "id": "eq." + str(rid), "limit": 1})
+                                "statut": "eq.Terminé", "deleted_at":"is.null", "historical_pending":"eq.false", "id": "eq." + str(rid), "limit": 1})
     if not rows or str(rows[0].get("id")) != str(rid) or not _is_finished_pymo(rows[0]):
         abort(404)
     return rows[0]
@@ -311,7 +311,7 @@ def article_photo(esi_id):
 @bp.get("/constats")
 def constats():
     q, page = _page_args()
-    params = _list_params(CONSTAT_FIELDS, {"client":"ilike.PYMO", "statut":"eq.Terminé"},
+    params = _list_params(CONSTAT_FIELDS, {"client":"ilike.PYMO", "statut":"eq.Terminé", "deleted_at":"is.null", "historical_pending":"eq.false"},
                           "finished_at.desc.nullslast,created_at.desc,id.asc",
                           ("titre","dossier","lieu","target_label","target_esi"), q, page)
     rows = _db("esi_constats", params)

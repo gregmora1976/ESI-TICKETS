@@ -1,0 +1,18 @@
+{% extends 'constats_base.html' %}
+{% block content %}
+<link rel="stylesheet" href="{{url_for('static',filename='constats-historical.css')}}">
+<section class="hist-wrap">
+  <div class="hist-top"><div><h2>Corbeille des constats</h2><p>Accès administrateur uniquement. Les constats supprimés sont masqués sans destruction de leurs données ni de leurs photographies.</p></div><a class="btn quiet" href="{{url_for('constats.home')}}">← Gestion des constats</a></div>
+  <div class="hist-card">
+    {% if reports %}
+      <div class="hist-table"><table><thead><tr><th>Constat</th><th>Client / dossier</th><th>Date du constat</th><th>Supprimé le</th><th>Action</th></tr></thead><tbody>
+      {% for r in reports %}
+      {% set d=r.finished_at or r.created_at %}
+      <tr><td><strong>{{r.titre}}</strong><small>{{r.target_esi or 'Constat libre'}} · {{'Import incomplet' if r.historical_pending else r.statut}}</small></td><td>{{r.client}} · {{r.dossier}}</td><td>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}</td><td>{{r.deleted_at[8:10]}}/{{r.deleted_at[5:7]}}/{{r.deleted_at[:4]}}</td><td><form method="post" action="{{url_for('constats.restore_report',rid=r.id)}}" onsubmit="return confirm('Restaurer ce constat et ses accès précédents ?')"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit">Restaurer</button></form></td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% else %}<p>Aucun constat dans la corbeille.</p>{% endif %}
+    <div class="hist-actions">{% if page>1 %}<a class="btn quiet" href="{{url_for('constats.trash',page=page-1)}}">← Précédent</a>{% endif %}<span>Page {{page}}</span>{% if has_next %}<a class="btn quiet" href="{{url_for('constats.trash',page=page+1)}}">Suivant →</a>{% endif %}</div>
+  </div>
+</section>
+{% endblock %}
