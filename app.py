@@ -595,7 +595,7 @@ def _colis_articles(colis_ref):
         'GET',
         'articles',
         'select=esi_id,dossier,reference,description,client,projet,longueur_cm,largeur_cm,'
-        'hauteur_cm,poids_kg,lieu_stockage,statut_logistique,dernier_colis,'
+        'hauteur_cm,poids_kg,lieu_stockage,statut_logistique,dernier_colis,type_objet,source_module,'
         'derniere_reception_ref,raw_json,article_no'
         f'&dernier_colis=eq.{safe_colis}&order=article_no.asc&limit=5000'
     ) or []
@@ -612,8 +612,30 @@ def colis_public_page(colis_ref):
     if not supplied or not hmac.compare_digest(supplied, expected):
         abort(403)
 
+    scan_link = ''
+    container = None
     try:
-        articles = _colis_articles(colis_ref)
+        from packing_operations import find_container_reference
+        container = find_container_reference(supabase_rest_request, _article_row_to_public, colis_ref, category='PRE-PACKING')
+        if container:
+            esi_id = container['esi_id']
+            signed_url = url_for('article_public_page', esi_id=esi_id, k=_article_qr_token(esi_id))
+            try:
+                user = ESI_SECURITY['current_user']()
+            except Exception:
+                user = None
+            if user and user.get('profil') in ('OPERATEUR', 'ADMIN', 'GESTIONNAIRE', 'DEMANDEUR'):
+                return redirect(signed_url)
+            # Les QR Pre-packing historiques restent consultables en lecture seule.
+            # L'enregistrement utilise l'identité ESI stable et exige une connexion.
+            if not user:
+                scan_link = '<a class="scan-cta" href="' + html.escape(signed_url, quote=True) + '">Enregistrer une opération (connexion ESI)</a>'
+        articles = [a for a in _colis_articles(colis_ref) if a.get('categorie_metier') == 'ARTICLE']
+        if container:
+            articles = [a for a in articles if a.get('dossier') == container.get('dossier') and
+                        (not a.get('colis_esi') or a.get('colis_esi') == container['esi_id'])]
+    except ValueError:
+        return 'Référence Pre-packing non unique. Utilisez le N° ESI dans le scanner.', 409
     except Exception as e:
         print(f'[QR COLIS] Lecture impossible pour {colis_ref}: {e}')
         return (
@@ -623,7 +645,7 @@ def colis_public_page(colis_ref):
             503,
         )
 
-    first = articles[0] if articles else {}
+    first = container or (articles[0] if articles else {})
     esc = lambda v: html.escape(_as_text(v).strip() or '-', quote=True)
 
     dossier = first.get('dossier') or (colis_ref.rsplit('-', 1)[0] if '-' in colis_ref else '')
@@ -699,6 +721,7 @@ h1{{font-size:31px;line-height:1.05;margin:9px 0 5px}}
 .meta b{{display:block;font-size:9px;text-transform:uppercase;color:var(--muted);margin-bottom:3px}}
 .empty{{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--muted)}}
 .foot{{font-size:11px;color:var(--muted);text-align:center;margin:20px 0 8px}}
+.scan-cta{{display:block;background:#007fb5;color:white;font-size:15px;font-weight:bold;text-align:center;padding:14px;border-radius:12px;margin:12px 0;text-decoration:none}}
 @media(max-width:520px){{.wrap{{padding:12px}}h1{{font-size:27px}}.grid{{grid-template-columns:1fr}}.meta{{grid-template-columns:1fr 1fr}}}}
 </style>
 </head>
@@ -709,6 +732,7 @@ h1{{font-size:31px;line-height:1.05;margin:9px 0 5px}}
     <h1>{esc(_colis_display(colis_ref, type_colis))}</h1>
     <div class="sub">Informations en temps réel issues de la base Articles</div>
   </header>
+  {scan_link}
 
   <section class="grid">
     <div class="field"><b>N° dossier</b><div>{esc(dossier)}</div></div>
@@ -5772,8 +5796,8 @@ def article_public_page(esi_id):
     article = _article_attach_packing_labels([_article_row_to_public(rows[0])])[0]
     public_category = _as_text(article.get('categorie_metier')).strip().upper() or 'ARTICLE'
     packing_toolbar = ''
-    # Le QR identifie le Packing, mais ne constitue pas une authentification.
-    if public_category == 'PACKING':
+    # Un QR identifie le contenant, mais ne constitue pas une authentification.
+    if public_category in ('PACKING', 'PRE-PACKING'):
         try:
             user = ESI_SECURITY['current_user']()
         except Exception:
@@ -15847,7 +15871,7 @@ body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color
 <article class="card active"><div class="eyebrow">Disponible</div><h3>CAISSE</h3><p>Suivi des Packings, prix d’achat, prix de cession et marge.</p><div class="meta">Tickets annulés exclus · marge calculée sur le prix d’achat</div><div class="actions"><a class="btn" href="/reporting/caisse">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>UTILISATEURS</h3><p>Activité par créateur connecté ou chargé de projet, y compris les anciens tickets.</p><div class="meta">Tickets annulés exclus · filtres par période et type</div><div class="actions"><a class="btn" href="/reporting/utilisateurs">Ouvrir le reporting</a></div></article>
 <article class="card active"><div class="eyebrow">Disponible</div><h3>STOCKAGE</h3><p>Volumes et surfaces par dossier, sans double comptage.</p><div class="actions"><a class="btn" href="/reporting/stockage">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>SCANS CAISSES</h3><p>Nombre de caisses uniques scannées, opérations validées et historique par caisse.</p><div class="meta">Filtres par période, dossier, opérateur et opération</div><div class="actions"><a class="btn" href="/reporting/scans-caisses">Ouvrir le reporting</a></div></article>
+<article class="card active"><div class="eyebrow">Disponible</div><h3>SCANS PACKING / PRE-PACKING</h3><p>Contenants uniques scannés, opérations validées et historique individuel.</p><div class="meta">Filtres par catégorie, période, dossier, opérateur et opération</div><div class="actions"><a class="btn" href="/reporting/scans-caisses">Ouvrir le reporting</a></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>RECEPTION</h3><p>Suivi des réceptions, délais, volumes et activité par période.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>EXPEDITION</h3><p>Suivi des enlèvements et expéditions ainsi que de leurs délais de traitement.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
 <article class="card future"><div class="eyebrow">À construire</div><h3>COLISAGE</h3><p>Suivi des opérations de mise en caisse et de la composition des Packings.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
