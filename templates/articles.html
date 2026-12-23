@@ -1144,7 +1144,7 @@ function containerScreens(d,parts,summary,report,ui){
   const location=row('pin',a.lieu_stockage||'Emplacement à préciser','Stockage actuel',2,'Logistique');
   const overview=block('box',packing?'Contenu et stockage':'Contenu et rattachement',parentRow+preview+location);
   const follow=packing?block('file','Fiche de Packing',row('file',ref,d.fiche_caisse?'Fiche de fabrication':'Documents et historique',3,'Consulter')):
-    block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter'));
+    block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter')+line('Historique Pre-packing','Scans et mouvements','<a class="link" href="/packing/historique?source=articles&amp;esi_id='+encodeURIComponent(a.esi_id||articleDetailState.esi)+'">Consulter '+ico('next')+'</a>'));
   function member(item,nested=false,unknown=false){
     const known=currentRows.find(x=>x.esi_id&&x.esi_id===item.esi_id);
     const weight=item.poids_kg??known?.poids_kg;
@@ -1165,8 +1165,8 @@ function containerScreens(d,parts,summary,report,ui){
     a.description&&line('Description',a.description),
     a.transporteur_ref&&line('Réf. transporteur / BL',a.transporteur_ref)
   ].filter(Boolean).join('');
-  const history=packing?'<a class="link" href="/packing/historique?source=articles&amp;esi_id='+encodeURIComponent(a.esi_id||articleDetailState.esi)+'">Historique Packing '+ico('next')+'</a>':'';
-  const documents=parts.constats+parts.documents+(packing?block('clock','Historique du Packing',line('Mouvements et contenu',label,history)):'');
+  const history='<a class="link" href="/packing/historique?source=articles&amp;esi_id='+encodeURIComponent(a.esi_id||articleDetailState.esi)+'">Historique '+kind+' '+ico('next')+'</a>';
+  const documents=parts.constats+parts.documents+block('clock','Historique du '+kind,line('Mouvements et contenu',label,history));
   return [trail+summary+overview+follow+parts.composition,trail+contents,
     trail+parts.logistics+(details?block('file','Informations complémentaires',details):'')+block('box','Liaisons logistiques',parentRow+preview)+'<div id="cardLinks"></div>'+parts.moves,
     trail+documents];
