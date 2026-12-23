@@ -1,71 +1,376 @@
-{% extends 'constats_base.html' %}{% block content %}
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Mes constats · ESI TICKETS</title>
+<link rel="icon" href="/static/logo.png">
 <style>
-.portal-layout{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:16px;align-items:start}.portal-layout>*{min-width:0}.portal-list,.portal-detail>section{padding:16px;border-radius:18px}.portal-list .report{padding:10px;display:grid;gap:6px;border-radius:16px}.portal-list .report.active{background:#e0f2fe;border-color:#0284c7;box-shadow:inset 3px 0 #0284c7}.portal-list .report strong{overflow-wrap:anywhere}.portal-list .report-list{max-height:70vh}.portal-list .field{margin-bottom:10px}.portal-detail{display:grid;gap:12px}.portal-empty{min-height:240px;display:grid;place-content:center;text-align:center}.mobile-back{display:none}.portal-list .badge{padding:3px 8px;white-space:nowrap}.portal-list .report .row{gap:4px}.portal-list input,.portal-list select{padding:8px 10px}.portal-detail .photo-card small{padding:7px;display:block}.portal-detail .fields{align-items:end}.portal-detail .btn{padding:10px 12px}.portal-detail dialog{max-width:96vw}
-@media(max-width:850px){.portal-layout{grid-template-columns:1fr}.portal-layout.has-detail .portal-list{display:none}.mobile-back{display:inline-block}.portal-layout:not(.has-detail) .portal-detail{display:none}.portal-list .report-list{max-height:none}}
-</style>
-<div class="row"><div><div class="eyebrow">ESPACE CLIENT</div><h1 style="font-size:24px">Consultation des constats</h1></div><span class="badge">TEST INTERNE</span>{% if g.esi_user.profil != 'CAISSERIE' %}<a class="btn quiet" href="{{url_for('constats.home')}}">Gestion des constats</a>{% endif %}</div>
-<p class="muted">Mode test : tous les constats sont visibles par les utilisateurs internes connectés. Aucun accès public.</p>
-<div class="portal-layout {{'has-detail' if r else ''}}">
-<section class="portal-list"><div class="row"><h2 style="margin:0">SUIVI DES CONSTATS</h2><span class="muted" id="total"></span></div>
-<div class="field" style="margin-top:12px"><label for="client">Client</label><select id="client"><option value="">Tous les clients</option>{% for c in reports|map(attribute='client')|unique|sort %}<option value="{{c}}">{{c or 'Non renseigné'}}</option>{% endfor %}</select></div>
-<div class="field"><label for="search">Recherche</label><input id="search" placeholder="Dossier, titre, lieu, opérateur…"></div>
-<div class="report-list" id="reportList">{% for item in reports %}<a class="report {{'active' if r and item.id==r.id else ''}}" data-client="{{item.client}}" href="{{url_for('constats.portal_detail',rid=item.id)}}" {% if r and item.id==r.id %}aria-current="page"{% endif %}><div class="row"><strong style="color:var(--blue-dark)">{{item.dossier}} · {{item.client or 'Client non renseigné'}}</strong><span class="badge {{'done' if item.statut=='Terminé' else ''}}">{{item.statut}}</span></div><strong>{{item.titre}}</strong><div class="muted">{{item.created_at[8:10]}}/{{item.created_at[5:7]}}/{{item.created_at[:4]}} · {{item.lieu}} · {{item.operateur}}</div><div class="muted">{{item.photo_count}} photo(s)</div></a>{% endfor %}<p id="emptyList" class="muted" hidden>Aucun constat correspondant.</p></div></section>
-<div class="portal-detail">{% if r %}<a class="btn quiet mobile-back" href="{{url_for('constats.portal')}}">← Retour aux constats</a>{% include 'constats_portal_detail.html' %}{% else %}<section class="portal-empty"><h2>Sélectionner un constat</h2><p class="muted">Les informations et les photographies apparaîtront ici.</p></section>{% endif %}</div></div>
+*{box-sizing:border-box}
+body{margin:0;color:#172e43;background:#f3f5f7;font:14px/1.45 Arial,sans-serif}
+main{max-width:1640px;margin:auto;padding:21px 24px}
+button,input,select{font:inherit;background:white;color:#172e43;border:1px solid #d5dee4;border-radius:6px;min-width:0;padding:10px 12px}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600}
+button:hover{background:#edf5fa;border-color:#7899ae}
+button:focus-visible{outline:3px solid #3498c6;outline-offset:-3px}
+input,select{background:#f8fafb;font-size:13px}
+svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;letter-spacing:-.7px}
+h2{font-size:17px;letter-spacing:-.2px}
+h3{font-size:15px}
+small,.muted{color:#536878;font-size:12px}
+.flex,.head,.titlebar,.tools,.filter{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.push{margin-right:auto}
+.titlebar{margin-bottom:18px}
+.titlebar p{font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:#e4f6ed;color:#146740;border-radius:5px;padding:5px 8px}
+.pill svg{width:15px}
+.plain{background:#e8eff4;color:#405d70}
+.warn{background:#ffefeb;color:#9e3b2b}
+.primary,.active{background:#172e43;color:white;border-color:#172e43}
+.primary:hover,.active:hover{background:#244961}
+.layout{display:grid;grid-template-columns:minmax(355px,.84fr) minmax(0,1.56fr);gap:17px;align-items:start}
+.panel{background:white;border:1px solid #dce3e9;border-radius:9px;min-width:0;overflow:hidden}
+.head,.tools{padding:15px 16px;border-bottom:1px solid #e3e9ee}
+.mark{width:34px;height:34px;display:grid;place-items:center;background:#edf3f7;border-radius:5px;color:#456377}
+.tools{align-items:stretch}
+.tools select{flex:1}
+.search{position:relative;width:100%}
+.search input{padding-left:34px;width:100%}
+.search svg{position:absolute;left:11px;top:11px;color:#607582}
+.tools label{display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}
+.tools input[type=checkbox]{width:16px;height:16px;accent-color:#075e8a;margin:0}
+.link{background:none;border:0;color:#075e8a;padding:4px}
+.link:hover{background:none;text-decoration:underline}
+aside{position:sticky;top:12px}
+#list{overflow:auto;max-height:max(210px,calc(100dvh - 415px))}
+.item{width:100%;display:flex;gap:12px;text-align:left;justify-content:flex-start;border-radius:0;border:0;border-bottom:1px solid #e5eaee;padding:14px 15px;font-weight:400}
+.item[aria-current=true]{background:#edf6fb;box-shadow:inset 3px 0 #0877a7}
+.item b{font-size:14px;color:#075e8a}
+.item small{display:block;margin-top:3px}
+.item .shot{width:65px;flex:none;border-radius:5px}
+.item .end{color:#607582;display:grid;justify-items:end;gap:10px}
+.item .end svg{width:14px}
+.item .end small{white-space:nowrap}
+.item .pill{font-size:11px;padding:3px 5px}
+.shot{display:block;position:relative;aspect-ratio:1;overflow:hidden}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 15px;padding:14px 17px;background:#f8fafb;border-bottom:1px solid #e3e9ee}
+.facts b{display:block;font-size:13px}
+.obs{margin:15px 16px 0;border-radius:6px;background:#f4f8fa;border-left:3px solid #64849b;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.obs.attention{border-left-color:#c88a29;background:#fffaef}
+.obs b{font-size:13px}
+.obs p{font-size:13px;margin-top:2px}
+.gallery{padding:17px}
+.filter{margin:12px 0;gap:6px}
+.filter button{padding:8px 11px;font-size:12px}
+.filter span{opacity:.83}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.tile{display:block;text-align:left;padding:0;border:1px solid #dce3e9;border-radius:7px;overflow:hidden}
+.tile .shot{width:100%}
+.tile .shot i{position:absolute;bottom:8px;right:8px;background:#172e43c9;border-radius:5px;padding:6px;color:white}
+.caption{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;gap:5px;flex-wrap:wrap}
+.caption small{font-weight:400}
+.tile:hover .shot{filter:brightness(.95)}
+.endnote{padding:12px 0;text-align:center}
+.empty{padding:30px;text-align:center}
+.wide .layout{display:block}
+.wide aside,.wide .titlebar,.wide #ctHeader{display:none}
+.wide main{max-width:1250px;padding:10px}
+.wide .photos{grid-template-columns:repeat(4,1fr)}
+dialog{width:min(920px,97vw);max-height:97dvh;border:0;border-radius:10px;padding:0;color:white;background:#102537}
+dialog::backdrop{background:#081726bd}
+dialog .head{border-color:#ffffff20}
+dialog button{background:#1f3a50;border:1px solid #ffffff42;color:white}
+dialog button:hover{background:#2b4d65}
+dialog small{color:#cee0ee}
+.stage{height:calc(94dvh - 165px);overflow:auto;background:#091621;display:grid;place-items:center;touch-action:pan-x pan-y}
+.stage .shot{width:min(100%,calc(94dvh - 165px));cursor:zoom-in}
+.stage.large .shot{width:max(155%,800px);cursor:zoom-out;justify-self:start;align-self:start}
+.viewerbar{padding:12px;justify-content:center}
+button:disabled{opacity:.45;cursor:default}
+.mobile{display:none}
+#message{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172e43;color:white;padding:11px 16px;border-radius:6px}
+#message:empty,[hidden]{display:none!important}
+
+@media(max-width:1100px){.layout{grid-template-columns:335px minmax(0,1fr)}
+main{padding:14px}
+.photos{grid-template-columns:1fr 1fr}
+.item{padding:12px 10px;gap:8px}
+.item .shot{width:50px}
+.item .end small{font-size:11px}
+.facts{grid-template-columns:1fr 1fr}
+.tools{padding:12px}
+}
+
+@media(max-width:780px){.layout{display:block}
+aside{position:static}
+#list{max-height:none}
+.mobile{display:inline-flex}
+.wide .photos{grid-template-columns:1fr 1fr}
+body:not(.reading) #detail,body.reading aside,.wide .mobile{display:none}
+#ctHeader .g-nav{display:none}
+#ctHeader .g-header{padding:10px 13px}
+#ctHeader .g-avatar{display:none}
+.titlebar{margin-bottom:12px}
+h1{font-size:23px}
+.head,.gallery{padding:12px}
+.viewerbar{gap:4px}
+.viewerbar button{font-size:12px;padding:9px}
+.photos{gap:8px}
+.filter button{padding:7px}
+.caption{font-size:12px;padding:7px}
+.stage{height:calc(92dvh - 215px)}
+.stage .shot{width:min(100%,calc(92dvh - 215px))}
+}
+
+#ctHeader{--navy:#172e43;--ink:#172a3a;--blue:#075e8a;--sub:#546677;--line:#dce3e9;--bg:#f3f5f7;--green:#177446;color-scheme:light;background:var(--bg);color:var(--ink);font:13px/1.45 Arial,Helvetica,sans-serif;overflow:hidden}
+
+#ctHeader *{box-sizing:border-box}
+
+#ctHeader h1,#ctHeader h2,#ctHeader h3,#ctHeader p{margin:0;color:inherit;font-family:inherit;line-height:1.35}
+
+#ctHeader h1{font-size:27px;font-weight:700;letter-spacing:-.7px}
+
+#ctHeader h2{font-size:16px;font-weight:700}
+
+#ctHeader h3{font-size:13px;font-weight:700}
+
+#ctHeader i,#ctHeader svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+
+#ctHeader button,#ctHeader input,#ctHeader select,#ctHeader textarea{font:inherit;color:inherit}
+
+#ctHeader button:focus-visible,#ctHeader input:focus-visible,#ctHeader select:focus-visible,#ctHeader textarea:focus-visible{outline:2px solid #087db3;outline-offset:2px}
+
+#ctHeader [hidden]{display:none!important}
+
+#ctHeader .g-header{min-height:62px;background:var(--navy);color:#fff;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+#ctHeader .g-brand,#ctHeader .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+
+#ctHeader .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
+
+#ctHeader .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
+
+#ctHeader .g-logo img{width:60px;height:35px;object-fit:contain;display:block}
+
+#ctHeader .g-sep{height:28px;width:1px;background:#ffffff35}
+
+#ctHeader .g-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff24;background:#ffffff17}
+
+#ctHeader .g-account strong,#ctHeader .g-account small{display:block}
+
+#ctHeader .g-account small{font-size:11px;color:#c1d0dd}
+html body.ct-home:has(#ctHeader #esi-shell){padding-top:0!important}
+
+html body.ct-home #ctHeader #esi-shell{position:relative!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%;background:transparent!important;color:#fff!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none;z-index:auto}
+
+html body.ct-home #ctHeader:has(.g-account) #esi-shell .esi-shell-role{display:none}
+
+html body.ct-home #ctHeader #esi-shell :is(a,button){background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important}
+
+html body.ct-home #ctHeader #esi-shell .esi-shell-expired{background:#fff3d2!important;color:#854d0e!important;white-space:normal}
+
+html body.ct-home #ctHeader #esi-shell :is(a,button):hover{background:#ffffff18!important}
+
+@media(max-width:690px){html body.ct-home #ctHeader #esi-shell{width:100%;justify-content:flex-start}
+}
+
+#ctHeader #esi-shell-logout{margin:0!important}
+#ctHeader .g-header{background:#172e43!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+
+html body.ct-home{margin:0;background:#f3f5f7!important;color:#172e43;font:14px/1.45 Arial,sans-serif;--navy:#172e43;--blue-dark:#075e8a;--line:#dce3e9}
+#client{flex:1 0 100%;max-width:100%}
+.push,.layout>*{min-width:0}
+main,dialog{overflow-wrap:anywhere}
+.item .shot,.tile img{object-fit:cover;background:#edf3f7}
+.tile img{width:100%;height:100%}
+.obs p{white-space:pre-line}
+a.primary{display:inline-flex;align-items:center;gap:7px;text-decoration:none;padding:10px 12px;border-radius:6px;font-size:13px;font-weight:bold}
+.stage img{width:100%;height:100%;object-fit:contain;cursor:zoom-in;min-height:0;min-width:0}
+.stage.large{display:block}
+.stage.large img{width:200%;height:200%;cursor:zoom-out}
+.stage{grid-template:100% / 100%;touch-action:pan-y}
+.stage.large{touch-action:auto}
+#viewer[open]{display:flex;flex-direction:column;height:94dvh}
+#viewer .stage{flex:1;min-height:0}
+#viewer .head,#viewer .viewerbar{flex:none}
+@media(max-width:780px){.item .end{max-width:80px}.item .pill{text-align:center}.head .push{flex-basis:50%}}
+
+</style></head>
+<body class="ct-home"><div id="ctHeader"><header class="g-header">
+ <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+ {% set account=g.esi_user|default({},true) %}{% if account %}<div class="g-account"><span class="g-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 11a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 22q0-6 7-6t7 6"/></svg></span><div><strong>{{ ((account.prenom or '') ~ ' ' ~ (account.nom or ''))|trim or account.email }}</strong><small>{{'Administrateur' if account.profil=='ADMIN' else 'Agent PYMO' if account.profil=='AGENT_PYMO' else account.profil|title}}</small></div></div>
+ {% endif %}</header></div>
 <script>
-(()=>{
-  const c=document.getElementById('client'),
-        s=document.getElementById('search'),
-        list=document.getElementById('reportList');
-  const key='esi-constats-portal-filter';
-  const norm=value=>String(value??'').trim().toLowerCase();
-  let saved={};
-  try { saved=JSON.parse(sessionStorage.getItem(key)||'{}')||{}; } catch(e) {}
-
-  // Un accès direct depuis l'administration prime sur le filtre mémorisé.
-  // Les variantes de casse (PYMO, Pymo...) désignent le même client.
-  const params=new URLSearchParams(window.location.search);
-  const explicit=params.has('client');
-  const initial=explicit ? params.get('client') : saved.client;
-  if(norm(initial)){
-    let option=[...c.options].find(o=>norm(o.value)===norm(initial));
-    if(!option && explicit){
-      // Si aucun constat n'existe encore pour ce client, afficher zéro
-      // résultat plutôt que revenir implicitement à tous les clients.
-      option=new Option(initial,initial);
-      c.add(option);
-    }
-    if(option) c.value=option.value;
-  }
-  s.value=explicit && (params.get('reset')==='1' || norm(saved.client)!==norm(initial))
-    ? '' : (saved.search||'');
-
-  function filter(){
-    let n=0;
-    const client=norm(c.value),search=norm(s.value);
-    list.querySelectorAll('.report').forEach(x=>{
-      x.hidden=!!(client && client!==norm(x.dataset.client)) ||
-        !norm(x.textContent).includes(search);
-      if(!x.hidden)n++;
-      // Conserver le contexte du client dans les liens, même sans
-      // sessionStorage (onglet indépendant, navigation retour, etc.).
-      const url=new URL(x.href,window.location.href);
-      url.searchParams.set('client',c.value);
-      x.href=url.href;
-    });
-    const back=document.querySelector('.mobile-back');
-    if(back){
-      const url=new URL(back.href,window.location.href);
-      url.searchParams.set('client',c.value);
-      back.href=url.href;
-    }
-    document.getElementById('total').textContent=n+' constat(s)';
-    document.getElementById('emptyList').hidden=!!n;
-    try{sessionStorage.setItem(key,JSON.stringify({client:c.value,search:s.value}));}catch(e){}
-  }
-  c.onchange=filter;
-  s.oninput=filter;
-  filter();
-  list.querySelector('.active:not([hidden])')?.scrollIntoView({block:'nearest'});
-})();
+  const ctShell=document.getElementById('esi-shell');
+  if(ctShell) document.querySelector('#ctHeader header').appendChild(ctShell);
 </script>
-{% endblock %}
+<main>
+<div class="titlebar"><div class="push"><h1>Mes constats</h1><p class="muted">Aperçu interne · Constats terminés</p></div><span class="pill plain" id="read"></span></div>
+<div class="layout">
+<aside class="panel">
+<div class="head"><span class="mark" id="clock"></span><h2 class="push">Historique des constats</h2><small id="count"></small></div>
+<div class="tools"><select id="client" aria-label="Client"><option value="">Tous les clients</option></select><div class="search"><span id="glass"></span><input type="search" placeholder="Dossier, n° ESI, référence, désignation…" id="search" aria-label="Rechercher un constat"></div>
+<select id="type" aria-label="Type de fiche"><option value="">Tous les types</option><option>Article</option><option>Pre-packing</option></select>
+<select id="order" aria-label="Tri"><option value="recent">Plus récents</option><option value="old">Plus anciens</option></select>
+<label class="push"><input type="checkbox" id="issues">Avec anomalie</label><button class="link" onclick="reset()">Réinitialiser</button></div>
+<div id="list">
+{% for item in reports %}
+{% set d=item.finished_at or item.created_at %}
+<button class="item" data-url="{{url_for('constats.portal_detail',rid=item.id)}}" data-id="{{item.id}}"
+ data-client="{{(item.client or '')|trim}}" data-kind="{{item.target_kind or ''}}" data-issue="{{item.anomalies}}"
+ data-search="{{item.ref}} {{item.dossier}} {{item.target_label or ''}} {{item.lieu or ''}} {{item.operateur or ''}} {{item.reception_ref or ''}}">
+ {% if item.cover %}<img class="shot" loading="lazy" alt="" data-src="{{url_for('constats.portal_image',rid=item.id,pid=item.cover,kind='thumb')}}">{% else %}<span class="mark" data-icon="file"></span>{% endif %}
+ <span class="push"><b>{{item.titre}}</b><small>{{item.client or '—'}} · {{item.target_esi or item.ref}}</small>
+ <small>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}} · {{item.photo_count}} photo{{'s' if item.photo_count>1 else ''}}</small></span>
+ <span class="end">{% if item.anomalies %}<span class="pill warn">{{item.anomalies}} anomalie{{'s' if item.anomalies>1 else ''}}</span>{% endif %}<span data-icon="next"></span></span>
+</button>
+{% endfor %}
+<p class="empty" id="none" hidden>Aucun constat terminé pour cette recherche.</p>
+</div></aside>
+<div id="detail" aria-live="polite"></div></div></main>
+<dialog id="viewer" aria-label="Photographies">
+<div class="head"><div class="push"><h2 id="caption"></h2><small id="position"></small></div><button aria-label="Fermer" onclick="viewer.close()" data-icon="close"></button></div>
+<div class="stage" id="stage"><img id="image" alt="" onclick="zoomPic()"></div>
+<div class="flex viewerbar"><button id="prev" onclick="move(-1)">Précédente</button><button id="variant" onclick="variantPic()"></button><button id="zoom" onclick="zoomPic()">Agrandir</button><button id="next" onclick="move(1)">Suivante</button></div>
+</dialog>
+<script>
+
+const $=id=>document.getElementById(id);
+const paths={photo:'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',file:'M5 2h10l4 4v16H5zM14 2v6h5M9 12h6M9 16h6',eye:'M2 12Q12 -4 22 12Q12 28 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',download:'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',check:'M4 12l5 5L20 6',close:'M5 5l14 14M5 19L19 5'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+$('read').innerHTML=icon('eye')+' Consultation seule';$('clock').innerHTML=icon('clock');$('glass').innerHTML=icon('zoom');
+const rows=Array.from(document.querySelectorAll('.item')),client=$('client'),viewer=$('viewer'),detail=$('detail');
+const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const key='esi-portal-v2',direct={{selected|tojson}},base={{url_for('constats.portal')|tojson}};
+const params=new URLSearchParams(location.search);
+let saved={},current,controller,gallery=[],idx=0,original=false;
+try{saved=JSON.parse(sessionStorage.getItem(key)||'{}')||{}}catch{}
+function icons(root){root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))}
+icons(document);
+const clients=new Map();
+for(const row of rows){
+ const d=row.dataset;
+ if(d.client)clients.set(norm(d.client),d.client);
+ row.query=norm([row.textContent,d.search,d.client].join(' '));
+ row.onclick=()=>choose(row,true);
+}
+const linked=rows.find(row=>row.dataset.id===direct);
+const initial=params.get('client')??linked?.dataset.client??saved.client??'';
+if(initial&&!clients.has(norm(initial)))clients.set(norm(initial),initial);
+for(const value of [...clients.values()].sort((a,b)=>a.localeCompare(b,'fr')))client.add(new Option(value,value));
+client.value=clients.get(norm(initial))||'';
+if(!direct&&!params.has('client')){
+ $('search').value=saved.search||'';
+ $('issues').checked=!!saved.issues;
+ $('type').value=saved.type||'';
+ $('order').value=saved.order||'recent';
+}
+function reset(){
+ $('type').value=$('search').value='';$('issues').checked=false;$('order').value='recent';filter();
+}
+function filter(){
+ const search=$('search').value,words=norm(search).split(/\s+/),type=$('type').value,issues=$('issues').checked,order=$('order').value;
+ const visible=[];
+ for(const row of rows){
+  const d=row.dataset;
+  row.hidden=!!((client.value&&norm(client.value)!==norm(d.client))||(type&&type.toUpperCase()!==d.kind)||(issues&&!Number(d.issue))||!words.every(w=>row.query.includes(w)));
+  if(!row.hidden){
+   visible.push(row);
+   const img=row.querySelector('img[data-src]');
+   if(img){img.src=img.dataset.src;delete img.dataset.src}
+  }
+ }
+ if(order==='old')visible.reverse();
+ if($('list').dataset.order!==order){
+  for(const row of order==='old'?[...rows].reverse():rows)$('list').append(row);
+  $('list').dataset.order=order;
+ }
+ $('none').hidden=visible.length>0;
+ $('count').textContent=visible.length+' / '+rows.length;
+ try{sessionStorage.setItem(key,JSON.stringify({client:client.value,search,type,issues,order}))}catch{}
+ choose(visible.includes(current)?current:visible[0],false);
+}
+function backToList(){
+ document.body.classList.remove('reading','wide');
+ history.replaceState(null,'',base+'?client='+encodeURIComponent(client.value));
+ current?.scrollIntoView({block:'nearest'});
+}
+async function choose(row,reading){
+ controller?.abort();
+ current?.removeAttribute('aria-current');
+ current=row;
+ if(!row){
+  detail.innerHTML='<div class="panel empty">Aucun constat à afficher.</div>';
+  backToList();return;
+ }
+ row.setAttribute('aria-current','true');
+ const url=new URL(row.dataset.url,location.origin);
+ url.searchParams.set('client',client.value);
+ if(reading){document.body.classList.add('reading');window.scrollTo(0,0)}
+ history.replaceState(null,'',document.body.classList.contains('reading')?url:base+url.search);
+ if(detail.dataset.id===row.dataset.id)return;
+ delete detail.dataset.id;
+ detail.innerHTML='<p class="panel empty">Chargement du constat…</p>';
+ url.searchParams.set('panel','1');
+ controller=new AbortController();
+ const {signal}=controller;
+ try{
+  const res=await fetch(url,{signal});
+  if(!res.ok||res.redirected)throw Error();
+  const body=await res.text();
+  if(signal.aborted)return;
+  if(!body.includes('<article class="panel">'))throw Error();
+  detail.innerHTML=body;
+  detail.dataset.id=row.dataset.id;
+  icons(detail);
+  detail.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>category(b.dataset.cat));
+  category('');
+ }catch(e){
+  if(!signal.aborted)detail.innerHTML='<div class="panel empty">Constat indisponible. <button onclick="filter()">Réessayer</button> <button onclick="backToList()">Retour</button></div>';
+ }
+}
+for(const id of ['client','search','type','issues','order'])$(id).oninput=filter;
+function category(cat){
+ gallery=[];
+ detail.querySelectorAll('.filter button').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));
+ const tiles=detail.querySelectorAll('.tile');
+ for(const tile of tiles){
+  tile.hidden=!!cat&&cat!==tile.dataset.cat;
+  if(!tile.hidden){gallery.push(tile);tile.onclick=()=>openPic(gallery.indexOf(tile))}
+ }
+ $('total').textContent=gallery.length+' / '+tiles.length+' photo(s)';
+}
+function showIssues(){category('Anomalies');openPic(0)}
+function openPic(i){
+ if(!gallery[i])return;
+ idx=i;original=false;
+ $('stage').classList.remove('large');$('zoom').textContent='Agrandir';
+ paint();
+ if(!viewer.open)viewer.showModal();
+}
+function paint(){
+ const d=gallery[idx].dataset;
+ $('image').alt=d.cat;
+ $('image').src=(!original&&d.annotated)||d.original;
+ $('caption').textContent=d.cat;
+ $('position').textContent='Photo '+(idx+1)+' / '+gallery.length;
+ $('variant').hidden=!d.annotated;
+ $('variant').textContent=original?'Voir l’annotation':'Voir l’original';
+ $('prev').disabled=!idx;$('next').disabled=idx===gallery.length-1;
+}
+function variantPic(){original=!original;paint()}
+function zoomPic(){
+ const box=$('stage'),large=box.classList.toggle('large');
+ $('zoom').textContent=large?'Ajuster':'Agrandir';
+ box.scrollLeft=(box.scrollWidth-box.clientWidth)/2;box.scrollTop=(box.scrollHeight-box.clientHeight)/2;
+}
+function move(n){openPic(idx+n)}
+viewer.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+let startX;
+viewer.ontouchstart=e=>startX=e.touches[0].clientX;
+viewer.ontouchend=e=>{const dx=e.changedTouches[0].clientX-startX;if(!$('stage').classList.contains('large')&&Math.abs(dx)>70)move(dx<0?1:-1)};
+current=linked;
+if(linked)document.body.classList.add('reading');
+filter();
+current?.scrollIntoView({block:'nearest'});
+
+</script></body></html>
