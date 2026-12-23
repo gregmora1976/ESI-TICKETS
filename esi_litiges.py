@@ -90,8 +90,7 @@ def validate_mail(data):
             "categories_suggerees": list(dict.fromkeys(cats)), "pieces_jointes": names}
 
 
-DETAIL_FIELDS = {"client":300,"description":20000,"contact_nom":300,"contact_email":254,
-    "contact_telephone":100,"contact_organisation":300,"contact_adresse":300,"etablissement":300}
+DETAIL_FIELDS = {"client":300,"description":20000,"etablissement":300}
 
 def confirmed_details(form):
     result={key:string(form.get(key,"").strip(),size) for key,size in DETAIL_FIELDS.items()}

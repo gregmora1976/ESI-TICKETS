@@ -3,11 +3,6 @@ begin;
 alter table public.qualite_litiges
   add column if not exists client text not null default '',
   add column if not exists description text not null default '',
-  add column if not exists contact_nom text not null default '',
-  add column if not exists contact_email text not null default '',
-  add column if not exists contact_telephone text not null default '',
-  add column if not exists contact_organisation text not null default '',
-  add column if not exists contact_adresse text not null default '',
   add column if not exists etablissement text not null default '',
   add column if not exists date_incident date;
 create or replace function public.qualite_clients_dossier(p_dossier text)
@@ -33,11 +28,6 @@ begin
     update public.qualite_litiges
     set client=coalesce(p_details->>'client',''),
         description=coalesce(p_details->>'description',''),
-        contact_nom=coalesce(p_details->>'contact_nom',''),
-        contact_email=coalesce(p_details->>'contact_email',''),
-        contact_telephone=coalesce(p_details->>'contact_telephone',''),
-        contact_organisation=coalesce(p_details->>'contact_organisation',''),
-        contact_adresse=coalesce(p_details->>'contact_adresse',''),
         etablissement=coalesce(p_details->>'etablissement',''),
         date_incident=nullif(p_details->>'date_incident','')::date
     where id=linked;

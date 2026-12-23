@@ -10,13 +10,11 @@ class PrefillTests(unittest.TestCase):
 
     def test_forwarded_signature(self):
         item=self.suggest("Voir ci-dessous.\n\nDe : Alice Exemple <alice@musee.invalid>\nEnvoyé : 22 décembre 2026\nÀ : ESI\nObjet : Incident\n\nIncident du 21 décembre 2026 : retard de livraison.\n\nCordialement,\nAlice Exemple\nMusée Exemple\nTéléphone : +33 1 23 45 67 89\nAdresse : 1 rue Exemple")
-        self.assertEqual(item["contact_email"],"alice@musee.invalid")
-        self.assertEqual(item["contact_nom"],"Alice Exemple")
-        self.assertEqual(item["contact_telephone"],"+33 1 23 45 67 89")
         self.assertEqual(item["date_incident"],"2026-12-21")
         self.assertEqual(item["etablissement"],"Musée Exemple")
         self.assertIn("à confirmer",item["lieu_source"])
         self.assertNotIn("Téléphone",item["description"])
+        self.assertFalse(any(key.startswith("contact_") for key in item))
 
     def test_repeated_forward(self):
         quoted="De : Alice <alice@example.invalid>\nEnvoyé : hier\nÀ : ESI\nObjet : Litige\n\n"
@@ -31,7 +29,9 @@ class PrefillTests(unittest.TestCase):
 
     def test_multiple_senders(self):
         header=lambda name: f"De : {name} <{name}@example.invalid>\nEnvoyé : hier\nÀ : ESI\nObjet : Litige\n\nIncident\n\n"
-        self.assertEqual(self.suggest(header("alice")+header("bob"))["contact_email"],"")
+        item=self.suggest(header("alice")+header("bob"))
+        self.assertEqual(item["etablissement"],"")
+        self.assertFalse(any(key.startswith("contact_") for key in item))
 
     def test_client_lookup(self):
         self.assertEqual(resolve_client(lambda *a,**k:[{"client":"Client A"},{"client":"client a"}],"123456")[0],["Client A"])
@@ -46,7 +46,6 @@ class PrefillTests(unittest.TestCase):
     def test_site_explicit(self):
         item=self.suggest("Lieu du litige : Dépôt fictif\nIncident du 21/12/2026\n\nCordialement,\nCollaborateur Test\nSociété : Société Exemple")
         self.assertEqual(item["etablissement"],"Dépôt fictif")
-        self.assertEqual(item["contact_organisation"],"Société Exemple")
 
 if __name__=="__main__":
     unittest.main()

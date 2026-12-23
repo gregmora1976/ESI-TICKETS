@@ -9,7 +9,6 @@ EMAIL = re.compile(r"[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.I
 FROM = re.compile(r"(?im)^\s*(?:De|From)\s*:\s*([^\r\n]+)")
 HEADER = re.compile(r"(?i)^\s*(?:Envoy[ée]|Sent|Date|À|A|To|Cc|Objet|Subject)\s*:")
 SIGN = re.compile(r"(?im)^\s*(?:bien cordialement|cordialement|bien [àa] vous|sinc[eè]rement|avec mes salutations|kind regards|best regards|regards|salutations|--\s*)[,.!]?\s*$")
-PHONE = re.compile(r"(?im)^\s*(?:t[ée]l(?:[ée]phone)?\.?|mobile|portable|phone|direct|gsm|t|m)\s*[:.]?\s*(\+?[\d(). -]{8,30})(?=\s*$)")
 MONTHS = {"janvier":1,"fevrier":2,"mars":3,"avril":4,"mai":5,"juin":6,"juillet":7,"aout":8,"septembre":9,"octobre":10,"novembre":11,"decembre":12}
 DATE_PATTERN = r"(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}(?:er)?\s+[a-zéû]+\s+\d{4})"
 DATE_CONTEXT = re.compile(r"(?i)(?:date\s+(?:de|du|d['’])\s*(?:l['’]\s*)?(?:incident|litige|anomalie|dommage)|(?:incident|litige|anomalie|dommage)\s+(?:du|le)|(?:survenu|survenue|intervenu|intervenue)\s+le)\s*[:=-]?\s*(" + DATE_PATTERN + r")\b")
@@ -88,7 +87,7 @@ def suggest_mail(mail):
     original=clean(mail.get("declarant_adresse"),254)
     name=clean(mail.get("declarant_nom"),300)
     body=top
-    origin="Expéditeur du mail reçu"
+    origin="Texte du mail reçu"
     if forwarded:
         # Prefer an external quoted sender over the forwarding collaborator.
         domain=original.rpartition("@")[2].lower()
@@ -98,15 +97,15 @@ def suggest_mail(mail):
         different=unique(s[1] for s,b in candidates)
         if len(different)==1:
             (name,original),body=max(candidates,key=lambda item:complaint_score(item[1]))
-            origin="Auteur proposé d’après un en-tête transféré ; à confirmer"
+            origin="Signalement proposé d’après le message transféré"
         elif candidates:
             name=original=""
             body=top
-            origin="Plusieurs auteurs dans le fil : contact à renseigner"
+            origin="Plusieurs auteurs dans le fil : vérifier le signalement original"
         else:
             name=original=""
             body=top
-            origin="Auteur d’origine non identifiable dans le transfert"
+            origin="Message d’origine non identifiable dans le transfert"
     signature=SIGN.search(body)
     # Some signatures have no courtesy separator; use an exact author-name line,
     # only near the end. Never filter the original stored mail.
@@ -116,13 +115,9 @@ def suggest_mail(mail):
                 signature=candidate
     desc=body[:signature.start()].strip() if signature else body.strip()
     sig=body[signature.end():] if signature and (name or original) else ""
-    phone=one(PHONE.findall(sig))
-    if phone and not 8<=len(re.sub(r"\D","",phone))<=15:
-        phone=""
     org=labeled(sig,r"[ée]tablissement|soci[ée]t[ée]|organisation|company")
     if not org:
         org=one(re.findall(r"(?im)^\s*((?:mus[ée]e|galerie|fondation|ch[âa]teau|centre d['’]art|museum)\s+[^\r\n]{2,150})\s*$",sig))
-    address=labeled(sig,r"adresse|address")
     place=one(LOCATION.findall(desc))
     dates=unique(date_iso(value) for value in DATE_CONTEXT.findall(desc))
     incident=dates[0] if len(dates)==1 else ""
@@ -130,11 +125,10 @@ def suggest_mail(mail):
     if incident and len(received)>=10 and incident>received[:10]:
         incident=""
     cats=mail.get("categories_suggerees") or []
-    return {"description":desc[:20000],"contact_nom":name,"contact_email":original,
-            "contact_telephone":phone,"contact_organisation":org,"contact_adresse":address,
+    return {"description":desc[:20000],
             "etablissement":place or org,"lieu_source":"Lieu explicitement indiqué dans le texte" if place else ("Organisation de la signature : lieu à confirmer" if org else ""),
             "date_incident":incident,"date_source":"Date explicitement liée à l’incident" if incident else "",
-            "contact_source":origin,"categorie":cats[0] if len(cats)==1 else "Autre"}
+            "message_source":origin,"categorie":cats[0] if len(cats)==1 else "Autre"}
 
 def resolve_client(db,dossier):
     if not re.fullmatch(r"\d{5,8}",dossier):

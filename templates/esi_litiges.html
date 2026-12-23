@@ -52,11 +52,6 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <label>Date du litige<input type="date" name="date_incident" value="{{v.date_incident or ''}}"></label>
 <label>Catégorie<select name="categorie">{% for c in categories %}<option value="{{c}}" {% if c == v.categorie %}selected{% endif %}>{{c}}</option>{% endfor %}</select></label>
 <label>Établissement où l’incident s’est produit<input name="etablissement" maxlength="300" value="{{v.etablissement|default('')}}"></label>
-<label>Organisation figurant dans la signature<input name="contact_organisation" maxlength="300" value="{{v.contact_organisation|default('')}}"></label>
-<label>Nom du contact<input name="contact_nom" maxlength="300" value="{{v.contact_nom|default('')}}"></label>
-<label>Adresse e-mail du contact<input name="contact_email" maxlength="254" value="{{v.contact_email|default('')}}"></label>
-<label>Téléphone<input name="contact_telephone" maxlength="100" value="{{v.contact_telephone|default('')}}"></label>
-<label>Adresse postale<input name="contact_adresse" maxlength="300" value="{{v.contact_adresse|default('')}}"></label>
 </div>
 <label>Description de l’incident<textarea name="description" rows="5" maxlength="20000">{{v.description|default('')}}</textarea></label>
 {% endmacro %}
@@ -71,7 +66,7 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <section class="quality-panel card"><h2>Échanges rattachés</h2><ul>{% for m in mails %}<li><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a> · {{m.declarant_nom}} · {{m.date_reception[:16]|replace('T',' ')}}</li>{% endfor %}</ul></section>
 {% elif mail is defined %}
 <div><a class="btn" href="/litiges">‹ Retour aux litiges</a></div>
-<section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception[:16]|replace('T',' ')}} · Transmis par : {{mail.declarant_nom}} ({{mail.declarant_adresse}})</p>
+<section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception[:16]|replace('T',' ')}} · Transmis par : {{mail.declarant_nom}}</p>
 {% if mail.litige_id %}<a class="quality-tag done" href="/litiges/dossier/{{mail.litige_id}}">Voir le litige rattaché</a>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}
 <p>Dossiers détectés : {{mail.references_suggerees.dossiers|join(', ') or 'Aucun'}} · Articles : {{mail.references_suggerees.articles|join(', ') or 'Aucun'}}</p>
 <p>Catégories suggérées : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p></section>
@@ -79,7 +74,7 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 <section class="quality-panel card"><h2>Créer un litige</h2>
 <form method="get" action="/litiges/mail/{{mail.id_import}}" class="quality-search"><label>Rechercher un client par N° dossier<input name="dossier" maxlength="100" value="{{prefill.dossier}}"></label><button class="btn" type="submit">Rechercher</button></form>
 <p class="quality-source">{% if prefill.clients|length == 1 %}Client proposé : {{prefill.client_source}}.{% elif prefill.clients|length > 1 %}Plusieurs clients dans {{prefill.client_source}} : choisissez ou renseignez le bon client.{% elif prefill.dossier %}Aucun client confirmé. {{prefill.client_source}}{% endif %}</p>
-<p class="quality-source">{{prefill.contact_source}}. {% if prefill.lieu_source %}{{prefill.lieu_source}}. {% endif %}{% if prefill.date_source %}{{prefill.date_source}}. {% else %}Date de l’incident non identifiée : renseignez-la si connue. {% endif %}Toutes les suggestions sont modifiables avant validation.</p>
+<p class="quality-source">{{prefill.message_source}}. {% if prefill.lieu_source %}{{prefill.lieu_source}}. {% endif %}{% if prefill.date_source %}{{prefill.date_source}}. {% else %}Date de l’incident non identifiée : renseignez-la si connue. {% endif %}Toutes les suggestions sont modifiables avant validation.</p>
 <form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}">
 <label>Intitulé<input name="titre" required maxlength="300" value="{{mail.objet_normalise[:300]}}"></label>
 {{fields(prefill,true)}}<button class="btn primary" type="submit">Créer le litige</button></form></section>
