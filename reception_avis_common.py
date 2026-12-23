@@ -42,7 +42,6 @@ def clean_avis(raw,scope,check_dossier,lookup_article):
     dossier=text_field(raw.get('dossier_ref'),60)
     client='PYMO' if scope=='pymo' else text_field(raw.get('client'),250)
     if scope=='pymo' and raw.get('client') and not is_pymo(raw['client']): raise PermissionError()
-    project=text_field(raw.get('projet'))
     coordinateur=text_field(raw.get('coordinateur'),150)
     date=valid_date(raw.get('date_reception_prevue'))
     heure=text_field(raw.get('heure_reception_prevue'),5)
@@ -58,7 +57,7 @@ def clean_avis(raw,scope,check_dossier,lookup_article):
     for row in rows:
         if not isinstance(row,dict): raise ValueError('Ligne invalide.')
         d=text_field(row.get('dossier'),60) or dossier
-        p=text_field(row.get('projet')) or project
+        p=text_field(row.get('projet'))
         esi=text_field(row.get('esi_id'),80)
         q=str(row.get('quantite','1'))
         if not re.fullmatch(r'[1-9]\d{0,2}',q) or int(q)>500: raise ValueError('Quantité comprise entre 1 et 500.')
@@ -69,7 +68,6 @@ def clean_avis(raw,scope,check_dossier,lookup_article):
             article=lookup_article(d,client,esi)
             if not article: raise ValueError('Article indisponible dans ce dossier et pour ce client.')
             seen.add(esi)
-            p=clean(article.get('projet')) or p
             item={k:clean(article.get(k)) for k in ('reference','description',*NUMBERS,'volume_m3','surface_m2')}
             item.update(esi_id=esi,esi_ids=[esi])
         else:
