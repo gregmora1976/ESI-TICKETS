@@ -304,6 +304,22 @@ html body.articles-page{height:auto}
  #articleModalBackdrop.article-only #cardScroll{flex:auto}
 }
 
+#articleModalBackdrop.container-card #articleModalBody .pack-trail{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#4f6271;grid-column:1/-1}
+#articleModalBackdrop.container-card #articleModalBody .pack-trail button{padding:0!important;font-size:12px}
+#articleModalBackdrop.container-card #articleModalBody .pack-group>.row:first-child{background:#edf4f9}
+#articleModalBackdrop.container-card #articleModalBody .pack-child{margin-left:25px;border-left:2px solid #d5e4ef}
+#articleModalBackdrop.container-card #articleModalBody .row .push{min-width:120px;flex:1}
+#articleModalBackdrop.container-card #articleModalBody .row small{overflow-wrap:anywhere}
+#articleModalBackdrop.container-card #articleModalBody .state{max-width:38%;overflow-wrap:anywhere;white-space:normal}
+#articleModalBackdrop.container-card #articleModalBody .strip div{min-width:0}
+#articleModalBackdrop.container-card #articleModalBody a.link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600}
+@media(min-width:1050px){
+ #articleModalBackdrop.container-card.card-full #articleModalBody .pack-trail+*{grid-column:1/-1}
+}
+@media(max-width:590px){
+ #articleModalBackdrop.container-card #articleModalBody .pack-child{margin-left:10px}
+ #articleModalBackdrop.container-card #articleModalBody .row{padding:10px;gap:6px}
+}
 </style>
 </head>
 <body class="articles-page"><div id="inventory-header"><header class="g-header">
@@ -1036,7 +1052,7 @@ const identityBackdrop=document.getElementById('articleModalBackdrop');
 const identityRoot=document.getElementById('articleModalBody');
 function resetIdentity(){
   identityTab=0;
-  identityBackdrop.classList.remove('article-only','card-full');
+  identityBackdrop.classList.remove('article-only','card-full','container-card');
 }
 function changeIdentityTab(index){
   identityTab=index;
@@ -1061,8 +1077,8 @@ new MutationObserver(()=>{
   }
 }).observe(identityRoot,{childList:true,subtree:true});
 
-function identitySequence(){
-  return currentRows.filter((a,i)=>articleType(a)==='ARTICLE'&&body.children[i]&&!body.children[i].hidden).map(a=>String(a.esi_id));
+function identitySequence(type=articleType(articleDetailState.detail?.article)){
+  return currentRows.filter((a,i)=>articleType(a)===type&&body.children[i]&&!body.children[i].hidden).map(a=>String(a.esi_id));
 }
 identityRoot.addEventListener('click',e=>{
   if(!identityBackdrop.classList.contains('article-only'))return;
@@ -1081,12 +1097,92 @@ identityRoot.addEventListener('click',e=>{
     document.getElementById('articleGalleryInput')?.click();
   }
 });
+// Les articles liés à un Pre-packing figurent aussi dans la liste du Packing.
+function containerContents(d,packing){
+  const key=s=>String(s||'').trim().toUpperCase();
+  const unique=list=>{
+    const seen=new Set();
+    return (Array.isArray(list)?list:[]).filter(x=>{
+      if(!x)return false;
+      const id=key(x.esi_id);
+      if(!id)return true;
+      if(seen.has(id))return false;
+      seen.add(id);return true;
+    });
+  };
+  const groups=unique(packing?d.packing_prepackings:[]).map(item=>({item,members:[]}));
+  const refs=new Map();
+  for(const g of groups){
+    const ref=key(g.item.reference);
+    if(ref)refs.set(ref,refs.has(ref)?null:g);
+  }
+  const direct=[],unresolved=[];
+  const articles=unique(packing?d.packing_articles:d.prepacking_articles);
+  for(const item of articles){
+    const ref=key(item.dernier_colis);
+    if(packing&&!Object.hasOwn(item,'dernier_colis'))unresolved.push(item);
+    else if(!packing||!ref||ref==='-')direct.push(item);
+    else if(refs.get(ref))refs.get(ref).members.push(item);
+    else unresolved.push(item);
+  }
+  return {groups,direct,unresolved,total:articles.length};
+}
+function containerScreens(d,parts,summary,report,ui){
+  const {block,row,ico,kind,ref,packing}=ui;
+  const a=d.article, parent=d.linked_packing;
+  const {groups,direct,unresolved,total}=containerContents(d,packing);
+  const count=(n,label)=>n+' '+label+(n>1?'s':'');
+  const label=count(total,'article')+(packing?' · '+count(groups.length,'Pre-packing'):'');
+  const visit=(item,title)=>item?.esi_id?'<button class="link" data-related-esi="'+esc(item.esi_id)+'">'+title+ico('next')+'</button>':'';
+  const line=(name,caption,action='',extra='')=>'<div class="row '+extra+'">'+ico('box')+'<div class="push"><b>'+esc(name)+'</b><small>'+esc(caption)+'</small></div>'+action+'</div>';
+  const parentRef=parent?.reference||a.ref_caisse_affichee||a.ref_caisse;
+  const parentRow=packing?'':parent?.esi_id?
+    line(parentRef||parent.esi_id,['Packing parent',parent.description].filter(Boolean).join(' · '),visit(parent,'Ouvrir le Packing')):
+    parentRef&&parentRef!=='-'?line(parentRef,'Packing parent à vérifier'):line('Aucun Packing associé','Pre-packing indépendant');
+  const trail='<div class="pack-trail">'+(!packing&&parent?visit(parent,'Packing '+(parentRef||parent.esi_id)):'')+'<b>'+kind+' · '+esc(ref)+'</b></div>';
+  const preview=row('box',label,packing?count(direct.length,'article')+' en liaison directe'+(unresolved.length?' · '+unresolved.length+' à vérifier':''):'Articles contenus',1,'Voir le contenu');
+  const location=row('pin',a.lieu_stockage||'Emplacement à préciser','Stockage actuel',2,'Logistique');
+  const overview=block('box',packing?'Contenu et stockage':'Contenu et rattachement',parentRow+preview+location);
+  const follow=packing?block('file','Fiche de Packing',row('file',ref,d.fiche_caisse?'Fiche de fabrication':'Documents et historique',3,'Consulter')):
+    block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter'));
+  function member(item,nested=false,unknown=false){
+    const known=currentRows.find(x=>x.esi_id&&x.esi_id===item.esi_id);
+    const weight=item.poids_kg??known?.poids_kg;
+    const caption=[item.esi_id,item.reference,unknown?(item.dernier_colis?'Pre-packing '+item.dernier_colis:'Rattachement non renseigné'):''].filter(Boolean).join(' · ');
+    return line(item.description||item.reference||item.esi_id||'Article',caption,
+      (weight!=null&&weight!==''?'<small>'+esc(weight)+' kg</small>':'')+visit(item,'Fiche'),nested?'pack-child':'');
+  }
+  let contents='';
+  if(groups.length)contents+=block('box','Pre-packings contenus',groups.map(({item,members})=>
+    '<div class="pack-group">'+line([item.reference,item.description].filter(Boolean).join(' · ')||'Pre-packing',
+      [item.esi_id,count(members.length,'article')].filter(Boolean).join(' · '),visit(item,'Ouvrir le Pre-packing'))+
+    members.map(m=>member(m,true)).join('')+'</div>').join(''),count(groups.length,'Pre-packing'));
+  if(direct.length)contents+=block('box',packing?'Articles directement dans le Packing':'Articles contenus',direct.map(m=>member(m)).join(''),count(direct.length,'article'));
+  if(unresolved.length)contents+=block('box','Rattachements à vérifier',unresolved.map(m=>member(m,false,true)).join(''));
+  if(!contents)contents=block('box','Contenu',line('Aucun contenu associé',packing?'Aucun article ni Pre-packing lié.':'Aucun article lié.'));
+  if(!packing&&parentRow)contents+=block('box','Rattachement',parentRow);
+  const details=[
+    a.description&&line('Description',a.description),
+    a.transporteur_ref&&line('Réf. transporteur / BL',a.transporteur_ref)
+  ].filter(Boolean).join('');
+  const history=packing?'<a class="link" href="/packing/historique?source=articles&amp;esi_id='+encodeURIComponent(a.esi_id||articleDetailState.esi)+'">Historique Packing '+ico('next')+'</a>':'';
+  const documents=parts.constats+parts.documents+(packing?block('clock','Historique du Packing',line('Mouvements et contenu',label,history)):'');
+  return [trail+summary+overview+follow+parts.composition,trail+contents,
+    trail+parts.logistics+(details?block('file','Informations complémentaires',details):'')+block('box','Liaisons logistiques',parentRow+preview)+'<div id="cardLinks"></div>'+parts.moves,
+    trail+documents];
+}
+
 function identityCard(d,editing,parts){
   const a=d.article||{},esi=String(a.esi_id||articleDetailState.esi),ico=identityIcon;
   const field=(k,v)=>'<div><small>'+k+'</small><b>'+esc(valueText(v))+'</b></div>';
   const block=(icon,title,body,hint='')=>'<section class="ic-section"><div class="heading">'+ico(icon)+title+'<small>'+hint+'</small></div>'+body+'</section>';
   const row=(icon,title,sub,tab,label)=>'<div class="row">'+ico(icon)+'<div class="push"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div><button class="link" data-tab="'+tab+'">'+label+ico('next')+'</button></div>';
-  const seq=identitySequence(),at=seq.indexOf(esi);
+  const type=articleType(a),packing=type==='PACKING',container=type!=='ARTICLE';
+  const kind=packing?'Packing':container?'Pre-packing':'Article';
+  const ref=a.reference_affichee||a.reference||esi;
+  const containerType=(packing?d.fiche_caisse?.type_caisse:prePackingTypeLabel(a.type_colis))||a.description;
+  const title=container?[ref,containerType!==ref?containerType:''].filter(Boolean).join(' · '):a.description||a.reference||esi;
+  const seq=identitySequence(type),at=seq.indexOf(esi);
   const photo=articlePhotoUrl(a);
   const number=x=>x==null||x===''?'—':Number.isFinite(Number(x))?Number(x).toLocaleString('fr-FR',{maximumFractionDigits:6}):String(x);
   const measures=[a.longueur_cm,a.largeur_cm,a.hauteur_cm];
@@ -1097,34 +1193,34 @@ function identityCard(d,editing,parts){
   const metric=(label,n,u)=>'<div><small>'+label+'</small><strong>'+esc(n)+'</strong> <em>'+u+'</em></div>';
   const summary=editing?parts.identification+parts.dimensions:
     block('file','Identification','<div class="lead"><button id="cardPhoto" class="photo">'+
-      (photo?'<img src="'+esc(photo)+'" alt="Photo de l’article">':ico('camera')+'<small>Aucune photo</small>')+
+      (photo?'<img src="'+esc(photo)+'" alt="'+(container?'Photo du '+kind:'Photo de l’article')+'">':ico('camera')+'<small>Aucune photo</small>')+
       '<span>'+(photo?'Remplacer la photo':'+ Ajouter une photo')+'</span></button><div class="gridcard">'+
       field('Client',a.client)+field('N° dossier',dossierAuto(a))+field('Projet / exposition',a.projet)+field('Chargé de projet',a.charge_projet)+
-      field('Référence',a.reference_affichee||a.reference)+field('N° inventaire',a.oeuvre_inventaire)+
+      (container?field('N° '+kind,ref)+field('Type de '+kind,containerType):field('Référence',a.reference_affichee||a.reference)+field('N° inventaire',a.oeuvre_inventaire))+
       (a.partie_label?field('Partie',a.partie_label):'')+(a.parent_esi?field('Article principal',a.parent_esi):'')+
       (a.article_en_plusieurs_parties==='Oui'?field('Composition','Article en plusieurs parties'):'')+'</div></div>')+
     block('ruler','Dimensions et poids','<div class="metrics">'+metric('L × l × H',dims,'cm')+metric('Poids',number(a.poids_kg),'kg')+
-      metric('Volume',number(volume??a.volume_m3),'m³')+metric('Emprise au sol',number(area??a.surface_m2),'m²')+'</div>','Par unité');
+      metric('Volume',number(volume??a.volume_m3),'m³')+metric('Emprise au sol',number(area??a.surface_m2),'m²')+'</div>',packing?'Dimensions extérieures':container?'Avec protection':'Par unité');
   const report=Array.isArray(d.constats)?d.constats.length?d.constats.length+' constat(s) · '+d.constats.filter(c=>c.statut==='Terminé').length+' terminé(s)':'Aucun constat enregistré':'Historique indisponible';
   const logistics=block('pin','Stockage et conditionnement',
     row('pin',a.lieu_stockage||'Emplacement à préciser','Stockage actuel',2,'Logistique')+
     row('box',a.dernier_colis?'Pre-packing '+a.dernier_colis:a.ref_caisse_affichee||a.ref_caisse||'Aucun conditionnement lié',prePackingTypeLabel(a.type_colis)||'Conditionnement',2,'Détails'));
   const detailRefs=editing?'':block('file','Références','<div class="gridcard">'+field('Réf. Packing',a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a)))+field('Réf. transporteur',a.transporteur_ref)+'</div>');
-  const tabs=['Synthèse','Œuvre et douane','Logistique','Constats et documents'];
-  const screens=[summary+logistics+block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter'))+parts.composition,
+  const tabs=['Synthèse',container?'Contenu':'Œuvre et douane','Logistique',packing?'Documents':'Constats et documents'];
+  const screens=container?containerScreens(d,parts,summary,report,{block,row,ico,kind,ref,packing}):[summary+logistics+block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter'))+parts.composition,
     parts.work,parts.logistics+detailRefs+parts.links+'<div id="cardLinks"></div>'+parts.sources+parts.moves,parts.constats+parts.documents];
   const status=String(a.statut_logistique||'').trim();
-  return `<header><span class="mark">${ico('box')}</span><div class="push"><h2>Carte d’identité · ${esc(esi)}</h2><small>Base Articles &nbsp; / &nbsp; Article</small></div>
+  return `<header><span class="mark">${ico('box')}</span><div class="push"><h2>Carte d’identité · ${esc(esi)}</h2><small>Base Articles &nbsp; / &nbsp; ${kind}</small></div>
     <button id="cardFull" aria-label="Plein écran / panneau" aria-pressed="${identityBackdrop.classList.contains('card-full')}" title="Plein écran / panneau">${ico('expand')}</button>
     <button id="cardClose" aria-label="Fermer">${ico('close')}</button></header>
-    <div class="strip"><div><h3>${esc(a.description||a.reference||esi)}</h3><p>${[a.client,dossierAuto(a),a.projet].filter(x=>x&&x!=='-').map(esc).join(' &nbsp; · &nbsp; ')}</p></div>
+    <div class="strip"><div><h3>${esc(title)}</h3><p>${[a.client,dossierAuto(a),a.projet].filter(x=>x&&x!=='-').map(esc).join(' &nbsp; · &nbsp; ')}</p></div>
     <span class="state ${/^(en stock|stocké)$/i.test(status)?'':'neutral'}">${esc(status||'Statut à préciser')}</span></div>
     <nav aria-label="Sections de la fiche">${tabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===identityTab)+'">'+t+'</button>').join('')}</nav>
     <div id="cardScroll">${screens.map((s,i)=>'<div class="cardSheet" data-panel="'+i+'" '+(i===identityTab?'':'hidden')+'>'+s+'</div>').join('')}
     <div class="meta">Créé le ${esc(fmtDate(a.created_at))} · Mis à jour le ${esc(fmtDate(a.updated_at))}</div></div>
     <footer class="article-hero-actions">${editing?
       '<span class="push note">Modification en cours</span><button id="articleCancelEditBtn">Annuler</button><button class="primary" id="articleSaveEditBtn">'+ico('check')+'Enregistrer</button>':
-      '<button data-step="-1" aria-label="Article précédent" '+(at<=0?'disabled':'')+'>'+ico('prev')+'</button><span class="sub">'+(at<0?'Hors liste':(at+1)+' / '+seq.length)+'</span><button data-step="1" aria-label="Article suivant" '+(at<0||at===seq.length-1?'disabled':'')+'>'+ico('next')+'</button><span class="push"></span><button class="primary" id="articleEditBtn">'+ico('edit')+'Modifier</button>'}</footer>`;
+      '<button data-step="-1" aria-label="'+kind+' précédent" '+(at<=0?'disabled':'')+'>'+ico('prev')+'</button><span class="sub">'+(at<0?'Hors liste':(at+1)+' / '+seq.length)+'</span><button data-step="1" aria-label="'+kind+' suivant" '+(at<0||at===seq.length-1?'disabled':'')+'>'+ico('next')+'</button><span class="push"></span><button class="primary" id="articleEditBtn">'+ico('edit')+'Modifier</button>'}</footer>`;
 }
 
 function renderArticleDetail(d,editing=false){
@@ -1134,18 +1230,11 @@ function renderArticleDetail(d,editing=false){
   document.getElementById('articleModalSub').textContent=`${a.esi_id||esi} • ${isPacking?'Fiche Packing et suivi logistique':(isPrePacking?'Fiche Pre-Packing et suivi logistique':'Fiche détaillée et historique')}`;
   const heroTitle=valueText(a.reference_affichee||a.reference)!=='-'?(a.reference_affichee||a.reference):(valueText(a.description)!=='-'?a.description:a.esi_id||esi);
   const heroDesc=valueText(a.description)!=='-'&&a.description!==heroTitle?a.description:'';
-  identityBackdrop.classList.toggle('article-only',!isContainer);
-  if(isContainer)resetIdentity();
+  identityBackdrop.classList.add('article-only');
+  identityBackdrop.classList.toggle('container-card',isContainer);
   const parts={};
-  // Keep the original continuous layout for both container types.
-  function capture(key){
-    if(!isContainer){parts[key]=html;html=''}
-  }
-  let html=!isContainer?'':`<div class="article-hero">
-    <div><div class="article-hero-kicker">${esc(typeLabel)} • ${esc(a.esi_id||esi)}</div><div class="article-hero-title">${esc(heroTitle)}</div>${heroDesc?`<div class="article-hero-desc">${esc(heroDesc)}</div>`:''}</div>
-    <div class="article-hero-right"><div class="article-hero-badges"><span class="article-hero-badge type-main">${esc(typeLabel)}</span><span class="article-hero-badge">Dossier ${esc(valueText(dossier))}</span><span class="article-hero-badge">${esc(valueText(a.statut_logistique||typeLabel))}</span></div><div class="article-hero-actions">${!editing&&isPacking?`<a class="btn hero-action secondary" target="_blank" rel="noopener" href="/api/articles/${encodeURIComponent(a.esi_id||esi)}/etiquette">Imprimer étiquette</a> <a class="btn hero-action secondary" href="/packing/historique?source=articles&esi_id=${encodeURIComponent(a.esi_id||esi)}">Historique Packing</a>`:''}${editing?`<button class="btn hero-action secondary" type="button" id="articleCancelEditBtn">Annuler</button><button class="btn hero-action" type="button" id="articleSaveEditBtn">Enregistrer</button>`:`<button class="btn hero-action" type="button" id="articleEditBtn">Modifier</button>`}</div></div>
-  </div>`;
-
+  let html='';
+  function capture(key){parts[key]=html;html=''}
   html+=`<div class="identity-section"><div class="identity-section-title">Identification <span class="identity-section-sub">Référentiel ${isContainer?'Pre-Packing':'Article'} ESI TICKETS</span></div><div class="identity-layout"><div class="identity-fields">
     ${identityField('N° ESI',a.esi_id,'article-readonly')}
     ${a.partie_label?identityField('Partie',a.partie_label,'article-readonly'):''}
@@ -1247,7 +1336,7 @@ function renderArticleDetail(d,editing=false){
     html+=`<div class="identity-section constat-history"><div class="constat-history-head"><div class="identity-section-title">Historique des constats ${d.constats!=null?`<span class="constat-count">${done} terminé${done>1?'s':''} / ${history.length}</span>`:''}</div><a class="btn primary constat-action" href="${esc(createUrl)}">+ Nouveau constat</a></div><div class="constat-history-list">${d.constats==null?'<div class="article-empty">Historique indisponible.</div>':history.length?history.map(c=>{const dt=new Date(c.date);const date=c.date&&!Number.isNaN(dt.getTime())?dt.toLocaleDateString('fr-FR'):'—';const finished=c.statut==='Terminé';return `<div class="constat-history-row ${finished?'is-done':''}"><div class="constat-history-main"><div class="constat-history-name">${esc(c.titre||'Constat photographique')}</div><div class="constat-history-meta">${esc(date)}${c.indirect?' · Constat du Pre-Packing':''}</div></div><span class="constat-status ${finished?'is-done':''}">${esc(c.statut||'')}</span>${c.url?`<a class="btn constat-open" href="${esc(c.url)}">Consulter <span aria-hidden="true">›</span></a>`:''}</div>`}).join(''):'<div class="article-empty">Aucun constat enregistré pour cet élément.</div>'}</div></div>`;
   }
   capture('constats');
-  html+=relationSectionHtml(d,a,type);
+  if(!isContainer)html+=relationSectionHtml(d,a,type);
 
   capture('links');
   if(d.fiche_caisse){const x=d.fiche_caisse;html+=`<div class="identity-section"><div class="identity-section-title">Fiche de Packing liée <span class="identity-section-sub">Synchronisation automatique</span></div><div class="linked-grid">${linkedCard('Ticket Packing',x.ticket_id)}${linkedCard('Référence Packing',packingReferenceDisplay(x.reference,a.dossier))}${linkedCard('Statut ticket',x.status)}${linkedCard('Type de Packing',x.type_caisse)}${linkedCard('Dimensions extérieures',x.dimensions_ext)}${linkedCard('Poids',x.poids)}${linkedCard('Date mise à disposition',x.date_mise_dispo)}${linkedCard('Chargé de projet',x.charge_projet)}${linkedCard('Prêteur',x.preteur)}${linkedCard('Projet / exposition',x.projet)}${linkedCard('Localisation',x.localisation)}${linkedCard('Réceptionnée',x.receptionnee?'Oui':'Non')}${linkedCard('Réceptionnée le',fmtDate(x.receptionnee_le))}${linkedCard('BL fournisseur',x.bl_numero)}${linkedCard('Date BL',x.bl_date)}</div></div>`}
@@ -1267,12 +1356,9 @@ function renderArticleDetail(d,editing=false){
   }else html+=`<div class="article-empty">Aucun mouvement enregistré pour ce ${isPacking?'Packing':(isPrePacking?'Pre-Packing':'Article')}.</div>`;
   html+=`</div>`;
   capture('moves');
-  html+=`</div><div class="article-meta"><span>Créé le : ${esc(fmtDate(a.created_at))}</span><span>Dernière mise à jour : ${esc(fmtDate(a.updated_at))}</span></div>`;
-  content.innerHTML=isContainer?html:identityCard(d,editing,parts);
-  if(!isContainer){
-    content.querySelector('#cardScroll').scrollTop=0;
-    content.querySelector('nav [aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
-  }
+  content.innerHTML=identityCard(d,editing,parts);
+  content.querySelector('#cardScroll').scrollTop=0;
+  content.querySelector('nav [aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
 
   const editBtn=document.getElementById('articleEditBtn'),cancelBtn=document.getElementById('articleCancelEditBtn'),saveEditBtn=document.getElementById('articleSaveEditBtn');
   if(editBtn)editBtn.onclick=()=>{resetArticlePhotoDraft();setArticleEditing(true);renderArticleDetail(articleDetailState.detail,true)};
@@ -1280,7 +1366,7 @@ function renderArticleDetail(d,editing=false){
   if(saveEditBtn)saveEditBtn.onclick=saveArticleDetailEdits;
   if(editing){setupArticlePhotoEditor(a);setupArticleMetricAutocalc();setupArticleDossierAutofill();}
   if(!isContainer)setupArticleColisEditor(a,dossier,editing);
-  content.querySelectorAll('[data-related-esi]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();const related=link.dataset.relatedEsi;if(related)openArticleDetail(related)}));
+  content.querySelectorAll('[data-related-esi]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();const related=link.dataset.relatedEsi;if(related)openArticleDetail(related,isContainer)}));
 }
 async function saveArticleDetailEdits(){
   if(articleSaving)return;
