@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import os
 import re
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -152,18 +152,85 @@ def register_litiges(app, db):
             abort(400)
         try:
             rows = db("GET", table, urlencode({"select":"id_import,objet,date_reception,declarant_nom,references_suggerees,categories_suggerees,litige_id",
-                "litige_id":"is.null","order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&order=created_at.desc&limit=100") or []
+                "litige_id":"is.null","supprime_at":"is.null","order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible. Vérifier la migration SQL.", 503
-        return render_template("esi_litiges.html", mails=rows[:50], cases=dossiers, page=page, more=len(rows)>50), 200, {"Cache-Control":"private, no-store"}
+        return render_template("esi_litiges.html", mails=rows[:50], cases=dossiers, page=page, more=len(rows)>50, csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
+
+    def trash_target(kind, ident):
+        if kind == "mail" and HEX.fullmatch(ident):
+            return table, "id_import=eq."+ident+"&litige_id=is.null"
+        if kind == "litige":
+            try:
+                return cases, "id=eq."+str(UUID(ident))
+            except ValueError:
+                pass
+        abort(404)
+
+    @app.get("/litiges/corbeille")
+    def qualite_trash():
+        admin()
+        try:
+            page=max(1,min(100000,int(request.args.get("page","1"))))
+        except ValueError:
+            abort(400)
+        filters={"supprime_at":"not.is.null","order":"supprime_at.desc","limit":51,"offset":(page-1)*50}
+        try:
+            mails=db("GET",table,urlencode({**filters,"select":"id_import,objet,date_reception,supprime_at","litige_id":"is.null","order":"supprime_at.desc,id_import.asc"})) or []
+            dossiers=db("GET",cases,urlencode({**filters,"select":"id,numero,titre,dossier,supprime_at","order":"supprime_at.desc,id.asc"})) or []
+        except Exception:
+            return "Corbeille indisponible.",503
+        return render_template("esi_litiges.html", trash=True, mails=mails[:50], cases=dossiers[:50], page=page,
+                               more=len(mails)>50 or len(dossiers)>50, csrf=session.get("esi_csrf","")),200,{"Cache-Control":"private, no-store"}
+
+    @app.get("/litiges/supprimer/<kind>/<ident>")
+    def qualite_confirm_delete(kind,ident):
+        admin()
+        target,query=trash_target(kind,ident)
+        select="objet" if kind=="mail" else "titre,numero"
+        try:
+            rows=db("GET",target,query+"&supprime_at=is.null&select="+select+"&limit=1") or []
+        except Exception:
+            return "Service qualité indisponible.",503
+        if not rows:
+            abort(404)
+        title=rows[0]["objet"] if kind=="mail" else "LIT-"+str(rows[0]["numero"])+" · "+rows[0]["titre"]
+        return render_template("esi_litiges.html", confirm_delete=True, kind=kind, ident=ident, title=title,
+                               csrf=session.get("esi_csrf","")),200,{"Cache-Control":"private, no-store"}
+
+    @app.post("/litiges/supprimer/<kind>/<ident>")
+    def qualite_delete(kind,ident):
+        user=admin(True)
+        target,query=trash_target(kind,ident)
+        try:
+            updated=db("PATCH",target,query+"&supprime_at=is.null",
+                       {"supprime_at":datetime.now(timezone.utc).isoformat(),"supprime_par":str(user["id"])},prefer="return=representation")
+        except Exception:
+            return "Suppression indisponible.",503
+        if not updated:
+            abort(404)
+        return redirect("/litiges",code=303)
+
+    @app.post("/litiges/restaurer/<kind>/<ident>")
+    def qualite_restore(kind,ident):
+        admin(True)
+        target,query=trash_target(kind,ident)
+        try:
+            updated=db("PATCH",target,query+"&supprime_at=not.is.null",
+                       {"supprime_at":None,"supprime_par":None},prefer="return=representation")
+        except Exception:
+            return "Restauration indisponible.",503
+        if not updated:
+            abort(404)
+        return redirect("/litiges/corbeille",code=303)
 
     @app.get("/litiges/dossier/<uuid:case_id>")
     def qualite_case(case_id):
         admin()
         try:
-            rows = db("GET", cases, "id=eq."+str(case_id)+"&limit=1") or []
-            mails = db("GET", table, "select=id_import,objet,date_reception,declarant_nom&litige_id=eq."+str(case_id)+"&order=created_at.asc&limit=500") or []
+            rows = db("GET", cases, "id=eq."+str(case_id)+"&supprime_at=is.null&limit=1") or []
+            mails = db("GET", table, "select=id_import,objet,date_reception,declarant_nom&litige_id=eq."+str(case_id)+"&supprime_at=is.null&order=created_at.asc&limit=500") or []
         except Exception:
             return "Service qualité indisponible.", 503
         if not rows:
@@ -178,7 +245,7 @@ def register_litiges(app, db):
         if status not in STATUSES:
             abort(400)
         try:
-            updated = db("PATCH", cases, "id=eq."+str(case_id), {"statut":status}, prefer="return=representation")
+            updated = db("PATCH", cases, "id=eq."+str(case_id)+"&supprime_at=is.null", {"statut":status}, prefer="return=representation")
         except Exception:
             return "Modification indisponible.", 503
         if not updated:
@@ -200,7 +267,7 @@ def register_litiges(app, db):
         except ValueError:
             abort(400)
         try:
-            updated=db("PATCH",cases,"id=eq."+str(case_id),details,prefer="return=representation")
+            updated=db("PATCH",cases,"id=eq."+str(case_id)+"&supprime_at=is.null",details,prefer="return=representation")
         except Exception:
             return "Modification indisponible.",503
         if not updated:
@@ -213,13 +280,20 @@ def register_litiges(app, db):
         if not HEX.fullmatch(mail_id):
             abort(404)
         try:
-            rows = db("GET", table, "id_import=eq."+mail_id+"&limit=1") or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&order=created_at.desc&limit=100") or []
+            rows = db("GET", table, "id_import=eq."+mail_id+"&supprime_at=is.null&limit=1") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&supprime_at=is.null&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible.", 503
         if not rows:
             abort(404)
         mail=rows[0]
+        if mail.get("litige_id"):
+            try:
+                linked=db("GET",cases,"select=id&id=eq."+str(UUID(mail["litige_id"]))+"&supprime_at=is.null&limit=1") or []
+            except Exception:
+                return "Service qualité indisponible.",503
+            if not linked:
+                abort(404)
         prefill=suggest_mail(mail)
         refs=(mail.get("references_suggerees") or {}).get("dossiers",[])
         dossier=request.args.get("dossier",refs[0] if len(refs)==1 else "").strip()
