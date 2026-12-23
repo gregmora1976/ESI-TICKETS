@@ -216,6 +216,94 @@ html body.articles-page{height:auto}
 #inventory[data-view=general] tr>:is(:nth-child(5),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(15),:nth-child(16)){display:none!important}
 #inventory[data-view=logistics] tr>:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(16)){display:none!important}
 #inventory[data-view=reports] tr>:is(:nth-child(3),:nth-child(5),:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(15)){display:none!important}
+ #articleModalBackdrop.article-only #articleModalBody button{font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+ #articleModalBackdrop.article-only #articleModalBody svg{width:17px;height:17px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;margin:0;flex-shrink:0}
+ #articleModalBackdrop.article-only #articleModalBody header,#articleModalBackdrop.article-only #articleModalBody .strip,#articleModalBackdrop.article-only #articleModalBody nav,#articleModalBackdrop.article-only #articleModalBody footer,#articleModalBackdrop.article-only #articleModalBody .row,#articleModalBackdrop.article-only #articleModalBody .heading{display:flex;align-items:center;gap:10px}
+ #articleModalBackdrop.article-only #articleModalBody header{background:#172e43;color:white;padding:16px 21px}
+ #articleModalBackdrop.article-only #articleModalBody header button{background:transparent;color:white;border:1px solid #ffffff47;padding:8px}
+ #articleModalBackdrop.article-only #articleModalBody header button:hover{background:#ffffff24}
+ #articleModalBackdrop.article-only #articleModalBody header small{color:#c6d9e8}
+ #articleModalBackdrop.article-only #articleModalBody header h2{font-size:19px;letter-spacing:-.3px}
+ #articleModalBackdrop.article-only #articleModalBody .mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff30;background:#ffffff0e;border-radius:7px}
+ #articleModalBackdrop.article-only #articleModalBody .mark svg{width:22px;height:22px}
+ #articleModalBackdrop.article-only #articleModalBody .strip{padding:16px 22px 10px;background:white;justify-content:space-between}
+ #articleModalBackdrop.article-only #articleModalBody h3{margin:0;font-size:21px;letter-spacing:-.5px;overflow-wrap:anywhere}
+ #articleModalBackdrop.article-only #articleModalBody .strip p{color:#566a79;font-size:13px;margin-top:3px}
+ #articleModalBackdrop.article-only #articleModalBody .state{font-size:12px;border-radius:5px;padding:5px 9px;background:#e2f5eb;color:#126743;font-weight:bold;white-space:nowrap}
+ #articleModalBackdrop.article-only #articleModalBody nav{background:white;border-bottom:1px solid #dce3e9;gap:22px;overflow-x:auto;padding:0 22px;flex-shrink:0}
+ #articleModalBackdrop.article-only #articleModalBody nav button{border:0;border-bottom:3px solid transparent;color:#536778;border-radius:0;padding:13px 0;white-space:nowrap}
+ #articleModalBackdrop.article-only #articleModalBody nav button[aria-pressed=true]{color:#075e8a;border-color:#075e8a}
+ #articleModalBackdrop.article-only #articleModalBody #cardScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+ #articleModalBackdrop.article-only #articleModalBody .cardSheet{padding:16px 20px;display:grid;gap:13px;max-width:1180px;margin:auto}
+ #articleModalBackdrop.article-only #articleModalBody section{background:white;border:1px solid #dce3e9;border-radius:8px;overflow:hidden;min-width:0}
+ #articleModalBackdrop.article-only #articleModalBody .heading{padding:11px 15px;border-bottom:1px solid #e6ebef;font-weight:bold;font-size:14px}
+ #articleModalBackdrop.article-only #articleModalBody .heading svg,#articleModalBackdrop.article-only #articleModalBody .row svg{color:#44687d}
+ #articleModalBackdrop.article-only #articleModalBody .heading small{font-weight:400;margin-left:auto}
+ #articleModalBackdrop.article-only #articleModalBody .gridcard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 18px;padding:15px}
+ #articleModalBackdrop.article-only #articleModalBody .gridcard small,#articleModalBackdrop.article-only #articleModalBody .metrics small{display:block;color:#576c7c;margin-bottom:3px;font-size:12px}
+ #articleModalBackdrop.article-only #articleModalBody .gridcard b,#articleModalBackdrop.article-only #articleModalBody .row b{overflow-wrap:anywhere;font-size:13.5px}
+ #articleModalBackdrop.article-only #articleModalBody .gridcard input{width:100%;padding:8px;font-size:14px}
+ #articleModalBackdrop.article-only #articleModalBody .lead{display:grid;grid-template-columns:165px 1fr;align-items:stretch}
+ #articleModalBackdrop.article-only #articleModalBody .photo{margin:15px 0 15px 15px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px dashed #bbccd8;background:#f6f9fb;color:#466379;border-radius:6px;min-height:140px;padding:7px;cursor:pointer}
+ #articleModalBackdrop.article-only #articleModalBody .photo svg{width:31px;height:31px;stroke-width:1.25}
+ #articleModalBackdrop.article-only #articleModalBody .photo img{width:100%;max-height:175px;object-fit:contain}
+ #articleModalBackdrop.article-only #articleModalBody .photo span{font-size:12px;color:#075e8a;font-weight:bold}
+ #articleModalBackdrop.article-only #articleModalBody .metrics{display:grid;grid-template-columns:2fr repeat(3,1fr);padding:17px 0}
+ #articleModalBackdrop.article-only #articleModalBody .metrics>div{padding:0 16px}
+ #articleModalBackdrop.article-only #articleModalBody .metrics>div+div{border-left:1px solid #e4e9ed}
+ #articleModalBackdrop.article-only #articleModalBody .metrics strong{font-size:17px;letter-spacing:-.4px}
+ #articleModalBackdrop.article-only #articleModalBody .metrics em{font-size:12px;font-style:normal;color:#536778}
+ #articleModalBackdrop.article-only #articleModalBody .row{padding:13px 16px;flex-wrap:wrap}
+ #articleModalBackdrop.article-only #articleModalBody .row+.row{border-top:1px solid #e6ebef}
+ #articleModalBackdrop.article-only #articleModalBody .row small{display:block;margin-top:2px}
+ #articleModalBackdrop.article-only #articleModalBody .link{border:0;color:#075e8a;padding:4px;background:none}
+ #articleModalBackdrop.article-only #articleModalBody .link:hover{text-decoration:underline}
+ #articleModalBackdrop.article-only #articleModalBody footer{background:white;padding:13px 20px}
+ #articleModalBackdrop.article-only #articleModalBody .note{font-size:12px;color:#566a79}
+ #articleModalBackdrop.article-only #articleModalBody .dimfields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+ #articleModalBackdrop.article-only #articleModalBody .dimfields input{width:100%;padding:8px}
+ #articleModalBackdrop.article-only #articleModalBody .meta{font-size:12px;color:#546677;text-align:center}
+@media(min-width:1050px){ #articleModalBackdrop.article-only.card-full #articleModalBody .cardSheet{grid-template-columns:1fr 1fr} #articleModalBackdrop.article-only.card-full #articleModalBody .cardSheet>:first-child,#articleModalBackdrop.article-only.card-full #articleModalBody .meta{grid-column:1/-1}}
+@media(max-width:590px){ #articleModalBackdrop.article-only #articleModalBody header,#articleModalBackdrop.article-only #articleModalBody .strip,#articleModalBackdrop.article-only #articleModalBody .cardSheet,#articleModalBackdrop.article-only #articleModalBody footer{padding:11px} #articleModalBackdrop.article-only #articleModalBody nav{padding:0 11px;gap:15px} #articleModalBackdrop.article-only #articleModalBody .lead{grid-template-columns:1fr} #articleModalBackdrop.article-only #articleModalBody .photo{margin:12px 12px 0;min-height:85px} #articleModalBackdrop.article-only #articleModalBody .mark{display:none} #articleModalBackdrop.article-only #articleModalBody header h2{font-size:16px} #articleModalBackdrop.article-only #articleModalBody .metrics{grid-template-columns:1fr 1fr;row-gap:14px} #articleModalBackdrop.article-only #articleModalBody .metrics strong{font-size:15px} #articleModalBackdrop.article-only #articleModalBody .note{display:none} #articleModalBackdrop.article-only #articleModalBody .dimfields{grid-template-columns:1fr 1fr} #articleModalBackdrop.article-only #articleModalBody h3{font-size:17px} #articleModalBackdrop.article-only #articleModalBody .strip{flex-wrap:wrap} #articleModalBackdrop.article-only #articleModalBody footer{justify-content:flex-end}}
+#articleModalBackdrop.article-only{background:#10263760}
+#articleModalBackdrop.article-only .article-modal{width:min(735px,100%);overflow:hidden}
+#articleModalBackdrop.article-only.card-full .article-modal{width:100%}
+#articleModalBackdrop.article-only .article-modal>.modal-head{display:none!important}
+#articleModalBackdrop.article-only #articleModalBody{height:100%;padding:0;display:flex;flex-direction:column;background:#f3f5f7;color:#172e43;overflow:hidden;font:14px/1.42 Arial,sans-serif}
+#articleModalBackdrop.article-only #articleModalBody :is(h2,h3,p){margin:0}
+#articleModalBackdrop.article-only #articleModalBody .push{margin-right:auto;min-width:0}
+#articleModalBackdrop.article-only #articleModalBody small{font-size:12px}
+#articleModalBackdrop.article-only #articleModalBody button{cursor:pointer;font-weight:600}
+#articleModalBackdrop.article-only #articleModalBody button:disabled{opacity:.42;cursor:default}
+#articleModalBackdrop.article-only #articleModalBody .cardSheet[hidden],#articleModalBackdrop.article-only #cardLinks:empty{display:none!important}
+#articleModalBackdrop.article-only #articleModalBody .identity-section{margin:0;min-width:0}
+#articleModalBackdrop.article-only #articleModalBody .identity-field{background:white!important;border:0!important;padding:4px}
+#articleModalBackdrop.article-only #articleModalBody .identity-field-label{text-transform:none;letter-spacing:0;font:12px Arial;color:#576c7c}
+#articleModalBackdrop.article-only #articleModalBody .identity-section-title{font-size:14px;text-transform:none;letter-spacing:0}
+#articleModalBackdrop.article-only #articleModalBody .identity-section-sub{display:none}
+#articleModalBackdrop.article-only #articleModalBody :is(.ic-section,#esiDissociationPanel){border:1px solid #dce3e9!important;border-radius:8px!important;box-shadow:none!important;background:#fff!important}
+#articleModalBackdrop.article-only #articleModalBody :is(header,nav,footer,.strip){flex-shrink:0;box-shadow:none!important;border-radius:0!important}
+#articleModalBackdrop.article-only #articleModalBody header{background:#172e43!important}
+#articleModalBackdrop.article-only #articleModalBody header button{background:transparent!important;color:white!important;border:1px solid #ffffff47!important;padding:8px!important;border-radius:6px!important}
+#articleModalBackdrop.article-only #articleModalBody :is(nav button,.link){background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;color:#075e8a!important}
+#articleModalBackdrop.article-only #articleModalBody nav button{border-bottom:3px solid transparent!important;padding:13px 0!important;color:#536778!important}
+#articleModalBackdrop.article-only #articleModalBody nav button[aria-pressed=true]{border-bottom-color:#075e8a!important;color:#075e8a!important}
+#articleModalBackdrop.article-only #articleModalBody .photo{background:#f6f9fb!important;border:1px dashed #bbccd8!important;border-radius:6px!important;color:#466379!important}
+#articleModalBackdrop.article-only #articleModalBody footer{border-top:1px solid #dce3e9;background:white!important;justify-content:flex-start;flex-wrap:wrap}
+#articleModalBackdrop.article-only #articleModalBody footer button{background:white!important;color:#172e43!important;padding:9px 12px!important;border-radius:6px!important;border:1px solid #d5dee4!important;box-shadow:none!important}
+#articleModalBackdrop.article-only #articleModalBody footer button.primary{background:#172e43!important;color:white!important}
+#articleModalBackdrop.article-only #articleModalBody footer button:hover{border-color:#075e8a!important}
+#articleModalBackdrop.article-only #articleModalBody .neutral{background:#ecf2f6;color:#41596c}
+#articleModalBackdrop.article-only #articleModalBody .meta{padding:0 12px 14px}
+#articleModalBackdrop.article-only #articleModalBody .strip h3{max-height:12vh;overflow:auto}
+#articleModalBackdrop.article-only #articleModalBody .strip p{overflow-wrap:anywhere;max-height:7vh;overflow:auto}
+#articleModalBackdrop.article-only #articleModalBody .metrics>div{min-width:0;overflow-wrap:anywhere}
+@media(max-height:550px){
+ #articleModalBackdrop.article-only .article-modal{overflow:auto}
+ #articleModalBackdrop.article-only #articleModalBody{height:auto;overflow:visible}
+ #articleModalBackdrop.article-only #cardScroll{flex:auto}
+}
+
 </style>
 </head>
 <body class="articles-page"><div id="inventory-header"><header class="g-header">
@@ -804,7 +892,7 @@ function setupArticleMetricAutocalc(){
 }
 function setupArticleDossierAutofill(){
   const dossier=document.querySelector('[data-article-field="dossier"]');if(!dossier)return;let seq=0;
-  async function fill(){const value=String(dossier.value||'').trim(),mine=++seq;if(!value)return;try{const r=await fetch('/api/dossiers/lookup?dossier='+encodeURIComponent(value),{cache:'no-store'}),d=await apiJson(r);if(!r.ok||mine!==seq||!d.found)return;const fields={client:d.client,charge_projet:d.charge_projet};Object.entries(fields).forEach(([name,val])=>{const el=document.querySelector(`[data-article-field="${name}"]`);if(el&&String(val||'').trim())el.value=val})}catch(e){}}
+  async function fill(){const value=String(dossier.value||'').trim(),mine=++seq;if(!value)return;try{const r=await fetch('/api/dossiers/lookup?dossier='+encodeURIComponent(value),{cache:'no-store'}),d=await apiJson(r);if(!r.ok||mine!==seq||!d.found||(identityBackdrop.classList.contains('article-only')&&(!dossier.isConnected||value!==dossier.value.trim())))return;const fields={client:d.client,charge_projet:d.charge_projet};Object.entries(fields).forEach(([name,val])=>{const el=document.querySelector(`[data-article-field="${name}"]`);if(el&&String(val||'').trim())el.value=val})}catch(e){}}
   dossier.addEventListener('change',fill);dossier.addEventListener('blur',fill);
 }
 function articleTypeEditField(value){
@@ -857,7 +945,7 @@ function resetArticlePhotoDraft(){
 }
 function setArticleEditing(value){articleDetailState.editing=value;window.ESINavigation?.markDirty('article-detail',value);}
 function mayLeaveArticleEdit(){return !articleSaving&&(!articleDetailState.editing||confirm('Des modifications sont en cours. Les abandonner ?'));}
-function closeArticleModal(){if(!document.getElementById('articleModalBackdrop').classList.contains('open')||!mayLeaveArticleEdit())return;articleDetailGeneration++;setArticleEditing(false);window.ESINavigation?.clearParam('esi_id');resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
+function closeArticleModal(){if(!document.getElementById('articleModalBackdrop').classList.contains('open')||!mayLeaveArticleEdit())return;articleDetailGeneration++;resetIdentity();setArticleEditing(false);window.ESINavigation?.clearParam('esi_id');resetArticlePhotoDraft();articleDetailState={esi:'',detail:null,editing:false,photoFile:null,removePhoto:false,previewUrl:''};const b=document.getElementById('articleModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
 function articlePhotoUrl(a){
   const raw=a&&typeof a.raw_json==='object'&&a.raw_json?a.raw_json:{};
   return String(a.photo_url||a.photo||raw.photo_url||raw.photo||raw.image_url||'').trim();
@@ -931,6 +1019,114 @@ async function setupArticleColisEditor(a,dossier,editing){
     }catch(e){select.disabled=true;select.innerHTML='<option value="">Impossible de charger les Pre-Packings</option>'}
   }else{select.disabled=true;select.innerHTML='<option value="">Aucun dossier disponible</option>';if(saveBtn)saveBtn.disabled=true}
 }
+const identityIcons={
+box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+close:'M5 5l14 14M5 19L19 5',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+camera:'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+file:'M5 2h10l4 4v16H5zM14 2v6h5M9 12h6M9 16h6',
+ruler:'M2 14L14 2l8 8-12 12zM6 10l3 3m0-6 2 2m1-5 3 3',
+pin:'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13zM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+check:'M4 12l5 5L20 6',print:'M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM17 11h1',
+next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7'};
+const identityIcon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+identityIcons[k]+'"/></svg>';
+let identityTab=0;
+const identityBackdrop=document.getElementById('articleModalBackdrop');
+const identityRoot=document.getElementById('articleModalBody');
+function resetIdentity(){
+  identityTab=0;
+  identityBackdrop.classList.remove('article-only','card-full');
+}
+function changeIdentityTab(index){
+  identityTab=index;
+  for(const panel of identityRoot.querySelectorAll('[data-panel]'))panel.hidden=Number(panel.dataset.panel)!==index;
+  for(const b of identityRoot.querySelectorAll('nav [data-tab]')){
+    const active=Number(b.dataset.tab)===index;
+    b.setAttribute('aria-pressed',String(active));
+    if(active)b.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  identityRoot.querySelector('#cardScroll').scrollTop=0;
+}
+// Le serveur ajoute ces commandes après le rendu, puis à la trame suivante.
+new MutationObserver(()=>{
+  if(!identityBackdrop.classList.contains('article-only'))return;
+  const panel=identityRoot.querySelector(':scope > #esiDissociationPanel');
+  const target=identityRoot.querySelector('#cardLinks');
+  if(panel&&target)target.appendChild(panel);
+  const label=identityRoot.querySelector('#articlePrintLabelBtn');
+  if(label&&!label.dataset.compact){
+    label.dataset.compact='1';
+    label.innerHTML=identityIcon('print')+'Étiquette';
+  }
+}).observe(identityRoot,{childList:true,subtree:true});
+
+function identitySequence(){
+  return currentRows.filter((a,i)=>articleType(a)==='ARTICLE'&&body.children[i]&&!body.children[i].hidden).map(a=>String(a.esi_id));
+}
+identityRoot.addEventListener('click',e=>{
+  if(!identityBackdrop.classList.contains('article-only'))return;
+  const b=e.target.closest('button');
+  if(!b)return;
+  if(b.dataset.tab!==undefined)changeIdentityTab(Number(b.dataset.tab));
+  if(b.dataset.step){
+    const sequence=identitySequence(),pos=sequence.indexOf(articleDetailState.esi);
+    const next=sequence[pos+Number(b.dataset.step)];
+    if(pos>=0&&next)openArticleDetail(next,true);
+  }
+  if(b.id==='cardClose')closeArticleModal();
+  if(b.id==='cardFull')b.setAttribute('aria-pressed',String(identityBackdrop.classList.toggle('card-full')));
+  if(b.id==='cardPhoto'){
+    document.getElementById('articleEditBtn').click();
+    document.getElementById('articleGalleryInput')?.click();
+  }
+});
+function identityCard(d,editing,parts){
+  const a=d.article||{},esi=String(a.esi_id||articleDetailState.esi),ico=identityIcon;
+  const field=(k,v)=>'<div><small>'+k+'</small><b>'+esc(valueText(v))+'</b></div>';
+  const block=(icon,title,body,hint='')=>'<section class="ic-section"><div class="heading">'+ico(icon)+title+'<small>'+hint+'</small></div>'+body+'</section>';
+  const row=(icon,title,sub,tab,label)=>'<div class="row">'+ico(icon)+'<div class="push"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div><button class="link" data-tab="'+tab+'">'+label+ico('next')+'</button></div>';
+  const seq=identitySequence(),at=seq.indexOf(esi);
+  const photo=articlePhotoUrl(a);
+  const number=x=>x==null||x===''?'—':Number.isFinite(Number(x))?Number(x).toLocaleString('fr-FR',{maximumFractionDigits:6}):String(x);
+  const measures=[a.longueur_cm,a.largeur_cm,a.hauteur_cm];
+  const dims=measures.map(number).join(' × ');
+  const [length,width,height]=measures.map(n=>Number(String(n??'').replace(',','.')));
+  const area=length>0&&width>0?length*width/10000:null;
+  const volume=area&&height>0?area*height/100:null;
+  const metric=(label,n,u)=>'<div><small>'+label+'</small><strong>'+esc(n)+'</strong> <em>'+u+'</em></div>';
+  const summary=editing?parts.identification+parts.dimensions:
+    block('file','Identification','<div class="lead"><button id="cardPhoto" class="photo">'+
+      (photo?'<img src="'+esc(photo)+'" alt="Photo de l’article">':ico('camera')+'<small>Aucune photo</small>')+
+      '<span>'+(photo?'Remplacer la photo':'+ Ajouter une photo')+'</span></button><div class="gridcard">'+
+      field('Client',a.client)+field('N° dossier',dossierAuto(a))+field('Projet / exposition',a.projet)+field('Chargé de projet',a.charge_projet)+
+      field('Référence',a.reference_affichee||a.reference)+field('N° inventaire',a.oeuvre_inventaire)+
+      (a.partie_label?field('Partie',a.partie_label):'')+(a.parent_esi?field('Article principal',a.parent_esi):'')+
+      (a.article_en_plusieurs_parties==='Oui'?field('Composition','Article en plusieurs parties'):'')+'</div></div>')+
+    block('ruler','Dimensions et poids','<div class="metrics">'+metric('L × l × H',dims,'cm')+metric('Poids',number(a.poids_kg),'kg')+
+      metric('Volume',number(volume??a.volume_m3),'m³')+metric('Emprise au sol',number(area??a.surface_m2),'m²')+'</div>','Par unité');
+  const report=Array.isArray(d.constats)?d.constats.length?d.constats.length+' constat(s) · '+d.constats.filter(c=>c.statut==='Terminé').length+' terminé(s)':'Aucun constat enregistré':'Historique indisponible';
+  const logistics=block('pin','Stockage et conditionnement',
+    row('pin',a.lieu_stockage||'Emplacement à préciser','Stockage actuel',2,'Logistique')+
+    row('box',a.dernier_colis?'Pre-packing '+a.dernier_colis:a.ref_caisse_affichee||a.ref_caisse||'Aucun conditionnement lié',prePackingTypeLabel(a.type_colis)||'Conditionnement',2,'Détails'));
+  const detailRefs=editing?'':block('file','Références','<div class="gridcard">'+field('Réf. Packing',a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a)))+field('Réf. transporteur',a.transporteur_ref)+'</div>');
+  const tabs=['Synthèse','Œuvre et douane','Logistique','Constats et documents'];
+  const screens=[summary+logistics+block('clock','Suivi',row('file','Constat d’état',report,3,'Consulter'))+parts.composition,
+    parts.work,parts.logistics+detailRefs+parts.links+'<div id="cardLinks"></div>'+parts.sources+parts.moves,parts.constats+parts.documents];
+  const status=String(a.statut_logistique||'').trim();
+  return `<header><span class="mark">${ico('box')}</span><div class="push"><h2>Carte d’identité · ${esc(esi)}</h2><small>Base Articles &nbsp; / &nbsp; Article</small></div>
+    <button id="cardFull" aria-label="Plein écran / panneau" aria-pressed="${identityBackdrop.classList.contains('card-full')}" title="Plein écran / panneau">${ico('expand')}</button>
+    <button id="cardClose" aria-label="Fermer">${ico('close')}</button></header>
+    <div class="strip"><div><h3>${esc(a.description||a.reference||esi)}</h3><p>${[a.client,dossierAuto(a),a.projet].filter(x=>x&&x!=='-').map(esc).join(' &nbsp; · &nbsp; ')}</p></div>
+    <span class="state ${/^(en stock|stocké)$/i.test(status)?'':'neutral'}">${esc(status||'Statut à préciser')}</span></div>
+    <nav aria-label="Sections de la fiche">${tabs.map((t,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===identityTab)+'">'+t+'</button>').join('')}</nav>
+    <div id="cardScroll">${screens.map((s,i)=>'<div class="cardSheet" data-panel="'+i+'" '+(i===identityTab?'':'hidden')+'>'+s+'</div>').join('')}
+    <div class="meta">Créé le ${esc(fmtDate(a.created_at))} · Mis à jour le ${esc(fmtDate(a.updated_at))}</div></div>
+    <footer class="article-hero-actions">${editing?
+      '<span class="push note">Modification en cours</span><button id="articleCancelEditBtn">Annuler</button><button class="primary" id="articleSaveEditBtn">'+ico('check')+'Enregistrer</button>':
+      '<button data-step="-1" aria-label="Article précédent" '+(at<=0?'disabled':'')+'>'+ico('prev')+'</button><span class="sub">'+(at<0?'Hors liste':(at+1)+' / '+seq.length)+'</span><button data-step="1" aria-label="Article suivant" '+(at<0||at===seq.length-1?'disabled':'')+'>'+ico('next')+'</button><span class="push"></span><button class="primary" id="articleEditBtn">'+ico('edit')+'Modifier</button>'}</footer>`;
+}
+
 function renderArticleDetail(d,editing=false){
   const content=document.getElementById('articleModalBody'),a=d.article||{},esi=articleDetailState.esi,dossier=dossierAuto(a),type=articleType(a),isPacking=type==='PACKING',isPrePacking=type==='PRE-PACKING',isContainer=isPacking||isPrePacking;
   const typeLabel=type,typeTitle=isPacking?"CARTE D'IDENTITÉ DU PACKING":(isPrePacking?"CARTE D'IDENTITÉ DU PRE-PACKING":"CARTE D'IDENTITÉ DE L'ARTICLE");
@@ -938,7 +1134,14 @@ function renderArticleDetail(d,editing=false){
   document.getElementById('articleModalSub').textContent=`${a.esi_id||esi} • ${isPacking?'Fiche Packing et suivi logistique':(isPrePacking?'Fiche Pre-Packing et suivi logistique':'Fiche détaillée et historique')}`;
   const heroTitle=valueText(a.reference_affichee||a.reference)!=='-'?(a.reference_affichee||a.reference):(valueText(a.description)!=='-'?a.description:a.esi_id||esi);
   const heroDesc=valueText(a.description)!=='-'&&a.description!==heroTitle?a.description:'';
-  let html=`<div class="article-hero">
+  identityBackdrop.classList.toggle('article-only',!isContainer);
+  if(isContainer)resetIdentity();
+  const parts={};
+  // Keep the original continuous layout for both container types.
+  function capture(key){
+    if(!isContainer){parts[key]=html;html=''}
+  }
+  let html=!isContainer?'':`<div class="article-hero">
     <div><div class="article-hero-kicker">${esc(typeLabel)} • ${esc(a.esi_id||esi)}</div><div class="article-hero-title">${esc(heroTitle)}</div>${heroDesc?`<div class="article-hero-desc">${esc(heroDesc)}</div>`:''}</div>
     <div class="article-hero-right"><div class="article-hero-badges"><span class="article-hero-badge type-main">${esc(typeLabel)}</span><span class="article-hero-badge">Dossier ${esc(valueText(dossier))}</span><span class="article-hero-badge">${esc(valueText(a.statut_logistique||typeLabel))}</span></div><div class="article-hero-actions">${!editing&&isPacking?`<a class="btn hero-action secondary" target="_blank" rel="noopener" href="/api/articles/${encodeURIComponent(a.esi_id||esi)}/etiquette">Imprimer étiquette</a> <a class="btn hero-action secondary" href="/packing/historique?source=articles&esi_id=${encodeURIComponent(a.esi_id||esi)}">Historique Packing</a>`:''}${editing?`<button class="btn hero-action secondary" type="button" id="articleCancelEditBtn">Annuler</button><button class="btn hero-action" type="button" id="articleSaveEditBtn">Enregistrer</button>`:`<button class="btn hero-action" type="button" id="articleEditBtn">Modifier</button>`}</div></div>
   </div>`;
@@ -959,6 +1162,7 @@ function renderArticleDetail(d,editing=false){
     ${editing?articleEditField(isContainer?'Réf. transporteur / BL':'Réf. transporteur','transporteur_ref',a.transporteur_ref):identityField(isContainer?'Réf. transporteur / BL':'Réf. transporteur',a.transporteur_ref)}
   </div>${articlePhotoMarkup(a,editing)}</div></div>`;
 
+  capture('identification');
   const composition=d.composition||{};
   if((composition.parts||[]).length){
     html+=`<div class="identity-section"><div class="identity-section-title">Composition de l'article <span class="identity-section-sub">Parties physiques liées</span></div><div class="composition-grid">`;
@@ -968,6 +1172,7 @@ function renderArticleDetail(d,editing=false){
     const p=composition.parent;html+=`<div class="identity-section"><div class="identity-section-title">Composition de l'article</div><div class="composition-grid"><div class="composition-card"><div class="part-title">${esc(a.partie_label?'Partie '+a.partie_label:'Partie')}</div><div class="part-meta">Cette fiche est liée à l'article principal <strong>${esc(p.esi_id||a.parent_esi||'-')}</strong>.</div><a href="#" class="part-open" data-related-esi="${esc(p.esi_id||a.parent_esi||'')}">Ouvrir l'article principal</a></div></div></div>`;
   }
 
+  capture('composition');
   html+=`<div class="identity-section"><div class="identity-section-title">Dimensions et caractéristiques <span class="identity-section-sub">Champs existants conservés</span></div><div class="metric-grid">
     ${editing?metricEditCard('Longueur','longueur_cm',a.longueur_cm,'cm'):metricCard('Longueur',a.longueur_cm,'cm')}
     ${editing?metricEditCard('Largeur','largeur_cm',a.largeur_cm,'cm'):metricCard('Largeur',a.largeur_cm,'cm')}
@@ -977,6 +1182,7 @@ function renderArticleDetail(d,editing=false){
     ${editing?metricEditCard('Poids','poids_kg',a.poids_kg,'kg'):metricCard('Poids',a.poids_kg,'kg')}
   </div></div>`;
 
+  capture('dimensions');
   if(!isContainer){
     html+=`<div class="identity-section"><div class="identity-section-title">Informations de l’œuvre <span class="identity-section-sub">Données complémentaires</span></div><div class="identity-fields">
       ${editing?articleEditField('N° réf œuvre','oeuvre_reference',a.oeuvre_reference):identityField('N° réf œuvre',a.oeuvre_reference)}
@@ -1001,6 +1207,7 @@ function renderArticleDetail(d,editing=false){
     </div></div>`;
   }
 
+  capture('work');
   if(!isContainer){
     const sourceField=(label,field,cls='')=>editing?articleEditField(label,field,a[field],cls):identityField(label,a[field],cls);
     html+=`<div class="identity-section"><div class="identity-section-title">Prêteur et transport prévu</div><div class="identity-fields">
@@ -1011,6 +1218,7 @@ function renderArticleDetail(d,editing=false){
     </div></div>`;
   }
 
+  capture('sources');
   if(isPacking){
     html+=`<div class="identity-section"><div class="identity-section-title">Suivi du Packing</div><div class="logistics-grid">
       ${editing?logisticsEditCard('Statut','statut_logistique',a.statut_logistique):logisticsCard('Statut',a.statut_logistique)}
@@ -1031,18 +1239,22 @@ function renderArticleDetail(d,editing=false){
     </div><div class="colis-editor"><div><label for="articleColisSelect">Association du Pre-Packing</label><select id="articleColisSelect" class="import-input"><option value="">Aucun Pre-Packing</option></select>${editing?'<div class="colis-edit-note">Le Pre-Packing sélectionné sera enregistré avec la fiche.</div>':''}</div>${editing?'':'<button class="btn primary" type="button" id="saveArticleColisBtn">Enregistrer le Pre-Packing</button>'}</div></div>`;
   }
 
+  capture('logistics');
   if(!isPacking){
     const history=Array.isArray(d.constats)?d.constats:[];
     const done=history.filter(c=>c.statut==='Terminé').length;
     const createUrl='/constats?'+new URLSearchParams({dossier:a.dossier||'',client:a.client||'',target_esi:a.esi_id||esi,titre:a.description||a.reference||''}).toString();
     html+=`<div class="identity-section constat-history"><div class="constat-history-head"><div class="identity-section-title">Historique des constats ${d.constats!=null?`<span class="constat-count">${done} terminé${done>1?'s':''} / ${history.length}</span>`:''}</div><a class="btn primary constat-action" href="${esc(createUrl)}">+ Nouveau constat</a></div><div class="constat-history-list">${d.constats==null?'<div class="article-empty">Historique indisponible.</div>':history.length?history.map(c=>{const dt=new Date(c.date);const date=c.date&&!Number.isNaN(dt.getTime())?dt.toLocaleDateString('fr-FR'):'—';const finished=c.statut==='Terminé';return `<div class="constat-history-row ${finished?'is-done':''}"><div class="constat-history-main"><div class="constat-history-name">${esc(c.titre||'Constat photographique')}</div><div class="constat-history-meta">${esc(date)}${c.indirect?' · Constat du Pre-Packing':''}</div></div><span class="constat-status ${finished?'is-done':''}">${esc(c.statut||'')}</span>${c.url?`<a class="btn constat-open" href="${esc(c.url)}">Consulter <span aria-hidden="true">›</span></a>`:''}</div>`}).join(''):'<div class="article-empty">Aucun constat enregistré pour cet élément.</div>'}</div></div>`;
   }
+  capture('constats');
   html+=relationSectionHtml(d,a,type);
 
+  capture('links');
   if(d.fiche_caisse){const x=d.fiche_caisse;html+=`<div class="identity-section"><div class="identity-section-title">Fiche de Packing liée <span class="identity-section-sub">Synchronisation automatique</span></div><div class="linked-grid">${linkedCard('Ticket Packing',x.ticket_id)}${linkedCard('Référence Packing',packingReferenceDisplay(x.reference,a.dossier))}${linkedCard('Statut ticket',x.status)}${linkedCard('Type de Packing',x.type_caisse)}${linkedCard('Dimensions extérieures',x.dimensions_ext)}${linkedCard('Poids',x.poids)}${linkedCard('Date mise à disposition',x.date_mise_dispo)}${linkedCard('Chargé de projet',x.charge_projet)}${linkedCard('Prêteur',x.preteur)}${linkedCard('Projet / exposition',x.projet)}${linkedCard('Localisation',x.localisation)}${linkedCard('Réceptionnée',x.receptionnee?'Oui':'Non')}${linkedCard('Réceptionnée le',fmtDate(x.receptionnee_le))}${linkedCard('BL fournisseur',x.bl_numero)}${linkedCard('Date BL',x.bl_date)}</div></div>`}
   if(d.avis_arrivee){const x=d.avis_arrivee,exp=x.expediteur||{},tr=x.transporteur||{};html+=`<div class="identity-section"><div class="identity-section-title">Avis d’arrivée lié</div><div class="linked-grid">${linkedCard('Réf. dossier',x.dossier_ref)}${linkedCard('Réception prévue',x.date_reception_prevue)}${linkedCard('Client',x.client)}${linkedCard('Projet / exposition',x.projet)}${linkedCard('Coordinateur',x.coordinateur)}${linkedCard('Expéditeur',exp.nom)}${linkedCard('Adresse expéditeur',exp.adresse,'span-2')}${linkedCard('Contact expéditeur',exp.contact)}${linkedCard('Transporteur',tr.nom)}${linkedCard('Adresse transporteur',tr.adresse,'span-2')}${linkedCard('Contact transporteur',tr.contact)}${linkedCard('Référence transporteur',tr.reference)}${linkedCard('Commentaire',x.commentaire,'span-2')}</div></div>`}
   if(d.demande_enlevement){const x=d.demande_enlevement;html+=`<div class="identity-section"><div class="identity-section-title">Demande d’enlèvement liée</div><div class="linked-grid">${linkedCard('N° bon enlèvement',x.numero_bon)}${linkedCard('Date enlèvement',x.date_enlevement)}${linkedCard('Client',x.client)}${linkedCard('Projet / exposition',x.projet)}${linkedCard('Coordinateur',x.coordinateur)}${linkedCard('Adresse départ',x.adresse_depart)}${linkedCard('Adresse destination',x.adresse_destination)}${linkedCard('Notes',x.notes)}${linkedCard('Instructions',x.instructions,'span-2')}</div></div>`}
   if((d.documents_source||[]).length){html+=`<div class="identity-section"><div class="identity-section-title">Documents source</div><div class="document-list">`;d.documents_source.forEach(f=>{html+=`<a class="file-link" target="_blank" href="${esc(f.url)}">${esc(f.name)}</a>`});html+=`</div></div>`}
+  capture('documents');
   html+=`<div class="identity-section"><div class="identity-section-title">Historique des mouvements <span class="identity-section-sub">Traçabilité chronologique complète</span></div>`;
   if((d.mouvements||[]).length){
     html+=`<div class="movement-list">`;
@@ -1054,8 +1266,13 @@ function renderArticleDetail(d,editing=false){
     html+=`</div>`;
   }else html+=`<div class="article-empty">Aucun mouvement enregistré pour ce ${isPacking?'Packing':(isPrePacking?'Pre-Packing':'Article')}.</div>`;
   html+=`</div>`;
+  capture('moves');
   html+=`</div><div class="article-meta"><span>Créé le : ${esc(fmtDate(a.created_at))}</span><span>Dernière mise à jour : ${esc(fmtDate(a.updated_at))}</span></div>`;
-  content.innerHTML=html;
+  content.innerHTML=isContainer?html:identityCard(d,editing,parts);
+  if(!isContainer){
+    content.querySelector('#cardScroll').scrollTop=0;
+    content.querySelector('nav [aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
+  }
 
   const editBtn=document.getElementById('articleEditBtn'),cancelBtn=document.getElementById('articleCancelEditBtn'),saveEditBtn=document.getElementById('articleSaveEditBtn');
   if(editBtn)editBtn.onclick=()=>{resetArticlePhotoDraft();setArticleEditing(true);renderArticleDetail(articleDetailState.detail,true)};
@@ -1083,11 +1300,14 @@ async function saveArticleDetailEdits(){
     if(articleDetailState.photoFile){const fd=new FormData();fd.append('photo',articleDetailState.photoFile,articleDetailState.photoFile.name);const pr=await fetch('/api/articles/'+encodeURIComponent(esi)+'/photo',{method:'POST',body:fd}),pd=await apiJson(pr);if(!pr.ok)throw new Error(pd.error||'Impossible d’enregistrer la photo')}
     else if(articleDetailState.removePhoto){const pr=await fetch('/api/articles/'+encodeURIComponent(esi)+'/photo',{method:'DELETE'}),pd=await apiJson(pr);if(!pr.ok)throw new Error(pd.error||'Impossible de supprimer la photo')}
 
-    alert('Fiche article mise à jour.');resetArticlePhotoDraft();setArticleEditing(false);await load();articleSaving=false;await openArticleDetail(esi);
+    alert('Fiche article mise à jour.');resetArticlePhotoDraft();setArticleEditing(false);await load();articleSaving=false;await openArticleDetail(esi,true);
   }catch(e){alert(e.message||'Impossible d’enregistrer les modifications.')}finally{articleSaving=false;if(btn){btn.disabled=false;btn.textContent='Enregistrer'}}
 }
-async function openArticleDetail(esi){
+async function openArticleDetail(esi,keepSize=false){
   if(!mayLeaveArticleEdit())return;
+  const full=identityBackdrop.classList.contains('card-full');
+  resetIdentity();
+  if(keepSize&&full)identityBackdrop.classList.add('card-full');
   const generation=++articleDetailGeneration;
   setArticleEditing(false);
   const b=document.getElementById('articleModalBackdrop'),content=document.getElementById('articleModalBody');
