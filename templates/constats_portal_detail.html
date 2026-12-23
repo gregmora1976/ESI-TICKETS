@@ -1,90 +1,34 @@
-<link rel="stylesheet" href="{{url_for('static',filename='constat-detail.css')}}?v=2">
-<style>
-.portal-detail .report-heading{border-left:3px solid var(--navy)}
-.portal-detail .report-meta{grid-template-columns:repeat(3,minmax(0,1fr))}
-.portal-detail .heading-main>div:first-child{min-width:120px}
-.portal-detail .summary-metrics{padding:10px 12px}
-.portal-detail .summary-metrics strong{font-size:23px}
-.portal-detail .photo-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
-.portal-detail .photo-view{display:block;color:var(--text);text-align:left;text-decoration:none}
-.portal-detail .photo-card{min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
-.portal-detail .photo-card button.open{padding:0;width:100%;border:0;border-radius:0;background:#e6edf2;display:block}
-.portal-detail .photo-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#e6edf2}
-.portal-detail .photo-card small{display:block;padding:8px;font-size:12px;font-weight:600;overflow-wrap:anywhere}
-.portal-detail .photo-card[data-cat="Anomalies"] small{color:var(--red)}
-.portal-detail .portal-gallery{display:grid;gap:14px}
-#portalViewer{padding:0;border:0;border-radius:10px;background:#0a1720;color:white;width:min(96vw,1200px);max-width:96vw;height:94dvh;max-height:94dvh;overflow:hidden}
-#portalViewer::backdrop{background:#000c}
-#portalStage{min-height:0;background:#03090d;overflow:auto;display:grid;place-items:center}
-#portalStage img{display:block;max-width:100%;max-height:100%;object-fit:contain}
-#portalStage.zoom{display:block}#portalStage.zoom img{max-width:none;max-height:none;object-fit:initial}
-@media(max-width:720px){.portal-detail .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-detail .report-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
 {% set d=r.finished_at or r.created_at %}
-{% macro cat_label(c) %}{{'Objet' if c=='État général' else c}}{% endmacro %}
-<section class="report-heading">
-  <div class="heading-main">
-    <div><div class="identity-kicker">{{r.target_esi or 'Constat libre'}}</div><h2 class="report-title">{{r.titre}}</h2></div>
-    <span class="badge {{'done' if r.statut=='Terminé' else ''}}">{{r.statut}}</span>
-    {% if photos %}<a class="btn" href="{{url_for('constats.portal_export',rid=r.id)}}">Télécharger le PDF complet</a>{% endif %}
-  </div>
-  <dl class="report-meta">
-    <div><dt>Dossier ESI</dt><dd>{{r.dossier}}</dd></div><div><dt>Client</dt><dd>{{r.client or '—'}}</dd></div>
-    <div><dt>Lieu</dt><dd>{{r.lieu or '—'}}</dd></div><div><dt>Opérateur</dt><dd>{{r.operateur or '—'}}</dd></div>
-    <div><dt>Date du constat</dt><dd>{{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}</dd></div>
-    {% if r.reception_ref %}<div><dt>Bon de réception</dt><dd>{{r.reception_ref}}</dd></div>{% endif %}
-  </dl>
-  {% if r.target_label and r.target_label!=r.titre %}<div class="target-line"><span>Rattachement :</span> {{r.target_label}}</div>{% endif %}
-</section>
-<section class="summary-metrics">
-  <div><strong>{{photos|length}}</strong><span>Photographies</span></div>
-  <div><strong>{{photos|selectattr('categorie','equalto','État général')|list|length}}</strong><span>Objet</span></div>
-  <div><strong>{{photos|selectattr('categorie','equalto','Emballage')|list|length}}</strong><span>Emballage</span></div>
-  {% set n=photos|selectattr('categorie','equalto','Anomalies')|list|length %}
-  <div class="{{'has-anomalies' if n else ''}}"><strong>{{n}}</strong><span>Anomalies</span></div>
-</section>
-<section class="observations-card"><h2>Observations</h2><p>{{r.observations or 'Aucune observation renseignée.'}}</p></section>
-<section>
-  <div class="row"><h2 style="margin:0">Photographies</h2><span class="muted" id="visible">{{photos|length}} photo(s)</span></div>
-  <div id="portalFilter" class="filter-tabs" aria-label="Filtrer les photographies">
-    <button type="button" class="active" data-filter="" aria-pressed="true">Toutes <span>{{photos|length}}</span></button>
-    {% for c in categories %}{% set n=photos|selectattr('categorie','equalto',c)|list|length %}{% if n %}<button type="button" data-filter="{{c}}" aria-pressed="false">{{cat_label(c)}} <span>{{n}}</span></button>{% endif %}{% endfor %}
-  </div>
-  <div class="portal-gallery" id="gallery">
-    {% for c in categories %}
-    {% set cat_photos=photos|selectattr('categorie','equalto',c)|list %}
-    {% if cat_photos %}
-      <div class="photo-group" data-group="{{c}}"><h3>{{cat_label(c)}} <span>{{cat_photos|length}} photo(s)</span></h3><div class="photo-grid">
-        {% for p in cat_photos %}
-        {% set annotated=p.categorie=='Anomalies' and p.annotations %}
-        <article class="photo-card" data-id="{{p.id}}" data-cat="{{p.categorie}}" data-original="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='original')}}" data-annotated="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='annotated') if annotated else ''}}">
-          <button type="button" class="open" aria-label="Agrandir la photo {{loop.index}} — {{cat_label(c)}}"><img loading="lazy" src="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='thumb')}}" alt="{{cat_label(c)}}"></button>
-          <small>{{cat_label(c)}}{% if annotated %} · Annotée{% endif %}</small>
-        </article>
-        {% endfor %}
-      </div></div>
-    {% endif %}
-    {% endfor %}
-    {% if not photos %}<p class="gallery-empty">Aucune photographie dans ce constat.</p>{% endif %}
-  </div>
-</section>
-<dialog id="portalViewer" aria-label="Photographie du constat">
-  <div class="viewer-inner">
-    <div class="viewer-head"><strong id="portalCaption"></strong><button id="portalClose" type="button" class="camera-end">Fermer ×</button></div>
-    <div id="portalStage"><img id="portalOriginal" alt="Photographie du constat"></div>
-    <div class="viewer-controls"><button id="portalPrev" type="button" class="camera-end">← Précédente</button><button id="portalVariant" type="button" class="camera-end" hidden>Voir l’original</button><button id="portalZoom" type="button" class="camera-end">Zoom 1:1</button><button id="portalNext" type="button" class="camera-end">Suivante →</button></div>
-  </div>
-</dialog>
-<script>
-(()=>{
-const $=id=>document.getElementById(id),cards=[...document.querySelectorAll('.portal-gallery .photo-card')],dialog=$('portalViewer'),viewer=$('portalStage'),img=$('portalOriginal'),tabs=$('portalFilter');let visible=[],index=0,showOriginal=false,active='';
-function filter(){visible=cards.filter(c=>!active||c.dataset.cat===active);document.querySelectorAll('.portal-gallery .photo-group').forEach(g=>g.hidden=!!active&&g.dataset.group!==active);$('visible').textContent=visible.length+' photo(s) affichée(s)';tabs.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===active);b.setAttribute('aria-pressed',String(b.dataset.filter===active));});}
-function show(i){if(i<0||i>=visible.length)return;index=i;const c=visible[i];viewer.classList.remove('zoom');viewer.scrollTo(0,0);$('portalZoom').textContent='Zoom 1:1';$('portalCaption').textContent=(i+1)+' / '+visible.length+' — '+(c.dataset.cat==='État général'?'Objet':c.dataset.cat);showOriginal=false;$('portalVariant').hidden=!c.dataset.annotated;$('portalVariant').textContent='Voir l’original';img.src=c.dataset.annotated||c.dataset.original;$('portalPrev').disabled=i===0;$('portalNext').disabled=i===visible.length-1;if(!dialog.open)dialog.showModal();}
-cards.forEach(c=>c.querySelector('.open').onclick=()=>show(visible.indexOf(c)));
-tabs.addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(b){active=b.dataset.filter;filter();}});
-$('portalClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>img.removeAttribute('src'));$('portalPrev').onclick=()=>show(index-1);$('portalNext').onclick=()=>show(index+1);
-$('portalVariant').onclick=()=>{const c=visible[index];if(!c.dataset.annotated)return;showOriginal=!showOriginal;img.src=showOriginal?c.dataset.original:c.dataset.annotated;$('portalVariant').textContent=showOriginal?'Voir la photo annotée':'Voir l’original';viewer.classList.remove('zoom');$('portalZoom').textContent='Zoom 1:1';viewer.scrollTo(0,0);};
-$('portalZoom').onclick=()=>{let z=viewer.classList.toggle('zoom');$('portalZoom').textContent=z?'Vue entière':'Zoom 1:1';};
-dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1);});filter();
-})();
-</script>
+{% set issues=photos|selectattr('categorie','equalto','Anomalies')|list|length %}
+{% set labels=(r.target_label or '').split(' · ') %}
+<button class="link mobile" onclick="backToList()">‹ Retour aux constats</button>
+<article class="panel">
+ <div class="head"><span class="mark" data-icon="file"></span>
+ <div class="push"><h2>{{r.titre}}</h2><small>{{ref}} · {{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}</small></div>
+ <span class="pill"><span data-icon="check"></span> Terminé</span>
+ {% if photos %}<a class="primary" href="{{url_for('constats.portal_export',rid=r.id)}}"><span data-icon="download"></span>PDF complet</a>{% endif %}
+ <button onclick="document.body.classList.toggle('wide')" aria-label="Agrandir ou réduire" data-icon="full"></button></div>
+ <div class="facts">
+ {% for label,value in [('Désignation',labels[-1] if labels|length>2 else r.target_label or r.titre),('N° dossier',r.dossier),('Pre-packing' if r.target_kind=='PRE-PACKING' else 'Article' if r.target_kind=='ARTICLE' else 'Rattachement',labels[:-1]|join(' · ') if labels|length>2 else r.target_label or r.target_esi),('Client',r.client),('Lieu',r.lieu),('Opérateur',r.operateur),('Bon de réception',r.reception_ref)] %}
+ {% if not loop.last or value %}<div><small>{{label}}</small><b>{{value or '—'}}</b></div>{% endif %}
+ {% endfor %}
+ </div>
+ <div class="obs {{'attention' if issues else ''}}"><div class="push"><b>Observations</b><p>{{r.observations or 'Aucune observation renseignée.'}}</p></div>
+ {% if issues %}<button class="link" onclick="showIssues()">{{'Voir les anomalies' if issues>1 else 'Voir l’anomalie'}} ›</button>{% endif %}</div>
+ <div class="gallery"><div class="flex"><h3 class="push">Photographies</h3><small id="total"></small></div>
+ {% if photos %}
+ <div class="filter"><button data-cat="" class="active">Toutes <span>{{photos|length}}</span></button>
+ {% for c in categories %}{% set n=photos|selectattr('categorie','equalto',c)|list|length %}
+ {% if n %}<button data-cat="{{c}}">{{'Objet' if c=='État général' else c}} <span>{{n}}</span></button>{% endif %}
+ {% endfor %}</div>
+ <div class="photos">
+ {% for p in photos %}
+ {% set label='Objet' if p.categorie=='État général' else p.categorie %}
+ {% set annotated=active_annotations(p) %}
+ <button class="tile" data-cat="{{p.categorie}}" data-original="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='original')}}" data-annotated="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='annotated') if annotated else ''}}">
+ <span class="shot"><img alt="{{label}}" src="{{url_for('constats.portal_image',rid=r.id,pid=p.id,kind='thumb')}}" loading="lazy"><i data-icon="zoom"></i></span>
+ <span class="caption"><span>Photo {{loop.index}}</span><small>{{label}}</small>{% if annotated %}<span class="pill warn">Annotée</span>{% endif %}</span></button>
+ {% endfor %}</div>
+ {% else %}<p class="empty">Aucune photographie disponible.</p>{% endif %}
+ </div>
+</article>
