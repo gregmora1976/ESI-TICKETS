@@ -2,19 +2,54 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESI TICKETS · Litiges</title><link rel="icon" href="/static/logo.png">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#18324a;font-family:Arial,sans-serif}
-.quality{max-width:1280px;margin:auto;padding:20px;display:grid;gap:16px}.quality-head{display:flex;align-items:center;gap:16px}.quality-head img{width:85px;height:60px;object-fit:contain}h1,h2{margin:0 0 8px}h1{font-size:27px}h2{font-size:18px}.quality-panel{background:white;border:1px solid #d5e0e9;border-left:4px solid #18324a;border-radius:12px;padding:18px;min-width:0}.quality-sub{color:#52677b;font-size:13px;margin:6px 0}.quality-table{width:100%;border-collapse:collapse;font-size:14px}.quality-table th,.quality-table td{padding:12px 8px;border-bottom:1px solid #dfe7ed;text-align:left;overflow-wrap:anywhere;vertical-align:top}.quality-scroll{overflow:auto}.quality-table th{background:#edf3f7}.quality a{color:#075985;font-weight:700}.quality-tag{display:inline-block;background:#fff0d6;color:#805212;padding:6px 9px;border-radius:6px;font-weight:700;font-size:12px}.quality-tag.done{background:#e2f2e7;color:#235d38}.quality-body{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#f7f9fb;padding:16px;border:1px solid #d5e0e9;border-radius:8px;font:inherit;line-height:1.55}.quality-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.quality label{display:grid;gap:6px;margin:12px 0;font-weight:700;font-size:14px}.quality input,.quality select{max-width:100%;font:inherit;padding:10px;border:1px solid #b5c5d2;border-radius:6px;background:white;color:#18324a}.quality button{border:0;border-radius:7px;background:#075985;color:white;padding:11px 16px;font-weight:700;cursor:pointer}.quality-pager{display:flex;justify-content:space-between;margin-top:12px}.quality small{display:block;color:#52677b;margin-top:5px}@media(max-width:750px){.quality{padding:12px}.quality-grid{grid-template-columns:1fr}}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-serif}
+.quality{max-width:1640px;margin:auto;padding:16px 24px 32px;display:grid;gap:14px}
+.quality-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.quality-head>div{min-width:0;flex:1}
+.quality-head img{width:72px;height:41px;object-fit:contain}
+.quality-head h1{margin:0;font:700 27px/1.18 Arial;letter-spacing:-.55px;overflow-wrap:anywhere}
+.quality-head h1::before{display:none!important}
+.quality-head h1{text-transform:none!important}
+.quality-head .quality-sub{margin:5px 0 0}
+.quality-panel{background:#fff;border:1px solid #dce3e9;border-left:4px solid #172e43;border-radius:8px;padding:14px 16px;min-width:0}
+.quality-panel>h2{font:700 16px/1.35 Arial;color:#172e43;margin:0 0 12px}
+.quality-panel h3{font-size:14px;margin:14px 0 8px}
+.quality-panel p,.quality-panel li{font-size:13px;overflow-wrap:anywhere}
+.quality-sub{color:#546677;font-size:13px;margin:6px 0}
+.quality-scroll{overflow:auto;max-width:100%}
+.quality-table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px}
+.quality-table th,.quality-table td{padding:10px 12px;border-bottom:1px solid #dce3e9;text-align:left;overflow-wrap:anywhere;vertical-align:middle}
+.quality-table th{background:#edf2f6;color:#40576a;font-weight:700;font-size:12px}
+.quality-table tbody tr:not(.quality-empty):hover{background:#f8fafb}
+.quality-table .quality-empty td{color:#546677;padding:16px 12px}
+.quality a:not(.btn):not(.quality-tag){color:#075e8a;font-weight:700;text-decoration:none}
+.quality a:not(.btn):not(.quality-tag):hover{text-decoration:underline}
+.quality-tag{display:inline-flex;align-items:center;background:#fff3d2;color:#854d0e;padding:5px 8px;border-radius:6px;font-weight:700;font-size:12px;line-height:1.3}
+.quality-tag.done,.quality-tag.closed{background:#e2f2e7;color:#235d38}
+.quality-tag.open{background:#eaf1f6;color:#254660}
+.quality-tag.running{background:#e3effb;color:#075e8a}
+.quality-body{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#f8fafb;padding:12px;border:1px solid #dce3e9;border-radius:6px;font:13px/1.55 Arial}
+.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.quality label{display:grid;gap:5px;margin:10px 0;font-weight:700;font-size:13px;color:#354c5d}
+.quality input,.quality select{width:100%;max-width:100%;min-height:39px;font:inherit;padding:8px 10px;border:1px solid #d5dee4;border-radius:6px;background:#f8fafb;color:#172e43}
+.quality .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #d5dee4;border-radius:6px;background:white;color:#172e43;min-height:38px;padding:8px 12px;font:600 13px/1.25 Arial;cursor:pointer}
+.quality button.primary{background:#172e43;border-color:#172e43;color:#fff}
+.quality-pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px}
+.quality small{display:block;color:#546677;margin-top:4px}
+.quality-panel ul{padding-left:20px;margin:8px 0}
+@media(max-width:750px){.quality{padding:12px;gap:12px}.quality-grid{grid-template-columns:1fr}.quality-panel{padding:12px}.quality-head h1{font-size:22px}.quality-head>div{flex-basis:100%}}
 </style></head>
 <body><main class="quality">
-<header class="quality-head"><img src="/static/logo.png" alt="ESI"><div><h1>Service qualité · Litiges</h1><p class="quality-sub">Collecte des signalements et qualification manuelle</p></div></header>
+<header class="quality-head home-header"><img src="/static/logo.png" alt="ESI"><div><h1>Service qualité · Litiges</h1></div>{% if case is not defined and mail is not defined %}<a class="btn" href="/litiges{% if page > 1 %}?page={{page}}{% endif %}">Actualiser</a>{% endif %}</header>
 {% if case is defined %}
-<a href="/litiges">← Retour aux litiges</a>
-<section class="quality-panel"><h2>LIT-{{case.numero}} · {{case.titre}}</h2><p>Dossier : {{case.dossier or 'Non renseigné'}} · Catégorie : {{case.categorie}}</p>
-<form method="post" action="/litiges/dossier/{{case.id}}/statut"><input type="hidden" name="csrf" value="{{csrf}}"><label>Statut<select name="statut">{% for status in statuses %}<option{% if status == case.statut %} selected{% endif %}>{{status}}</option>{% endfor %}</select></label><button>Enregistrer</button></form></section>
-<section class="quality-panel"><h2>Échanges rattachés</h2><ul>{% for m in mails %}<li><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a> · {{m.declarant_nom}} · {{m.date_reception[:16]|replace('T',' ')}}</li>{% endfor %}</ul></section>
+<div><a class="btn" href="/litiges">‹ Retour aux litiges</a></div>
+<section class="quality-panel card"><h2>LIT-{{case.numero}} · {{case.titre}}</h2><p>Dossier : {{case.dossier or 'Non renseigné'}} · Catégorie : {{case.categorie}}</p>
+<form method="post" action="/litiges/dossier/{{case.id}}/statut"><input type="hidden" name="csrf" value="{{csrf}}"><label>Statut<select name="statut">{% for status in statuses %}<option{% if status == case.statut %} selected{% endif %}>{{status}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Enregistrer</button></form></section>
+<section class="quality-panel card"><h2>Échanges rattachés</h2><ul>{% for m in mails %}<li><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a> · {{m.declarant_nom}} · {{m.date_reception[:16]|replace('T',' ')}}</li>{% endfor %}</ul></section>
 {% elif mail is defined %}
-<a href="/litiges">← Retour aux litiges</a>
-<section class="quality-panel"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception}} · Transmis par : {{mail.declarant_nom}} ({{mail.declarant_adresse}})</p>
+<div><a class="btn" href="/litiges">‹ Retour aux litiges</a></div>
+<section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception}} · Transmis par : {{mail.declarant_nom}} ({{mail.declarant_adresse}})</p>
 {% if mail.litige_id %}<a class="quality-tag done" href="/litiges/dossier/{{mail.litige_id}}">Voir le litige rattaché</a>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}
 <p>Dossiers détectés : {{mail.references_suggerees.dossiers|join(', ') or 'Aucun'}} · Articles : {{mail.references_suggerees.articles|join(', ') or 'Aucun'}}</p>
 <p>Catégories suggérées : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p>
@@ -22,17 +57,17 @@
 <h3>Pièces jointes (inventaire uniquement)</h3><ul>{% for pj in mail.pieces_jointes %}<li>{{pj.nom}} · {{pj.octets}} octets{% if pj.inline_possible %} · image intégrée possible{% endif %}</li>{% else %}<li>Aucune</li>{% endfor %}</ul>
 </section>
 {% if not mail.litige_id %}
-<div class="quality-grid"><section class="quality-panel"><h2>Créer un litige</h2><p class="quality-sub">Vérifiez les suggestions avant de valider.</p>
+<div class="quality-grid"><section class="quality-panel card"><h2>Créer un litige</h2><p class="quality-sub">Vérifiez les suggestions avant de valider.</p>
 <form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}">
 <label>Intitulé<input name="titre" required maxlength="300" value="{{mail.objet_normalise[:300]}}"></label>
 <label>N° dossier à confirmer<input name="dossier" maxlength="100" value="{{mail.references_suggerees.dossiers[0] if mail.references_suggerees.dossiers|length == 1 else ''}}"></label>
-<label>Catégorie<select name="categorie"><option value="Autre">À préciser / Autre</option>{% for c in categories if c != 'Autre' %}<option>{{c}}</option>{% endfor %}</select></label><button>Créer le litige</button></form></section>
-<section class="quality-panel"><h2>Rattacher à un litige existant</h2><form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}"><label>Litige (100 derniers)<select name="existing" required><option value="">Sélectionner</option>{% for c in cases %}<option value="{{c.id}}">LIT-{{c.numero}} · {{c.dossier}} · {{c.titre}}</option>{% endfor %}</select></label><button>Rattacher ce mail</button></form></section></div>
+<label>Catégorie<select name="categorie"><option value="Autre">À préciser / Autre</option>{% for c in categories if c != 'Autre' %}<option>{{c}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Créer le litige</button></form></section>
+<section class="quality-panel card"><h2>Rattacher à un litige existant</h2><form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}"><label>Litige (100 derniers)<select name="existing" required><option value="">Sélectionner</option>{% for c in cases %}<option value="{{c.id}}">LIT-{{c.numero}} · {{c.dossier}} · {{c.titre}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Rattacher ce mail</button></form></section></div>
 {% endif %}
 {% else %}
-<section class="quality-panel"><h2>Mails reçus</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>Objet / expéditeur</th><th>Réception</th><th>Dossier suggéré</th><th>Qualification</th></tr></thead><tbody>
-{% for m in mails %}<tr><td><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a><small>{{m.declarant_nom}}</small></td><td>{{m.date_reception[:16]|replace('T',' ')}}</td><td>{{m.references_suggerees.dossiers|join(', ') or '—'}}</td><td>{% if m.litige_id %}<span class="quality-tag done">Rattaché</span>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}</td></tr>{% else %}<tr><td colspan="4">Aucun signalement importé.</td></tr>{% endfor %}
-</tbody></table></div><div class="quality-pager">{% if page>1 %}<a href="/litiges?page={{page-1}}">Précédent</a>{% else %}<span></span>{% endif %}<span>Page {{page}}</span>{% if more %}<a href="/litiges?page={{page+1}}">Suivant</a>{% else %}<span></span>{% endif %}</div></section>
-<section class="quality-panel"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Statut</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td>{{c.statut}}</td></tr>{% else %}<tr><td colspan="4">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div><p class="quality-sub">100 derniers litiges.</p></section>
+<section class="quality-panel card"><h2>Mails reçus</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>Objet / expéditeur</th><th>Réception</th><th>Dossier suggéré</th><th>Qualification</th></tr></thead><tbody>
+{% for m in mails %}<tr><td><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a><small>{{m.declarant_nom}}</small></td><td>{{m.date_reception[:16]|replace('T',' ')}}</td><td>{{m.references_suggerees.dossiers|join(', ') or '—'}}</td><td>{% if m.litige_id %}<span class="quality-tag done">Rattaché</span>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}</td></tr>{% else %}<tr class="quality-empty"><td colspan="4">Aucun signalement importé.</td></tr>{% endfor %}
+</tbody></table></div>{% if page > 1 or more %}<div class="quality-pager">{% if page>1 %}<a href="/litiges?page={{page-1}}">Précédent</a>{% else %}<span></span>{% endif %}<span>Page {{page}}</span>{% if more %}<a href="/litiges?page={{page+1}}">Suivant</a>{% else %}<span></span>{% endif %}</div>{% endif %}</section>
+<section class="quality-panel card"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Statut</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td><span class="quality-tag {% if c.statut == 'Clôturé' %}closed{% elif c.statut == 'En cours' %}running{% else %}open{% endif %}">{{c.statut}}</span></td></tr>{% else %}<tr class="quality-empty"><td colspan="4">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div>{% if cases|length >= 100 %}<p class="quality-sub">100 derniers litiges affichés.</p>{% endif %}</section>
 {% endif %}
 </main></body></html>

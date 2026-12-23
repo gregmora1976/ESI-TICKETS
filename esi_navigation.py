@@ -139,6 +139,7 @@ _SCREEN_GROUPS = {
                 "/demander-acces", "/changer-mot-de-passe"),
     "home": ("/accueil", "/splash"),
     "history": ("/constats/import-historique", "/constats/corbeille"),
+    "quality": ("/litiges",),
     "admin": ("/administrateur", "/administrateur/pymo-remplacement",
               "/admin/utilisateurs", "/admin/utilisateurs/importer", "/admin/journal"),
     "client": ("/client-pymo", "/client-pymo/articles", "/client-pymo/demandes",
@@ -162,6 +163,8 @@ _SCREENS = {path: group for group, paths in _SCREEN_GROUPS.items() for path in p
 
 def screen_group(path):
     path = path.rstrip("/")
+    if re.fullmatch(r"/litiges/(?:mail/[a-f0-9]{64}|dossier/[0-9a-fA-F-]{36})", path):
+        return "quality"
     if re.fullmatch(r"/client-pymo/(articles|demandes)/[^/]+", path):
         return "client"
     if re.fullmatch(r"/client-pymo/constats/[0-9a-fA-F-]{36}", path):
