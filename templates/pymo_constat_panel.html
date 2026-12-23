@@ -1,0 +1,34 @@
+{% set d=r.finished_at or r.created_at %}
+{% set issues=photos|selectattr('categorie','equalto','Anomalies')|list|length %}
+{% set labels=(r.target_label or '').split(' · ') %}
+<button class="link mobile" onclick="backToList()">‹ Retour aux constats</button>
+<article class="panel">
+ <div class="head"><span class="mark" data-icon="file"></span>
+ <div class="push"><h2>{{r.titre or "Constat d’état"}}</h2><small>{{ref}} · {{d[8:10]}}/{{d[5:7]}}/{{d[:4]}}</small></div>
+ <span class="pill"><span data-icon="check"></span> Terminé</span>
+ {% if photos %}<a class="primary" href="{{url_for('client_pymo.constat_pdf',rid=r.id)}}"><span data-icon="download"></span>PDF complet</a>{% endif %}
+ <button onclick="document.body.classList.toggle('wide')" aria-label="Agrandir ou réduire" data-icon="full"></button></div>
+ <div class="facts">
+ {% for label,value in [('Désignation',labels[-1] if labels|length>2 else r.target_label or r.titre),('N° dossier',r.dossier),('Pre-packing' if r.target_kind=='PRE-PACKING' else 'Article' if r.target_kind=='ARTICLE' else 'Rattachement',labels[:-1]|join(' · ') if labels|length>2 else r.target_label or r.target_esi),('Client','Pierre Yovanovitch'),('Lieu',r.lieu),('Date du constat',r.date_fr)] %}
+ {% if not loop.last or value %}<div><small>{{label}}</small><b>{{value or '—'}}</b></div>{% endif %}
+ {% endfor %}
+ </div>
+ <div class="obs {{'attention' if issues else ''}}"><div class="push"><b>Observations</b><p>{{r.observations or 'Aucune observation renseignée.'}}</p></div>
+ {% if issues %}<button class="link" onclick="showIssues()">{{'Voir les anomalies' if issues>1 else 'Voir l’anomalie'}} ›</button>{% endif %}</div>
+ <div class="gallery"><div class="flex"><h3 class="push">Photographies</h3><small id="total"></small></div>
+ {% if photos %}
+ <div class="filter"><button data-cat="" class="active">Toutes <span>{{photos|length}}</span></button>
+ {% for c in categories %}{% set n=photos|selectattr('categorie','equalto',c)|list|length %}
+ {% if n %}<button data-cat="{{c}}">{{'Objet' if c=='État général' else c}} <span>{{n}}</span></button>{% endif %}
+ {% endfor %}</div>
+ <div class="photos">
+ {% for p in photos %}
+ {% set label='Objet' if p.categorie=='État général' else p.categorie %}
+ {% set annotated=p.annotated %}
+ <button class="tile" data-cat="{{p.categorie}}" data-original="{{url_for('client_pymo.constat_photo',rid=r.id,pid=p.id,kind='unmarked' if annotated else 'full')}}" data-annotated="{{url_for('client_pymo.constat_photo',rid=r.id,pid=p.id,kind='full') if annotated else ''}}">
+ <span class="shot"><img alt="{{label}}" src="{{url_for('client_pymo.constat_photo',rid=r.id,pid=p.id,kind='thumb')}}" loading="lazy"><i data-icon="zoom"></i></span>
+ <span class="caption"><span>Photo {{loop.index}}</span><small>{{label}}</small>{% if annotated %}<span class="pill warn">Annotée</span>{% endif %}</span></button>
+ {% endfor %}</div>
+ {% else %}<p class="empty">Aucune photographie disponible.</p>{% endif %}
+ </div>
+</article>
