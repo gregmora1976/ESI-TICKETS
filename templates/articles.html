@@ -80,45 +80,187 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
 @media(max-width:700px){.edit-grid{grid-template-columns:1fr}.relation-items{grid-template-columns:1fr}.detail-grid{grid-template-columns:1fr}.detail-value{margin-bottom:6px}.article-modal .modal-body{padding-left:13px;padding-right:13px}.article-hero{margin-left:-13px;margin-right:-13px;padding-left:13px;padding-right:13px}.article-modal-heading{padding:14px}.article-modal-heading img{width:52px}.article-modal-heading .modal-title{font-size:18px}.article-modal .modal-close{margin:12px 10px 0 0}.article-hero-title{font-size:24px}.identity-section{padding:13px}.identity-fields,.linked-grid,.logistics-grid,.reception-grid{grid-template-columns:1fr}.identity-field.span-2,.linked-card.span-2{grid-column:span 1}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.colis-editor{grid-template-columns:1fr}.colis-editor .btn{width:100%}}
 
 .constat-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.constat-history-head .identity-section-title{margin:0;flex-wrap:wrap}.constat-count{font-size:11px;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:750}.constat-history-list{display:grid;gap:8px}.constat-history-row{display:flex;align-items:center;gap:12px;background:#f8fbfd;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:10px 12px}.constat-history-row.is-done{border-left-color:#16a34a}.constat-history-main{flex:1;min-width:0}.constat-history-name{font-weight:850;font-size:14px;color:var(--navy);overflow-wrap:anywhere}.constat-history-meta{font-size:12px;color:var(--muted);margin-top:4px}.constat-status{font-size:11px;font-weight:800;border-radius:999px;background:#fef3c7;color:#92400e;padding:5px 9px;white-space:nowrap}.constat-status.is-done{background:#dcfce7;color:#166534}.constat-history .constat-action,.constat-history .constat-open{display:inline-flex;align-items:center;gap:7px;justify-content:center;text-decoration:none;font-size:12px;padding:8px 12px;white-space:nowrap;box-shadow:none}.constat-history .constat-open{color:var(--blue-dark);background:var(--field)}.constat-history .constat-open:hover{background:#dff2ff}.constat-history .article-empty{background:#f8fafc;border:1px dashed var(--line);border-radius:12px;padding:12px;color:var(--muted);font-size:12px}@media(max-width:600px){.constat-history-row{flex-wrap:wrap;gap:8px}.constat-history-main{flex-basis:100%}.constat-history-head .constat-action{margin-left:auto}}
+#inventory-header{--navy:#172e43;--ink:#172a3a;--blue:#075e8a;--sub:#546677;--line:#dce3e9;--bg:#f3f5f7;--green:#177446;color-scheme:light;background:var(--bg);color:var(--ink);font:13px/1.45 Arial,Helvetica,sans-serif;overflow:hidden}
+
+#inventory-header *{box-sizing:border-box}
+
+#inventory-header h1,#inventory-header h2,#inventory-header h3,#inventory-header p{margin:0;color:inherit;font-family:inherit;line-height:1.35}
+
+#inventory-header h1{font-size:27px;font-weight:700;letter-spacing:-.7px}
+
+#inventory-header h2{font-size:16px;font-weight:700}
+
+#inventory-header h3{font-size:13px;font-weight:700}
+
+#inventory-header i,#inventory-header svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+
+#inventory-header button,#inventory-header input,#inventory-header select,#inventory-header textarea{font:inherit;color:inherit}
+
+#inventory-header button:focus-visible,#inventory-header input:focus-visible,#inventory-header select:focus-visible,#inventory-header textarea:focus-visible{outline:2px solid #087db3;outline-offset:2px}
+
+#inventory-header [hidden]{display:none!important}
+
+#inventory-header .g-header{min-height:62px;background:var(--navy);color:#fff;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+#inventory-header .g-brand,#inventory-header .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+
+#inventory-header .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
+
+#inventory-header .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
+
+#inventory-header .g-logo img{width:60px;height:35px;object-fit:contain;display:block}
+
+#inventory-header .g-sep{height:28px;width:1px;background:#ffffff35}
+
+#inventory-header .g-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff24;background:#ffffff17}
+
+#inventory-header .g-account strong,#inventory-header .g-account small{display:block}
+
+#inventory-header .g-account small{font-size:11px;color:#c1d0dd}
+html body.articles-page:has(#inventory-header #esi-shell){padding-top:0!important}
+
+html body.articles-page #inventory-header #esi-shell{position:relative!important;inset:auto!important;display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%;background:transparent!important;color:#fff!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none;z-index:auto}
+
+html body.articles-page #inventory-header:has(.g-account) #esi-shell .esi-shell-role{display:none}
+
+html body.articles-page #inventory-header #esi-shell :is(a,button){background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important}
+
+html body.articles-page #inventory-header #esi-shell .esi-shell-expired{background:#fff3d2!important;color:#854d0e!important;white-space:normal}
+
+html body.articles-page #inventory-header #esi-shell :is(a,button):hover{background:#ffffff18!important}
+
+@media(max-width:690px){html body.articles-page #inventory-header #esi-shell{width:100%;justify-content:flex-start}
+}
+
+#inventory-header #esi-shell-logout{margin:0!important}
+#inventory-header .g-header{background:#172e43!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+html body.articles-page{background:#f3f5f7!important;font:13px/1.45 Arial,sans-serif;color:#172e43;display:flex;flex-direction:column;height:100dvh;min-height:540px;margin:0!important}
+#inventory{display:flex;flex-direction:column;flex:1;min-height:0;padding:18px 24px;gap:15px;width:100%;max-width:none;margin:0;background:transparent!important;border:0!important;box-shadow:none!important}
+#inventory .head,#inventory .actions,#inventory .searchbar,#inventory #views,#inventory #selectionActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0;background:transparent!important;border:0!important;box-shadow:none!important}
+#inventory h1{font:700 27px/1.35 Arial;letter-spacing:-.7px;margin:0;color:#172e43}
+#inventory .sub{margin:0;color:#566a79}
+#inventory .card{background:white!important;display:flex;flex-direction:column;min-height:0;flex:1;border:1px solid #dce3e9!important;border-radius:9px!important;box-shadow:none!important;overflow:hidden}
+#inventory :is(.btn,select,#q){font:600 13px/1.4 Arial!important;padding:9px 12px!important;border-radius:6px!important;color:#172e43!important;border:1px solid #d5dee4!important;background:#fff!important;box-shadow:none!important;min-height:38px}
+#inventory :is(select,#q){background:#f8fafb!important;font-weight:400!important;min-width:0;max-width:210px}
+#inventory #q{max-width:none;min-width:min(210px,100%);flex:1;padding-left:34px!important}
+#inventory .searchbar{position:relative;border-bottom:1px solid #e1e7eb!important}
+#inventory .searchbar svg{position:absolute;left:26px;top:24px;color:#566a79;pointer-events:none}
+#inventory svg{width:16px;height:16px;vertical-align:middle;margin-right:6px}
+#inventory #migrateBtn svg{margin:0}
+#inventory :is(.btn,select):hover{background:#edf5fa!important;border-color:#7296aa!important}
+#inventory :is(#printSelectedBtn,#manualArticleCreateBtn){background:#172e43!important;color:white!important}
+#inventory :is(#printSelectedBtn,#manualArticleCreateBtn):hover{background:#075e8a!important}
+#inventory button:disabled{opacity:.45;cursor:default}
+#inventory #deleteSelectedBtn{color:#a53636!important}
+#inventory #deleteSelectedBtn:disabled{display:none}
+#inventory .searchbar,#inventory #selectionActions{padding:13px 15px}
+#inventory #selectionActions{border-top:1px solid #dce3e9!important}
+#inventory #selectionCount{margin-right:auto;font-weight:400}
+#inventory #views{padding:0 15px;gap:18px}
+#inventory #views button,#inventory .article-sort-btn{background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;color:inherit!important}
+#inventory #views button{padding:13px 2px!important;color:#566a79!important;border-bottom:3px solid transparent!important;cursor:pointer;font:600 13px Arial}
+#inventory #views button[aria-pressed=true]{color:#075e8a!important;border-color:#075e8a!important}
+#inventory #info{margin-left:auto;padding:0;color:#172e43;font-weight:600}
+#inventory table{border-collapse:separate;border-spacing:0;min-width:920px}
+#inventory .tablewrap{overflow:auto;flex:1;min-height:0}
+#inventory th,#inventory td{vertical-align:middle;border-bottom:1px solid #e5eaee;letter-spacing:normal;text-transform:none;font-size:13px;padding:11px 12px;overflow-wrap:anywhere}
+#inventory th{white-space:nowrap;position:sticky;top:0;background:#edf2f6!important;color:#41596c;font-size:12px;padding:0}
+#inventory .article-sort-btn{font-size:12px!important;white-space:nowrap;padding:11px 10px!important}
+#inventory input[type=checkbox]{accent-color:#075e8a}
+#inventory td{background:white;cursor:pointer}
+#inventory tbody tr:has(:checked) td,#inventory tbody tr:hover td{background:#edf6fb!important}
+#inventory :is(td,th):nth-child(2){position:sticky;left:0;box-shadow:1px 0 #e7edf1;z-index:1;min-width:98px}
+#inventory th:nth-child(2){z-index:3}
+#inventory .esi-link{color:#075e8a;font-weight:700}
+#inventory .type-badge{font:700 11px Arial;letter-spacing:0;padding:5px 8px;border:0;border-radius:5px}
+#inventory .contenant{background:#f0ecfb;color:#664c91}
+#inventory td:nth-child(4){min-width:170px;max-width:340px}
+#inventory td small{color:#566a79;font-size:12px}
+#inventory td:nth-child(9){white-space:nowrap}
+#inventory [hidden],#inventory:not([data-view=all]) .only-all,#inventory[data-view=all] .combined{display:none!important}
+#inventory[data-view=all] table{min-width:1940px}
+#inventory[data-view=logistics] table{min-width:1260px}
+#articleModalBackdrop{padding:0;justify-content:flex-end;z-index:10000}
+#articleModalBackdrop .article-modal{width:min(720px,100%);height:100dvh;max-height:100dvh;border:0!important;border-radius:0!important;overscroll-behavior:contain}
+#articleModalBackdrop .modal-head,#articleModalBackdrop .article-hero{background:#172e43!important;color:white;border:0!important}
+#articleModalBackdrop .article-modal-heading{padding:15px 20px;border:0}
+#articleModalBackdrop .article-modal-heading img{display:none}
+#articleModalBackdrop .modal-title{font-size:17px;color:white}
+#articleModalBackdrop .modal-sub{color:#dbe7f0}
+#articleModalBackdrop .article-hero{padding-top:6px;flex-wrap:wrap}
+#articleModalBackdrop .article-hero-title{font-size:22px}
+#articleModalBackdrop .identity-layout{grid-template-columns:1fr}
+#articleModalBackdrop .metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#articleModalBackdrop :is(.logistics-grid,.relation-items){grid-template-columns:repeat(2,minmax(0,1fr))}
+#articleModalBackdrop :is(.identity-section,.identity-field,.metric-card,.logistics-card,.linked-card){border:1px solid #dce3e9!important;border-radius:8px!important;box-shadow:none!important;background:white!important}
+#articleModalBackdrop .modal-body{background:#f3f5f7}
+@media(max-width:900px),(max-height:610px){
+html body.articles-page{height:auto}
+#inventory{padding:12px}
+#inventory .tablewrap{flex:auto;max-height:65vh;min-height:240px}
+#inventory #views{gap:9px}
+}
+@media(max-width:550px){
+#inventory .searchbar #q{flex-basis:100%}
+#inventory select{max-width:100%}
+#articleModalBackdrop :is(.logistics-grid,.relation-items){grid-template-columns:1fr}
+}
+#inventory-header,#inventory .card>:not(.tablewrap){flex-shrink:0}
+#inventory .card .tablewrap{min-height:145px}
+#inventory :is(button,input,select):focus-visible{outline:2px solid #087db3;outline-offset:-2px}
+#inventory .sorti-row .esi-link{color:#64748b}
+#inventory .sorti-row td:nth-child(2)::after{content:"Sorti";display:block;font-size:11px;color:#566a79}
+#inventory .head>.actions{width:auto!important;max-width:100%}
+@media(min-width:901px) and (max-width:1150px){html body.articles-page{min-height:660px}}
+
+#inventory[data-view=general] tr>:is(:nth-child(5),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(15),:nth-child(16)){display:none!important}
+#inventory[data-view=logistics] tr>:is(:nth-child(3),:nth-child(5),:nth-child(8),:nth-child(9),:nth-child(10),:nth-child(16)){display:none!important}
+#inventory[data-view=reports] tr>:is(:nth-child(3),:nth-child(5),:nth-child(9),:nth-child(10),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(15)){display:none!important}
 </style>
 </head>
-<body>
-<div class="wrap">
-  <div class="card">
-    <div class="head">
-      <div class="brand">
-        <img src="/static/logo.png" alt="ESI">
-        <div><div class="title">BASE ARTICLES · PRE-PACKINGS · PACKINGS</div><div class="sub">Référentiel global des Articles, Pre-Packings et Packings ESI TICKETS</div></div>
-      </div>
-      <div class="actions">
-        <button class="btn" onclick="location.href='/gestion-reception'">Gestion réception</button>
-        <button class="btn primary" id="excelImportBtn">Importer un Excel</button>
-        <button class="btn" id="migrateBtn">Synchroniser l’existant</button>
-        <button class="btn" id="duplicatesBtn">Rechercher les doublons</button>
-      </div>
+<body class="articles-page"><div id="inventory-header"><header class="g-header">
+ <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+ {% set account=g.esi_user|default({},true) %}{% if account %}<div class="g-account"><span class="g-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 11a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 22q0-6 7-6t7 6"/></svg></span><div><strong>{{ ((account.prenom or '') ~ ' ' ~ (account.nom or ''))|trim or account.email }}</strong><small>{{'Administrateur' if account.profil=='ADMIN' else 'Agent PYMO' if account.profil=='AGENT_PYMO' else account.profil|title}}</small></div></div>
+ {% endif %}</header></div>
+<script>
+  const inventoryShell=document.getElementById('esi-shell');
+  if(inventoryShell) document.querySelector('#inventory-header header').appendChild(inventoryShell);
+</script>
+<main id="inventory">
+  <div class="head">
+    <div><h1>Base Articles</h1><div class="sub">Articles, Pre-packings et Packings</div></div>
+    <div class="actions">
+      <button class="btn" onclick="location.href='/gestion-reception'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg>Gestion Réception</button>
+      <button class="btn" id="excelImportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7"/></svg>Importer un Excel</button>
+      <button class="btn" id="duplicatesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h13v13H8zM15 5V3H3v12h2"/></svg>Doublons possibles</button>
+      <button class="btn" id="migrateBtn" title="Synchroniser l’existant" aria-label="Synchroniser l’existant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg></button>
     </div>
+  </div>
+  <div class="card">
     <div class="searchbar">
-      <input id="q" placeholder="Rechercher : ESI-125, référence, dossier, client, projet, description, stockage...">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+      <input id="q" type="search" aria-label="Rechercher dans la base" autocomplete="off" placeholder="Rechercher un n° ESI, une référence, un dossier, un projet…">
       <select id="typeFilter" aria-label="Filtrer par type">
         <option value="">Tous les types</option>
         <option value="ARTICLE">Articles</option>
         <option value="PRE-PACKING">Pre-Packings</option>
         <option value="PACKING">Packings</option>
       </select>
-      <button class="btn primary" id="searchBtn">Rechercher</button>
-      <button class="btn" id="resetBtn">Tout afficher</button>
+      <select id="clientFilter" aria-label="Client parmi les résultats chargés"><option value="">Tous les clients</option></select>
+      <select id="siteFilter" aria-label="Stockage parmi les résultats chargés"><option value="">Tous les stockages</option></select>
+      <button class="btn" id="resetBtn">Réinitialiser</button>
     </div>
-    <div class="selection-actions" id="selectionActions">
-      <span class="selection-count" id="selectionCount">0 article sélectionné</span>
-      <button class="btn primary" id="printSelectedBtn" type="button">Imprimer les étiquettes</button>
-      <button class="btn primary" id="editSelectedBtn" type="button">Modifier</button>
-      <button class="btn danger" id="deleteSelectedBtn" type="button">Supprimer</button>
+    <div id="views" role="group" aria-label="Vues de la base">
+      <button data-view="general">Vue générale</button>
+      <button data-view="logistics">Logistique</button>
+      <button data-view="reports">Constats</button>
+      <button data-view="all">Toutes les colonnes</button>
+      <span id="info" role="status">Chargement…</span>
     </div>
-    <div class="info" id="info">Chargement…</div>
     <div class="tablewrap">
       <table>
         <thead><tr>
-          <th class="select-col"><input class="select-all" id="selectAll" type="checkbox" title="Tout sélectionner"></th>
+          <th class="select-col"><input class="select-all" id="selectAll" type="checkbox" title="Sélectionner les lignes visibles"></th>
           <th scope="col" data-sort="esi" aria-sort="descending"><button type="button" class="article-sort-btn" title="Trier par N° ESI"><span>N° ESI</span><span class="article-sort-icon" aria-hidden="true">↓</span></button></th>
           <th scope="col" data-sort="type" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Type"><span>Type</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="reference" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Référence"><span>Référence</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
@@ -126,8 +268,8 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
           <th scope="col" data-sort="dossier" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Dossier"><span>Dossier</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="client" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Client"><span>Client</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="projet" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Projet"><span>Projet</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
-          <th scope="col" data-sort="dimensions" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Dimensions"><span>Dimensions</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
-          <th scope="col" data-sort="poids" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Poids"><span>Poids</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="dimensions" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Dimensions"><span>Dimensions (cm)</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
+          <th scope="col" data-sort="poids" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Poids"><span>Poids (kg)</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="stockage" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Stockage"><span>Stockage</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="prepacking" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par N° Pre-Packing"><span>N° Pre-Packing</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
           <th scope="col" data-sort="type_prepacking" aria-sort="none"><button type="button" class="article-sort-btn" title="Trier par Type Pre-Packing"><span>Type Pre-Packing</span><span class="article-sort-icon" aria-hidden="true">↕</span></button></th>
@@ -139,8 +281,15 @@ table{width:100%;border-collapse:collapse;min-width:980px}th,td{padding:11px 10p
       </table>
       <div class="empty" id="empty" style="display:none">Aucun article trouvé.</div>
     </div>
+    <div id="selectionActions">
+      <span id="selectionCount" role="status"></span>
+      <button class="btn" id="clearSelection">Désélectionner</button>
+      <button class="btn" id="deleteSelectedBtn" disabled>Supprimer</button>
+      <button class="btn" id="editSelectedBtn" disabled>Modifier</button>
+      <button class="btn" id="printSelectedBtn" disabled>Imprimer les étiquettes</button>
+    </div>
   </div>
-</div>
+</main>
 
 <div class="modal-backdrop" id="articleModalBackdrop" aria-hidden="true">
   <div class="modal article-modal" role="dialog" aria-modal="true">
@@ -214,7 +363,7 @@ const articlesNav=window.ESINavigation?.readContext('list')||{};
 if(typeof articlesNav.search==='string')q.value=articlesNav.search;
 if([...typeFilter.options].some(o=>o.value===articlesNav.type))typeFilter.value=articlesNav.type;
 const articleScroll=document.querySelector('.tablewrap');
-function saveArticlesContext(){window.ESINavigation?.writeContext('list',{search:q.value,type:typeFilter.value,sortKey:articleSortState.key,sortDirection:articleSortState.direction,scrollTop:articleScroll.scrollTop,scrollLeft:articleScroll.scrollLeft});}
+function saveArticlesContext(){window.ESINavigation?.writeContext('list',{search:q.value,type:typeFilter.value,client:clientFilter.value,site:siteFilter.value,view:activeView,sortKey:articleSortState.key,sortDirection:articleSortState.direction,scrollTop:articleScroll.scrollTop,scrollLeft:articleScroll.scrollLeft});}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function articleType(a){const c=String((a&&a.categorie_metier)||'').trim().toUpperCase();if(['ARTICLE','PRE-PACKING','PACKING'].includes(c))return c;return String((a&&a.type_objet)||'PRODUIT').trim().toUpperCase()==='CONTENANT'?'PRE-PACKING':'ARTICLE'}
 function prePackingTypeLabel(v){return String(v||'').trim()==='Caisse bois'?'Packing bois':String(v||'').trim()}
@@ -353,53 +502,169 @@ let navScrollTimer;
 articleScroll.addEventListener('scroll',()=>{clearTimeout(navScrollTimer);navScrollTimer=setTimeout(saveArticlesContext,150);},{passive:true});
 window.addEventListener('pagehide',saveArticlesContext);
 
+const clientFilter=document.getElementById('clientFilter'),siteFilter=document.getElementById('siteFilter');
+const selectedArticles=new Set(),selectVisible=document.getElementById('selectAll');
+const articleViews={
+  general:['esi','type','reference','dossier','client','projet','dimensions','poids','stockage'],
+  logistics:['esi','reference','dossier','client','stockage','prepacking','type_prepacking','packing','relations'],
+  reports:['esi','reference','dossier','client','projet','stockage','constats'],
+  all:articleSortHeaders.map(h=>h.dataset.sort)
+};
+const viewButtons=document.querySelectorAll('#views button');
+let activeView=Object.hasOwn(articleViews,articlesNav.view)?articlesNav.view:'general';
+let searchTimer,requestId=0,pendingRequest;
+function setArticleView(view){
+  activeView=view;
+  viewButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+  document.getElementById('inventory').dataset.view=view;
+  articleSortHeaders.find(h=>h.dataset.sort==='reference').querySelector('span').textContent=view==='all'?'Référence':'Référence / Désignation';
+  if(!articleViews[view].includes(articleSortState.key)){
+    articleSortState={key:'esi',direction:-1};
+    applyArticleSort();
+  }
+  updateArticleSortHeaders();
+  articleScroll.scrollLeft=0;
+}
+viewButtons.forEach(b=>b.onclick=()=>{setArticleView(b.dataset.view);saveArticlesContext()});
+setArticleView(activeView);
+function filterValue(row,key){
+  const value=String(row[key]||'').trim();
+  return key==='lieu_stockage'?value.split(' · ')[0]:value;
+}
+function fillFilters(){
+  for(const [select,key,previous] of [[clientFilter,'client',articlesNav.client],[siteFilter,'lieu_stockage',articlesNav.site]]){
+    const value=select.dataset.ready?select.value:previous;
+    select.dataset.ready='1';
+    select.length=1;
+    const values=new Set(currentRows.map(row=>filterValue(row,key)).filter(Boolean));
+    for(const v of [...values].sort(articleSortCollator.compare))select.add(new Option(v,v));
+    if(value&&values.has(value))select.value=value;
+  }
+}
+function filterArticles(){
+  let count=0;
+  currentRows.forEach((row,i)=>{
+    const visible=(!clientFilter.value||filterValue(row,'client')===clientFilter.value)
+      &&(!siteFilter.value||filterValue(row,'lieu_stockage')===siteFilter.value);
+    body.children[i].hidden=!visible;
+    if(visible)count++;
+  });
+  const n=currentRows.length;
+  info.textContent=count+' / '+n+' lignes'+(n===500?' · Limite atteinte, affine la recherche':'');
+  empty.textContent='Aucun résultat. Modifie les filtres ou réinitialise la recherche.';
+  empty.style.display=count?'none':'block';
+  updateSelectionActions();
+}
+for(const filter of [clientFilter,siteFilter])filter.onchange=()=>{
+  filterArticles();articleScroll.scrollTop=0;saveArticlesContext();
+};
+function selectedEsiIds(){return [...selectedArticles]}
+function visibleBoxes(){return [...body.querySelectorAll('tr:not([hidden]) .row-check')]}
+function updateSelectionActions(){
+  const boxes=visibleBoxes(),total=selectedArticles.size;
+  let visible=0;
+  for(const cb of boxes){
+    cb.checked=selectedArticles.has(cb.dataset.esi);
+    if(cb.checked)visible++;
+  }
+  selectVisible.checked=visible>0&&visible===boxes.length;
+  selectVisible.indeterminate=visible>0&&visible<boxes.length;
+  selectVisible.disabled=!boxes.length;
+  const hidden=total-visible;
+  document.getElementById('selectionCount').textContent=!total?'Clique sur une ligne pour ouvrir sa fiche':
+    total+(total===1?' ligne sélectionnée':' lignes sélectionnées')+(hidden?' · '+hidden+' hors filtre':'');
+  document.getElementById('clearSelection').disabled=!total;
+  for(const id of ['editSelectedBtn','deleteSelectedBtn','printSelectedBtn']){
+    const b=document.getElementById(id);
+    b.disabled=!total||!!b.dataset.busy||(hidden>0&&id!=='printSelectedBtn');
+    b.title=hidden&&id!=='printSelectedBtn'?'Toutes les lignes sélectionnées doivent être visibles':'';
+  }
+  const print=document.getElementById('printSelectedBtn');
+  if(!print.dataset.busy)print.textContent='Imprimer les étiquettes'+(total?' ('+total+')':'');
+}
+document.getElementById('clearSelection').onclick=()=>{selectedArticles.clear();updateSelectionActions()};
+selectVisible.onchange=()=>{
+  for(const cb of visibleBoxes()){
+    if(selectVisible.checked)selectedArticles.add(cb.dataset.esi);
+    else selectedArticles.delete(cb.dataset.esi);
+  }
+  updateSelectionActions();
+};
+body.addEventListener('change',e=>{
+  if(!e.target.matches('.row-check'))return;
+  const id=e.target.dataset.esi;
+  if(e.target.checked)selectedArticles.add(id);else selectedArticles.delete(id);
+  updateSelectionActions();
+});
+
 async function load(){
+  clearTimeout(searchTimer);
+  const seq=++requestId;
+  pendingRequest?.abort();
+  pendingRequest=new AbortController();
   saveArticlesContext();
+  const savedTop=articleScroll.scrollTop;
   info.textContent='Recherche…';
   try{
     let url='/api/articles?q='+encodeURIComponent(q.value.trim())+'&limit=500';
     if(typeFilter.value)url+='&type_objet='+encodeURIComponent(typeFilter.value);
-    const r=await fetch(url,{cache:'no-store'});
+    const r=await fetch(url,{cache:'no-store',signal:pendingRequest.signal});
     const rows=await apiJson(r);
+    if(seq!==requestId)return;
     if(!r.ok)throw new Error((rows&&rows.error)||'Impossible de charger la Base Articles');
     if(!Array.isArray(rows))throw new Error('Réponse invalide de la Base Articles');
     body.innerHTML='';
     empty.style.display=rows.length?'none':'block';
     currentRows=rows;
-    document.getElementById('selectAll').checked=false;
-    updateSelectionActions();
+    fillFilters();
     rows.forEach(a=>{
-    const dims=[a.longueur_cm,a.largeur_cm,a.hauteur_cm].filter(Boolean).join(' x '),type=articleType(a);
+    const measures=[a.longueur_cm,a.largeur_cm,a.hauteur_cm];
+    const dims=measures.some(Boolean)?measures.map(n=>n||'–').join(' × '):'',type=articleType(a);
     const tr=document.createElement('tr');
     if(type==='PRE-PACKING')tr.classList.add('container-row');
     if(type==='PACKING')tr.classList.add('packing-row');
     const isSorti=String(a.statut_logistique||'').trim().toUpperCase()==='SORTI'||String(a.lieu_stockage||'').trim().toUpperCase()==='SORTI';
+    tr.dataset.esi=a.esi_id;
     if(isSorti)tr.classList.add('sorti-row');
-    tr.innerHTML=`<td class="select-col"><input class="row-check" type="checkbox" data-esi="${esc(a.esi_id)}"></td>
+    tr.innerHTML=`<td class="select-col"><input class="row-check" aria-label="Sélectionner ${esc(a.esi_id)}" type="checkbox" data-esi="${esc(a.esi_id)}"></td>
       <td><a href="#" class="esi-link" data-esi="${esc(a.esi_id)}">${esc(a.esi_id)}</a>${a.partie_label?`<span class="part-badge">Partie ${esc(a.partie_label)}</span>${a.parent_esi?`<span class="part-parent">de ${esc(a.parent_esi)}</span>`:''}`:(a.article_en_plusieurs_parties==='Oui'?`<span class="main-article-badge">Article principal</span>`:'')}</td>
       <td>${typeBadge(a)}</td>
-      <td><strong>${esc(a.reference_affichee||a.reference||'-')}</strong></td>
+      <td><span class="combined"><strong>${esc(a.description||'—')}</strong><br><small>${esc(a.reference_affichee||a.reference||'—')}</small></span><strong class="only-all">${esc(a.reference_affichee||a.reference||'—')}</strong></td>
       <td>${esc(a.description||'-')}</td><td>${esc(dossierAuto(a))}</td><td>${esc(a.client||'-')}</td>
       <td>${esc(a.projet||'-')}</td><td>${esc(dims||'-')}</td><td>${esc(a.poids_kg||'-')}</td>
       <td>${esc(a.lieu_stockage||'-')}</td><td><strong>${esc(type==='PACKING'?'-':(a.dernier_colis||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?'-':(prePackingTypeLabel(a.type_colis)||'-'))}</strong></td><td><strong>${esc(type==='PACKING'?(a.reference_affichee||a.reference||'-'):(a.ref_caisse_affichee||packingReferenceDisplay(a.ref_caisse,dossierAuto(a))))}</strong></td><td class="relation-cell">${relationsCell(a)}</td><td>${type==='PACKING'?'—':a.constats_count===undefined?'Indisponible':a.constats_count?`<strong style="color:#21834b">✓ ${a.constats_count}</strong><br><small>${esc(new Date(a.constats_last).toLocaleDateString('fr-FR'))}</small>`:'Aucun'}</td>`;
     body.appendChild(tr);
   });
     applyArticleSort();
-    const label=typeFilter.value==='PRE-PACKING'?'Pre-Packing(s)':(typeFilter.value==='PACKING'?'Packing(s)':(typeFilter.value==='ARTICLE'?'Article(s)':'élément(s)'));
-    info.textContent=`${rows.length} ${label} affiché(s)${rows.length===500?' · 500 résultats maximum : affinez la recherche pour accéder aux autres éléments':''}`;
+    filterArticles();
+    articleScroll.scrollTop=savedTop;
+    saveArticlesContext();
   }catch(e){
+    if(seq!==requestId||e.name==='AbortError')return;
     console.error('Chargement Base Articles impossible',e);
     body.innerHTML='';
     currentRows=[];
+    updateSelectionActions();
     empty.style.display='block';
     empty.textContent='Impossible de charger la Base Articles : '+(e.message||e);
     info.textContent='Erreur de chargement';
   }
 }
-document.getElementById('searchBtn').onclick=load;
-document.getElementById('resetBtn').onclick=()=>{q.value='';typeFilter.value='';load()};
-typeFilter.addEventListener('change',load);
-q.addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+document.getElementById('resetBtn').onclick=()=>{
+  q.value=typeFilter.value=clientFilter.value=siteFilter.value='';
+  articleSortState={key:'esi',direction:-1};
+  articleScroll.scrollTop=articleScroll.scrollLeft=0;
+  load();
+};
+typeFilter.addEventListener('change',()=>{articleScroll.scrollTop=0;load()});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)load()});
+q.addEventListener('input',()=>{
+  clearTimeout(searchTimer);
+  requestId++;
+  pendingRequest?.abort();
+  articleScroll.scrollTop=0;
+  searchTimer=setTimeout(load,350);
+});
 
 const excelImportInput=document.getElementById('excelImportInput');
 const excelImportBtn=document.getElementById('excelImportBtn');
@@ -493,7 +758,7 @@ document.getElementById('migrateBtn').onclick=async()=>{
   if(!confirm("Attribuer un numéro ESI aux articles déjà présents dans les tickets ?"))return;
   const b=document.getElementById('migrateBtn');b.disabled=true;b.textContent='Import en cours…';
   try{const r=await fetch('/api/articles/migrate',{method:'POST'});const d=await apiJson(r);alert(`Synchronisation terminée.\nTickets Articles parcourus : ${d.tickets||0}\nArticles créés : ${d.articles_crees||0}\nPackings traités : ${d.packings_traites||0}\nPackings créés : ${d.packings_crees||0}\nPackings mis à jour : ${d.packings_mis_a_jour||0}\nErreurs : ${(d.errors||[]).length}`);load()}
-  catch(e){alert("Erreur lors de l'import.")}finally{b.disabled=false;b.textContent='Synchroniser l’existant'}
+  catch(e){alert("Erreur lors de l'import.")}finally{b.disabled=false;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>'}
 };
 
 document.getElementById('duplicatesBtn').onclick=async()=>{
@@ -506,9 +771,9 @@ document.getElementById('duplicatesBtn').onclick=async()=>{
     if(!(d.deletable_count||0)){alert(message);return}
     message+='\n\nSupprimer maintenant les lignes en double ?\nUne occurrence sera toujours conservée.';if(!confirm(message))return;
     b.textContent='Suppression des doublons…';const rd=await fetch('/api/articles/delete-duplicates',{method:'POST'});const dd=await apiJson(rd);if(!rd.ok&&rd.status!==207)throw new Error(dd.error||'Erreur lors de la suppression des doublons');
-    let result=`${dd.deleted_count||0} ligne(s) en double supprimée(s).`;if(dd.protected_count)result+=`\n${dd.protected_count} ligne(s) protégée(s) conservée(s).`;if((dd.errors||[]).length)result+=`\nErreurs : ${(dd.errors||[]).length}`;alert(result);await load();
+    let result=`${dd.deleted_count||0} ligne(s) en double supprimée(s).`;if(dd.protected_count)result+=`\n${dd.protected_count} ligne(s) protégée(s) conservée(s).`;if((dd.errors||[]).length)result+=`\nErreurs : ${(dd.errors||[]).length}`;alert(result);selectedArticles.clear();await load();
   }catch(e){alert(e.message||'Erreur lors de la recherche des doublons.')}
-  finally{b.disabled=false;b.textContent='Rechercher les doublons'}
+  finally{b.disabled=false;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h13v13H8zM15 5V3H3v12h2"/></svg>Doublons possibles'}
 };
 
 function valueText(v){const s=String(v??'').trim();return s&&s!=='-'?s:'-'}
@@ -831,11 +1096,10 @@ async function openArticleDetail(esi){
   try{const r=await fetch('/api/articles/'+encodeURIComponent(esi),{cache:'no-store'}),d=await apiJson(r);if(generation!==articleDetailGeneration)return;if(!r.ok)throw new Error(d.error||'Article introuvable');articleDetailState.detail=d;renderArticleDetail(d,false)}catch(e){if(generation!==articleDetailGeneration)return;content.innerHTML=`<div class="empty">${esc(e.message||'Impossible de charger l’article.')}</div>`}
 }
 
-function selectedEsiIds(){return [...document.querySelectorAll('.row-check:checked')].map(cb=>cb.dataset.esi).filter(Boolean)}
-function updateSelectionActions(){const ids=selectedEsiIds(),bar=document.getElementById('selectionActions');document.getElementById('selectionCount').textContent=`${ids.length} élément${ids.length>1?'s':''} sélectionné${ids.length>1?'s':''}`;bar.classList.toggle('show',ids.length>0);const printBtn=document.getElementById('printSelectedBtn');if(!printBtn.disabled)printBtn.textContent=`Imprimer les étiquettes (${ids.length})`}
 document.getElementById('printSelectedBtn').onclick=async()=>{
   const ids=selectedEsiIds();if(!ids.length)return;
-  const btn=document.getElementById('printSelectedBtn');
+  if(ids.length>visibleBoxes().filter(cb=>cb.checked).length&&!confirm('La sélection contient des lignes hors filtre. Imprimer les '+ids.length+' étiquettes ?'))return;
+  const btn=document.getElementById('printSelectedBtn');btn.dataset.busy='1';
   const preview=window.open('','_blank');
   if(preview){preview.opener=null;preview.document.title='Étiquettes ESI';preview.document.body.textContent='Génération des étiquettes…';}
   btn.disabled=true;btn.textContent='Génération…';
@@ -849,7 +1113,7 @@ document.getElementById('printSelectedBtn').onclick=async()=>{
     else{const a=document.createElement('a');a.href=url;a.download='etiquettes_selection.pdf';document.body.appendChild(a);a.click();a.remove();}
     setTimeout(()=>URL.revokeObjectURL(url),600000);
   }catch(e){if(preview&&!preview.closed)preview.close();alert(e.message||'Impossible de générer les étiquettes.');}
-  finally{btn.disabled=false;updateSelectionActions();}
+  finally{delete btn.dataset.busy;updateSelectionActions();}
 };
 const editableFields=[['type_objet','Type'],['reference','Référence'],['description','Description'],['dossier','Dossier'],['client','Client'],['charge_projet','Chargé de projet'],['projet','Projet / expo'],['ref_caisse','Réf. Packing'],['transporteur_ref','Réf. transporteur'],['longueur_cm','Longueur (cm)'],['largeur_cm','Largeur (cm)'],['hauteur_cm','Hauteur (cm)'],['poids_kg','Poids (kg)'],['lieu_stockage','Lieu de stockage'],['statut_logistique','Statut logistique'],['dernier_colis','N° Pre-Packing'],['oeuvre_reference','N° réf œuvre'],['artiste','Nom de l’artiste'],['oeuvre_titre','Titre de l’œuvre'],['oeuvre_technique','Technique de l’œuvre'],['oeuvre_longueur_cm','Longueur œuvre (cm)'],['oeuvre_largeur_cm','Largeur œuvre (cm)'],['oeuvre_hauteur_cm','Hauteur œuvre (cm)'],['oeuvre_poids_kg','Poids œuvre (kg)'],['statut_douanier','Statut douanier'],['ima_numero','N° IMA'],['ima_date','Date de l’IMA'],['oeuvre_inventaire','N° inventaire'],['oeuvre_date','Date de création de l’œuvre'],['oeuvre_dimensions_source','Dimensions œuvre (texte source)'],['oeuvre_dimensions_cadre','Dimensions avec cadre'],['preteur_nom','Prêteur'],['preteur_pays','Pays prêteur'],['preteur_ville','Ville prêteur'],['source_enlevement','Enlèvement prévu (source)'],['source_livraison','Livraison prévue (source)'],['source_emballage_reference','N° emballage source'],['source_emballage_type','Type emballage source']];
 function closeEditModal(){const b=document.getElementById('editModalBackdrop');b.classList.remove('open');b.setAttribute('aria-hidden','true')}
@@ -867,12 +1131,15 @@ document.getElementById('editSaveBtn').onclick=async()=>{
 };
 document.getElementById('deleteSelectedBtn').onclick=async()=>{
   const ids=selectedEsiIds();if(!ids.length)return;if(!confirm(`Supprimer définitivement ${ids.length} article${ids.length>1?'s':''} ?\n\nLes articles déjà liés à un ticket ou à une réception seront protégés et ne seront pas supprimés.`))return;
-  const btn=document.getElementById('deleteSelectedBtn');btn.disabled=true;btn.textContent='Suppression…';try{const r=await fetch('/api/articles/bulk-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:ids})}),d=await apiJson(r);if(!r.ok&&r.status!==207)throw new Error(d.error||'Erreur de suppression');let msg=`${d.deleted_count||0} article(s) supprimé(s).`;if((d.protected||[]).length)msg+=`\n${(d.protected||[]).length} article(s) protégé(s) car liés à un historique.`;if((d.errors||[]).length)msg+=`\nErreurs : ${(d.errors||[]).length}`;alert(msg);await load();updateSelectionActions()}catch(e){alert(e.message||'Erreur de suppression.')}finally{btn.disabled=false;btn.textContent='Supprimer'}
+  const btn=document.getElementById('deleteSelectedBtn');btn.dataset.busy='1';btn.disabled=true;btn.textContent='Suppression…';try{const r=await fetch('/api/articles/bulk-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({esi_ids:ids})}),d=await apiJson(r);if(!r.ok&&r.status!==207)throw new Error(d.error||'Erreur de suppression');let msg=`${d.deleted_count||0} article(s) supprimé(s).`;if((d.protected||[]).length)msg+=`\n${(d.protected||[]).length} article(s) protégé(s) car liés à un historique.`;if((d.errors||[]).length)msg+=`\nErreurs : ${(d.errors||[]).length}`;alert(msg);ids.forEach(id=>selectedArticles.delete(id));await load();updateSelectionActions()}catch(e){alert(e.message||'Erreur de suppression.')}finally{delete btn.dataset.busy;btn.textContent='Supprimer';updateSelectionActions()}
 };
-document.getElementById('selectAll').addEventListener('change',e=>{document.querySelectorAll('.row-check').forEach(cb=>cb.checked=e.target.checked);updateSelectionActions()});
-body.addEventListener('change',e=>{if(!e.target.classList.contains('row-check'))return;const boxes=[...document.querySelectorAll('.row-check')];document.getElementById('selectAll').checked=boxes.length>0&&boxes.every(x=>x.checked);updateSelectionActions()});
 body.addEventListener('click',async e=>{
-  const link=e.target.closest('.esi-link,.relation-open');if(!link)return;e.preventDefault();
+  const link=e.target.closest('.esi-link,.relation-open');if(!link){
+    const row=e.target.closest('tr');
+    if(row&&!e.target.closest('a,button,input,.select-col')&&!window.getSelection()?.toString())openArticleDetail(row.dataset.esi);
+    return;
+  }
+  e.preventDefault();
   if(link.dataset.esi){openArticleDetail(link.dataset.esi);return}
   if(link.dataset.relatedEsi){openArticleDetail(link.dataset.relatedEsi);return}
   const kind=String(link.dataset.relatedType||'').trim(),ref=String(link.dataset.relatedRef||'').trim(),dossier=String(link.dataset.relatedDossier||'').trim();
