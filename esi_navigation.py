@@ -16,7 +16,7 @@ COMMON = ("/accueil", "/demandeur", "/gestionnaire", "/gestion-reception", "/rec
           "/operateur", "/aller-voir", "/catalogue-caisses",
           "/catalogue-methodologies", "/devis-caisses", "/constats",
           "/agent-pymo", "/caisserie", "/administrateur", "/admin",
-          "/reporting", "/cleaner", "/packing/historique", "/changer-mot-de-passe")
+          "/reporting", "/litiges", "/cleaner", "/packing/historique", "/changer-mot-de-passe")
 QUERY_KEYS = {"ticket", "esi_id", "dossier", "source", "ref", "esi", "q",
               "page", "client", "target_esi", "titre", "nouveau", "caisse", "module"}
 
@@ -43,7 +43,7 @@ def permitted_page(path, role):
         return (inside(path, "/agent-pymo") or inside(path, "/constats")) and not inside(path, "/constats/espace-client")
     if role not in ("ADMIN", "GESTIONNAIRE", "DEMANDEUR"):
         return False
-    if role != "ADMIN" and any(inside(path, p) for p in ("/administrateur", "/admin", "/reporting", "/cleaner", "/caisserie")):
+    if role != "ADMIN" and any(inside(path, p) for p in ("/administrateur", "/admin", "/reporting", "/litiges", "/cleaner", "/caisserie")):
         return False
     if role == "DEMANDEUR" and any(inside(path, p) for p in ("/accueil", "/gestionnaire", "/mise-en-caisse")):
         return False

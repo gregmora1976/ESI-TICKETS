@@ -30,6 +30,9 @@ def register_security(app, db_request, load_ticket):
         from esi_accueil import register_accueil
         register_accueil(app, db_request)
 
+    from esi_litiges import register_litiges
+    register_litiges(app, db_request)
+
     def find_user(email):
         email = (email or '').strip().lower()
         if not email or len(email) > 254: return None
@@ -76,6 +79,9 @@ def register_security(app, db_request, load_ticket):
     def auth_before_request():
         if not AUTH_ENABLED: return None
         path = request.path
+        # Collecteur qualite : seule cette route POST utilise son jeton dedie.
+        if path == '/api/litiges/import' and request.method == 'POST':
+            return None
         # Webhook Trello: route unique, authentifiée par signature HMAC dans le blueprint.
         if path == '/agent-pymo/trello/webhook' and request.method in ('HEAD','POST'):
             return None
