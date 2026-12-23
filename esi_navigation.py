@@ -132,7 +132,90 @@ def inject_shell(body, nav, path):
     return body
 
 
+# Screen styles are opt-in. Exclude the validated workspaces, public QR labels,
+# downloads, HTML fragments and all API responses, even under a known prefix.
+_SCREEN_GROUPS = {
+    "account": ("/login", "/initialiser-admin", "/premiere-connexion",
+                "/demander-acces", "/changer-mot-de-passe"),
+    "home": ("/accueil", "/splash"),
+    "history": ("/constats/import-historique", "/constats/corbeille"),
+    "admin": ("/administrateur", "/administrateur/pymo-remplacement",
+              "/admin/utilisateurs", "/admin/utilisateurs/importer", "/admin/journal"),
+    "client": ("/client-pymo", "/client-pymo/articles", "/client-pymo/demandes",
+               "/client-pymo/demandes/nouvelle"),
+    "workshop": ("/caisserie", "/caisserie/demandes", "/caisserie/planning",
+                 "/caisserie/devis", "/caisserie/superviseur", "/caisserie/modeles-caisses"),
+    "report": ("/reporting", "/reporting/aller-voir", "/reporting/caisse",
+               "/reporting/devis", "/reporting/utilisateurs", "/reporting/stockage",
+               "/reporting/scans-caisses"),
+    "tools": ("/catalogue-caisses", "/catalogue-methodologies", "/cleaner",
+              "/aller-voir", "/mise-en-caisse", "/bon-sortie", "/reception"),
+    "estimate": ("/devis-caisses", "/devis-caisses/index.html", "/devis-caisses/admin"),
+    "scan": ("/operateur", "/packing/historique"),
+    "agent": ("/agent-pymo/trello", "/agent-pymo/trello/demandes",
+              "/agent-pymo/trello/demandes/nouvelles", "/agent-pymo/constats",
+              "/agent-pymo/constats/reception", "/agent-pymo/constats/nouveau",
+              "/agent-pymo/articles", "/agent-pymo/receptions"),
+}
+_SCREENS = {path: group for group, paths in _SCREEN_GROUPS.items() for path in paths}
+
+
+def screen_group(path):
+    path = path.rstrip("/")
+    if re.fullmatch(r"/client-pymo/(articles|demandes)/[^/]+", path):
+        return "client"
+    if re.fullmatch(r"/client-pymo/constats/[0-9a-fA-F-]{36}", path):
+        return "client"
+    if re.fullmatch(r"/agent-pymo/(action|avis)/[^/]+", path):
+        return "agent"
+    if re.fullmatch(r"/(article|pre-packing|colis)/[^/]+", path):
+        return "scan"
+    return _SCREENS.get(path)
+
+
+def style_screen(body, group, user):
+    if not group or 'data-esi-ui=' in body or not re.search(r'<html\b', body, re.I):
+        return body
+    if group == "scan" and not re.search(r'<main\b', body, re.I):
+        return body
+    body = re.sub(r'<html\b', '<html data-esi-ui="' + group + '"', body, count=1, flags=re.I)
+    assets = '<link rel="stylesheet" media="screen" href="/static/esi-workspace.css?v=1">'
+    # Some account screens have an implicit head and body.
+    head = re.search(r'</head\s*>', body, re.I)
+    end = head or re.search(r'</(?:body|html)\s*>', body, re.I)
+    if not end:
+        return body
+    body = body[:end.start()] + assets + body[end.start():]
+    if group not in ("client", "scan") and 'id="esi-shell"' in body:
+        brand = ('<span class="esi-ui-brand"><img src="/static/logo.png" alt="ESI">'
+                 '<strong>ESI TICKETS</strong></span>')
+        body = body.replace('<div class="esi-shell-links">', brand + '<div class="esi-shell-links">', 1)
+        name = " ".join(str(user.get(k) or "").strip() for k in ("prenom", "nom")).strip()
+        if name:
+            tag = '<span class="esi-shell-role">'
+            body = body.replace(tag, tag + '<strong>' + escape(name) + '</strong>', 1)
+    return body
+
+
 def register_navigation(app):
+    # Flask executes this after the shell has been inserted. The client and
+    # scanner retain their independent navigation and role checks.
+    @app.after_request
+    def apply_workspace_style(response):
+        if (response.status_code != 200 or response.mimetype != "text/html"
+                or response.direct_passthrough or response.is_streamed
+                or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
+            return response
+        group = screen_group(request.path)
+        if not group:
+            return response
+        body = response.get_data(as_text=True)
+        styled = style_screen(body, group, getattr(g, "esi_user", None) or {})
+        if styled != body:
+            response.set_data(styled)
+            response.headers.pop("ETag", None)
+        return response
+
     @app.after_request
     def add_esi_shell(response):
         path = request.path
