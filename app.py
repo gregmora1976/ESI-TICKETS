@@ -793,7 +793,7 @@ def _arrival_item_project(ticket, item):
     )).strip()
 
 
-def _normalise_arrival_items(avis):
+def _normalise_arrival_items(avis, *, project_per_row=False):
     """Fige l'identité de chaque ligne avant la création du ticket et des ESI."""
     principal = _as_text(avis.get('dossier_ref')).strip()
     client = _as_text(avis.get('client')).strip()
@@ -822,7 +822,8 @@ def _normalise_arrival_items(avis):
             if actual_client and actual_client.casefold() != client.casefold():
                 raise ValueError(f'Ligne {pos} : {esi} appartient au client {actual_client}.')
             dossier = _as_text(actual.get('dossier')).strip() or dossier
-            projet = _as_text(actual.get('projet')).strip() or projet
+            if not project_per_row:
+                projet = _as_text(actual.get('projet')).strip() or projet
             item['esi_id'] = esi
             item['esi_ids'] = [esi]
         if not dossier or not projet:
@@ -11486,7 +11487,7 @@ def api_create_ticket(form_override=None):
         if not isinstance(avis_arrivee.get('items'), list) or not avis_arrivee.get('items'):
             return jsonify({'ok': False, 'error': "Ajoute au moins une ligne de marchandise."}), 400
         try:
-            _normalise_arrival_items(avis_arrivee)
+            _normalise_arrival_items(avis_arrivee, project_per_row=form_override is not None)
         except ValueError as e:
             return jsonify({'ok': False, 'error': str(e)}), 400
         except Exception as e:

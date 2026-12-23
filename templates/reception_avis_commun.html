@@ -1,33 +1,40 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Créer un avis d’arrivée — ESI TICKETS</title>
-<link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/agent-pymo.css?v=design-pilot-r2-cascade-20261222"><link rel="stylesheet" href="/static/reception-avis-commun.css?v=1"><link rel="stylesheet" href="/static/reception-correspondances.css?v=1"></head>
-<body class="esi-avis-common"><main class="wrap">
-<header class="hero"><div class="esi-brand"><img src="/static/logo.png" alt="ESI Fine Art"><span class="eyebrow">ESI TICKETS</span></div><div class="user"><strong>{{user_name}}</strong></div><a class="quiet" href="{{retour}}">Retour</a></header>
-<div class="esi-page-heading"><div><h1>Créer un avis d’arrivée</h1><p class="hint">Réception de marchandises</p></div></div>
-<form id="common-avis" data-look="{{url_for('agent_pymo.common_arrival_lookup',espace=scope)}}" data-articles="{{url_for('agent_pymo.common_arrival_articles',espace=scope)}}" data-save="{{url_for('agent_pymo.common_arrival_create',espace=scope)}}" data-duplicates="{{url_for('agent_pymo.common_arrival_duplicates',espace=scope)}}" data-csrf="{{csrf}}" data-scope="{{scope}}">
-<section class="avis-common-panel"><h2>Informations dossier</h2><div class="fields">
-<label>N° dossier principal<input name="dossier_ref" id="avis-dossier" value="{{dossier}}" required maxlength="60"></label>
-<label>Client<input name="client" id="avis-client" value="{{'PYMO' if scope=='pymo' else ''}}" {{'readonly' if scope=='pymo' else 'required'}} maxlength="250"></label>
-<label>Projet / exposition par défaut<input name="projet" id="avis-project" maxlength="250"></label>
-<label>Coordinateur<input name="coordinateur" id="avis-coordinateur" value="{{user_name}}" required maxlength="150"></label>
-<label>Date prévue<input type="date" name="date_reception_prevue" required></label>
-<label>Heure prévue<input type="time" name="heure_reception_prevue"></label></div>
-<p class="hint" id="avis-dossier-feedback" role="status"></p></section>
-<div class="avis-common-columns">
-<section class="avis-common-panel"><h2>Expéditeur</h2><div class="fields">
-<label>Nom<input name="expediteur_nom" maxlength="250"></label><label>Contact<input name="expediteur_contact" maxlength="250"></label><label class="span2">Adresse<textarea name="expediteur_adresse" rows="2" maxlength="1000"></textarea></label></div></section>
-<section class="avis-common-panel"><h2>Transporteur</h2><div class="fields">
-<label>Nom<input name="transporteur_nom" maxlength="250"></label><label>Contact<input name="transporteur_contact" maxlength="250"></label><label class="span2">Adresse<textarea name="transporteur_adresse" rows="2" maxlength="1000"></textarea></label><label class="span2">Référence<input name="transporteur_reference" maxlength="250"></label></div></section></div>
-<section class="avis-common-panel"><div class="section-title"><h2>Marchandises prévues</h2><button class="quiet" id="avis-add" type="button">+ Nouvelle ligne</button></div>
-<p class="hint">Les informations non connues pourront être complétées à la réception. Le dossier et le projet peuvent différer par ligne.</p>
-<details class="avis-common-search"><summary>Ajouter des articles existants</summary><div class="fields"><label>N° dossier<input id="avis-search-dossier" maxlength="60"></label><label>Recherche<input id="avis-search" type="search" placeholder="N° ESI, référence, désignation"></label></div><button type="button" class="quiet" id="avis-search-button">Rechercher</button><p class="hint" id="avis-search-feedback" role="status"></p><div id="avis-results"></div></details>
-<div id="avis-lines"></div>
-<div class="avis-totals" aria-live="polite"><span>Quantité : <strong id="avis-total-qty">0</strong></span><span>Volume : <strong id="avis-total-volume">0</strong> m³</span><span>Surface : <strong id="avis-total-area">0</strong> m²</span><span>Poids : <strong id="avis-total-weight">0</strong> kg</span></div>
+<link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/reception-avis-commun.css?v=grid-1">
+<link rel="stylesheet" href="/static/reception-correspondances.css?v=1"></head>
+<body class="esi-avis-common"><div id="avis-header"><header class="g-header">
+ <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+ <div class="g-account"><span class="g-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 11a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 22q0-6 7-6t7 6"/></svg></span><div><strong>{{user_name}}</strong><small>{{'Administrateur' if g.esi_user.profil=='ADMIN' else 'Agent PYMO' if g.esi_user.profil=='AGENT_PYMO' else g.esi_user.profil|title}}</small></div></div>
+ </header></div>
+<script>
+  const shell=document.getElementById('esi-shell');
+  if(shell) document.querySelector('#avis-header header').appendChild(shell);
+</script>
+<main id="common-avis" data-return="{{retour}}"  data-look="{{url_for('agent_pymo.common_arrival_lookup',espace=scope)}}" data-articles="{{url_for('agent_pymo.common_arrival_articles',espace=scope)}}" data-save="{{url_for('agent_pymo.common_arrival_create',espace=scope)}}" data-duplicates="{{url_for('agent_pymo.common_arrival_duplicates',espace=scope)}}" data-csrf="{{csrf}}" data-scope="{{scope}}">
+<div class="bar"><div><h1>Créer un avis d’arrivée</h1><small>{{'Agent PYMO' if scope=='pymo' else 'Gestion Réception'}} · Réception de marchandises</small></div><div class="actions"><span class="tag">Brouillon</span><button onclick="preview()"><i data-i="file"></i>Aperçu de l’avis</button></div></div>
+<nav class="steps"><button onclick="go(0)">1. Dossier et transport</button><button onclick="go(1)">2. Marchandises</button><button onclick="go(2)">3. Vérification et documents</button></nav>
+<section class="avis-step" id="one">
+<div class="panel"><div class="head"><i data-i="folder"></i><h2>Informations dossier</h2><button class="plain" onclick="emptyForm()">Partir d’un avis vierge</button></div>
+<form class="grid" id="info" onsubmit="return false">
+<label>N° dossier principal *<input id="dos" maxlength="60" value="{{dossier}}" required placeholder="N° dossier"></label>
+<label>Client *<input id="client" maxlength="250" {% if scope=='pymo' %}value="PYMO" readonly{% endif %} required placeholder="Nom du client"></label>
+
+<label>Coordinateur *<input id="coord" value="{{user_name}}" maxlength="150" required></label>
+<label>Date prévue *<input type="date" id="date"  required></label>
+<label>Heure prévue<input type="time" id="time" ></label>
+</form><p id="lookup" role="status"></p></div>
+<div class="panel"><div class="head"><i data-i="truck"></i><h2>Expédition et transport</h2><button class="plain" onclick="copySender()">Reprendre l’expéditeur comme transporteur</button></div>
+<div class="split" id="transport"></div></div>
 </section>
-<section class="avis-common-panel"><h2>Documents et commentaire</h2><div class="fields"><label class="span2">Commentaire<textarea name="commentaire" maxlength="2500" rows="3"></textarea></label><label class="span2">Pièces jointes<input type="file" id="avis-files" multiple></label></div></section>
-<div class="form-actions"><a class="quiet" href="{{retour}}">Annuler</a><button type="submit" class="primary" id="avis-submit">Créer l’avis d’arrivée</button></div><p id="avis-feedback" role="status" aria-live="polite"></p>
-</form>
-<template id="avis-line-template"><article class="avis-common-line"><div class="section-title"><strong data-line-title>Nouvel article</strong><button class="quiet" type="button" data-remove>Retirer</button></div>
-<div class="fields"><label>N° ESI<input data-key="esi_id" readonly placeholder="Attribué à la création"></label><label>Quantité<input data-key="quantite" type="number" min="1" max="500" step="1" value="1" required></label><label>N° dossier<input data-key="dossier" maxlength="60" placeholder="Dossier principal"></label><label>Projet / exposition<input data-key="projet" maxlength="250" placeholder="Projet par défaut"></label><label>Référence<input data-key="reference" maxlength="150"></label><label>Désignation<input data-key="description" maxlength="500"></label></div>
-<div class="avis-dimensions"><label>Long. (cm)<input data-key="longueur_cm" type="number" min="0" max="1000000" step="any"></label><label>Larg. (cm)<input data-key="largeur_cm" type="number" min="0" max="1000000" step="any"></label><label>Haut. (cm)<input data-key="hauteur_cm" type="number" min="0" max="1000000" step="any"></label><label>Poids (kg)<input data-key="poids_kg" type="number" min="0" max="1000000" step="any"></label></div><p class="hint" data-line-totals></p></article></template>
-</main><script src="/static/reception-correspondances.js?v=1" defer></script><script src="/static/reception-avis-commun.js?v=2" defer></script></body></html>
+<section class="avis-step" id="two" hidden></section>
+<section class="avis-step" id="three" hidden><div id="review"></div>
+<div class="panel"><div class="head"><i data-i="file"></i><h2>Documents et commentaire</h2></div>
+<div class="split"><div><label>Commentaire<textarea id="comment" maxlength="2500" rows="5" placeholder="Consignes de livraison, précautions de manutention…"></textarea></label></div>
+<div><div class="drop" id="drop"><i data-i="upload"></i>Glisser les documents ici<button onclick="$('files').click()">Choisir des fichiers</button><input id="files" type="file" multiple hidden><small>20 fichiers maximum</small></div><div id="docs"></div></div></div></div>
+</section>
+<div class="summary" id="summary"></div>
+<footer><button onclick="cancelOrBack()" id="prev">Annuler</button><small id="status">* Champs obligatoires</small><button class="main right" id="next" onclick="advance()">Ajouter les marchandises →</button></footer>
+</main>
+<dialog id="modal"><div class="head"><h2 id="subject"></h2><button aria-label="Fermer" onclick="$('modal').close()">×</button></div><div id="body" class="pad"></div></dialog>
+<script src="/static/reception-correspondances.js?v=1" defer></script><script src="/static/reception-avis-commun.js?v=grid-1" defer></script></body></html>
