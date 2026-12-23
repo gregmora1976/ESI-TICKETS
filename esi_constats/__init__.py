@@ -457,33 +457,41 @@ def export(rid):
 # Read-only internal test portal. Never use these routes for external accounts.
 def portal_report(rid):
     rows=db('GET','esi_constats','id=eq.'+q(rid)) or []
-    if not rows: abort(404)
+    if not rows or rows[0]['statut'] != 'Terminé': abort(404)
     return rows[0]
 
 def portal_rows():
     rows=[]
     while True:
-        batch=db('GET','esi_constats',f'order=created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
+        batch=db('GET','esi_constats',f'statut=eq.{q("Terminé")}&order=finished_at.desc.nullslast,created_at.desc,id.asc&limit=200&offset={len(rows)}') or []
         rows.extend(batch)
         if len(batch)<200: break
-    counts={}
+    by_id={r['id']:r for r in rows}
+    for r in rows:
+        r.update(photo_count=0, anomalies=0, ref=constat_ref(r))
+    if not rows: return rows
     offset=0
     while True:
-        batch=db('GET','esi_constat_photos',f'select=constat_id,id,categorie&order=id.asc&limit=500&offset={offset}') or []
+        batch=db('GET','esi_constat_photos',f'select=constat_id,id,categorie&order=created_at.asc,id.asc&limit=500&offset={offset}') or []
         for p in batch:
-            if not discarded_category(p.get('categorie')):
-                counts[p['constat_id']]=counts.get(p['constat_id'],0)+1
+            item=by_id.get(p['constat_id'])
+            if item and not discarded_category(p.get('categorie')):
+                item.setdefault('cover',p['id'])
+                item['photo_count']+=1
+                if p['categorie']=='Anomalies': item['anomalies']+=1
         offset+=len(batch)
         if len(batch)<500: break
-    for r in rows: r['photo_count']=counts.get(r['id'],0)
     return rows
 
 def render_portal(rid=None):
-    rows=portal_rows()
-    r=portal_report(rid) if rid else None
-    ps=photos(rid) if r else []
-    categories=DISPLAY_CATEGORIES+[c for c in dict.fromkeys(p['categorie'] for p in ps) if c not in CATEGORIES]
-    return render_template('constats_portal.html',reports=rows,r=r,photos=ps,categories=categories)
+    if rid and request.args.get('panel')=='1':
+        r=portal_report(rid)
+        ps=photos(rid)
+        categories=DISPLAY_CATEGORIES+[c for c in dict.fromkeys(p['categorie'] for p in ps) if c not in CATEGORIES]
+        return render_template('constats_portal_detail.html',r=r,photos=ps,categories=categories,
+                               ref=constat_ref(r),active_annotations=active_annotations)
+    if rid: portal_report(rid)
+    return render_template('constats_portal.html',reports=portal_rows(),selected=str(rid or ''))
 
 @bp.get('/constats/espace-client')
 def portal():
