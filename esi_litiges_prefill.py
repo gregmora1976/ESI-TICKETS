@@ -76,6 +76,13 @@ def date_iso(value):
 def labeled(text, pattern):
     return one(re.findall(r"(?im)^\s*(?:"+pattern+r")\s*:\s*([^\r\n]{2,300})",text))
 
+def complaint_score(body):
+    """Prefer a substantive report over empty forwards / acknowledgements."""
+    main=SIGN.split(body, maxsplit=1)[0].strip()
+    words=re.findall(r"(?i)\b(?:incident|litige|anomalie|dommage|casse|choc|retard|ratrd|camion|manquant|erreur|probl[eè]me|avarie|rayure|fissure)\b",main)
+    return (len(words),bool(DATE_CONTEXT.search(main)),min(len(main),1000))
+
+
 def suggest_mail(mail):
     top, forwarded=blocks(mail.get("contenu_texte") or "")
     original=clean(mail.get("declarant_adresse"),254)
@@ -90,7 +97,7 @@ def suggest_mail(mail):
         candidates=external or distinct or [(s,b) for s,b in forwarded if s[1]]
         different=unique(s[1] for s,b in candidates)
         if len(different)==1:
-            (name,original),body=candidates[0]
+            (name,original),body=max(candidates,key=lambda item:complaint_score(item[1]))
             origin="Auteur proposé d’après un en-tête transféré ; à confirmer"
         elif candidates:
             name=original=""
