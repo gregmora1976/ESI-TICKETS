@@ -3,11 +3,13 @@ import hashlib
 import hmac
 import os
 import re
-from datetime import datetime
+from datetime import datetime, date
 from urllib.parse import urlencode
 from uuid import UUID
 
 from flask import abort, g, jsonify, redirect, render_template, request, session
+
+from esi_litiges_prefill import resolve_client, suggest_mail
 
 MAX_MAIL = 2 * 1024 * 1024
 PREFIX = re.compile(r'^\s*(?:TR|FW|FWD|RE|RÉP)\s*:\s*', re.I)
@@ -88,6 +90,18 @@ def validate_mail(data):
             "categories_suggerees": list(dict.fromkeys(cats)), "pieces_jointes": names}
 
 
+DETAIL_FIELDS = {"client":300,"description":20000,"contact_nom":300,"contact_email":254,
+    "contact_telephone":100,"contact_organisation":300,"contact_adresse":300,"etablissement":300}
+
+def confirmed_details(form):
+    result={key:string(form.get(key,"").strip(),size) for key,size in DETAIL_FIELDS.items()}
+    incident=form.get("date_incident","").strip()
+    if incident:
+        incident=date.fromisoformat(incident).isoformat()
+    result["date_incident"]=incident
+    return result
+
+
 def register_litiges(app, db):
     table = "qualite_mails"
     cases = "qualite_litiges"
@@ -140,7 +154,7 @@ def register_litiges(app, db):
         try:
             rows = db("GET", table, urlencode({"select":"id_import,objet,date_reception,declarant_nom,references_suggerees,categories_suggerees,litige_id",
                 "order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,statut&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible. Vérifier la migration SQL.", 503
         return render_template("esi_litiges.html", mails=rows[:50], cases=dossiers, page=page, more=len(rows)>50), 200, {"Cache-Control":"private, no-store"}
@@ -155,7 +169,7 @@ def register_litiges(app, db):
             return "Service qualité indisponible.", 503
         if not rows:
             abort(404)
-        return render_template("esi_litiges.html", case=rows[0], mails=mails, statuses=STATUSES,
+        return render_template("esi_litiges.html", case=rows[0], mails=mails, statuses=STATUSES, categories=CATEGORIES,
                                csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
 
     @app.post("/litiges/dossier/<uuid:case_id>/statut")
@@ -172,6 +186,28 @@ def register_litiges(app, db):
             abort(404)
         return redirect("/litiges/dossier/"+str(case_id), code=303)
 
+    @app.post("/litiges/dossier/<uuid:case_id>/infos")
+    def qualite_case_infos(case_id):
+        admin(True)
+        try:
+            details=confirmed_details(request.form)
+            details["date_incident"]=details["date_incident"] or None
+            details["titre"]=string(request.form.get("titre","").strip(),300,True)
+            details["dossier"]=string(request.form.get("dossier","").strip(),100)
+            category=request.form.get("categorie","Autre")
+            if category not in CATEGORIES:
+                raise ValueError("Catégorie invalide.")
+            details["categorie"]=category
+        except ValueError:
+            abort(400)
+        try:
+            updated=db("PATCH",cases,"id=eq."+str(case_id),details,prefer="return=representation")
+        except Exception:
+            return "Modification indisponible.",503
+        if not updated:
+            abort(404)
+        return redirect("/litiges/dossier/"+str(case_id),code=303)
+
     @app.get("/litiges/mail/<mail_id>")
     def qualite_detail(mail_id):
         admin()
@@ -179,12 +215,20 @@ def register_litiges(app, db):
             abort(404)
         try:
             rows = db("GET", table, "id_import=eq."+mail_id+"&limit=1") or []
-            dossiers = db("GET", cases, "select=id,numero,titre,dossier,statut&order=created_at.desc&limit=100") or []
+            dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible.", 503
         if not rows:
             abort(404)
-        return render_template("esi_litiges.html", mail=rows[0], cases=dossiers, categories=CATEGORIES,
+        mail=rows[0]
+        prefill=suggest_mail(mail)
+        refs=(mail.get("references_suggerees") or {}).get("dossiers",[])
+        dossier=request.args.get("dossier",refs[0] if len(refs)==1 else "").strip()
+        if len(dossier)>100:
+            abort(400)
+        clients,source=resolve_client(db,dossier) if not mail.get("litige_id") else ([],"")
+        prefill.update(dossier=dossier,client=clients[0] if len(clients)==1 else "",clients=clients,client_source=source)
+        return render_template("esi_litiges.html", mail=mail, cases=dossiers, categories=CATEGORIES, prefill=prefill,
                                csrf=session.get("esi_csrf","")), 200, {"Cache-Control":"private, no-store"}
 
     @app.post("/litiges/mail/<mail_id>/qualifier")
@@ -200,8 +244,9 @@ def register_litiges(app, db):
             category = request.form.get("categorie", "Autre")
             if category not in CATEGORIES:
                 raise ValueError("Catégorie invalide.")
-            db("POST", "rpc/qualite_qualifier_mail", "", {"p_mail":mail_id,"p_case":case_id,
-                "p_titre":title,"p_dossier":dossier,"p_categorie":category,"p_user":str(user["id"])})
+            details=confirmed_details(request.form) if not case_id else {}
+            db("POST", "rpc/qualite_qualifier_mail_v2", "", {"p_mail":mail_id,"p_case":case_id,
+                "p_titre":title,"p_dossier":dossier,"p_categorie":category,"p_user":str(user["id"]),"p_details":details})
         except ValueError:
             abort(400)
         except Exception:

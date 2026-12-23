@@ -37,37 +37,60 @@ body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-
 .quality button.primary{background:#172e43;border-color:#172e43;color:#fff}
 .quality-pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px}
 .quality small{display:block;color:#546677;margin-top:4px}
+.quality textarea{width:100%;resize:vertical;min-height:110px;padding:8px 10px;border:1px solid #d5dee4;border-radius:6px;font:inherit;color:#172e43;background:#f8fafb}
+.quality-search{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:8px}.quality-search label{flex:1;min-width:200px;margin:0}.quality-source{font-size:12px;color:#546677;margin:4px 0 8px}.quality details summary{cursor:pointer;font-weight:700;color:#172e43}
 .quality-panel ul{padding-left:20px;margin:8px 0}
 @media(max-width:750px){.quality{padding:12px;gap:12px}.quality-grid{grid-template-columns:1fr}.quality-panel{padding:12px}.quality-head h1{font-size:22px}.quality-head>div{flex-basis:100%}}
 </style></head>
 <body><main class="quality">
 <header class="quality-head home-header"><img src="/static/logo.png" alt="ESI"><div><h1>Service qualité · Litiges</h1></div>{% if case is not defined and mail is not defined %}<a class="btn" href="/litiges{% if page > 1 %}?page={{page}}{% endif %}">Actualiser</a>{% endif %}</header>
+{% macro fields(v, dossier_readonly=false) %}
+<div class="quality-grid">
+<label>N° dossier<input name="dossier" maxlength="100" value="{{v.dossier|default('')}}" {% if dossier_readonly %}readonly{% endif %}></label>
+<label>Client<input name="client" maxlength="300" value="{{v.client|default('')}}" {% if dossier_readonly and v.clients %}list="quality-clients"{% endif %}></label>
+{% if dossier_readonly and v.clients %}<datalist id="quality-clients">{% for client in v.clients %}<option value="{{client}}">{% endfor %}</datalist>{% endif %}
+<label>Date du litige<input type="date" name="date_incident" value="{{v.date_incident or ''}}"></label>
+<label>Catégorie<select name="categorie">{% for c in categories %}<option value="{{c}}" {% if c == v.categorie %}selected{% endif %}>{{c}}</option>{% endfor %}</select></label>
+<label>Établissement où l’incident s’est produit<input name="etablissement" maxlength="300" value="{{v.etablissement|default('')}}"></label>
+<label>Organisation figurant dans la signature<input name="contact_organisation" maxlength="300" value="{{v.contact_organisation|default('')}}"></label>
+<label>Nom du contact<input name="contact_nom" maxlength="300" value="{{v.contact_nom|default('')}}"></label>
+<label>Adresse e-mail du contact<input name="contact_email" maxlength="254" value="{{v.contact_email|default('')}}"></label>
+<label>Téléphone<input name="contact_telephone" maxlength="100" value="{{v.contact_telephone|default('')}}"></label>
+<label>Adresse postale<input name="contact_adresse" maxlength="300" value="{{v.contact_adresse|default('')}}"></label>
+</div>
+<label>Description de l’incident<textarea name="description" rows="5" maxlength="20000">{{v.description|default('')}}</textarea></label>
+{% endmacro %}
 {% if case is defined %}
 <div><a class="btn" href="/litiges">‹ Retour aux litiges</a></div>
-<section class="quality-panel card"><h2>LIT-{{case.numero}} · {{case.titre}}</h2><p>Dossier : {{case.dossier or 'Non renseigné'}} · Catégorie : {{case.categorie}}</p>
-<form method="post" action="/litiges/dossier/{{case.id}}/statut"><input type="hidden" name="csrf" value="{{csrf}}"><label>Statut<select name="statut">{% for status in statuses %}<option{% if status == case.statut %} selected{% endif %}>{{status}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Enregistrer</button></form></section>
+<section class="quality-panel card"><h2>LIT-{{case.numero}} · {{case.titre}}</h2>
+<form method="post" action="/litiges/dossier/{{case.id}}/statut"><input type="hidden" name="csrf" value="{{csrf}}"><label>Statut<select name="statut">{% for status in statuses %}<option{% if status == case.statut %} selected{% endif %}>{{status}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Enregistrer le statut</button></form></section>
+<section class="quality-panel card"><h2>Fiche du litige</h2>
+<form method="post" action="/litiges/dossier/{{case.id}}/infos"><input type="hidden" name="csrf" value="{{csrf}}">
+<label>Intitulé<input name="titre" required maxlength="300" value="{{case.titre}}"></label>
+{{fields(case)}}<button class="btn primary" type="submit">Enregistrer les informations</button></form></section>
 <section class="quality-panel card"><h2>Échanges rattachés</h2><ul>{% for m in mails %}<li><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a> · {{m.declarant_nom}} · {{m.date_reception[:16]|replace('T',' ')}}</li>{% endfor %}</ul></section>
 {% elif mail is defined %}
 <div><a class="btn" href="/litiges">‹ Retour aux litiges</a></div>
-<section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception}} · Transmis par : {{mail.declarant_nom}} ({{mail.declarant_adresse}})</p>
+<section class="quality-panel card"><h2>{{mail.objet}}</h2><p class="quality-sub">Reçu : {{mail.date_reception[:16]|replace('T',' ')}} · Transmis par : {{mail.declarant_nom}} ({{mail.declarant_adresse}})</p>
 {% if mail.litige_id %}<a class="quality-tag done" href="/litiges/dossier/{{mail.litige_id}}">Voir le litige rattaché</a>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}
 <p>Dossiers détectés : {{mail.references_suggerees.dossiers|join(', ') or 'Aucun'}} · Articles : {{mail.references_suggerees.articles|join(', ') or 'Aucun'}}</p>
-<p>Catégories suggérées : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p>
-<pre class="quality-body">{{mail.contenu_texte}}</pre>
-<h3>Pièces jointes (inventaire uniquement)</h3><ul>{% for pj in mail.pieces_jointes %}<li>{{pj.nom}} · {{pj.octets}} octets{% if pj.inline_possible %} · image intégrée possible{% endif %}</li>{% else %}<li>Aucune</li>{% endfor %}</ul>
-</section>
+<p>Catégories suggérées : {{mail.categories_suggerees|join(', ') or 'Aucune'}}</p></section>
 {% if not mail.litige_id %}
-<div class="quality-grid"><section class="quality-panel card"><h2>Créer un litige</h2><p class="quality-sub">Vérifiez les suggestions avant de valider.</p>
+<section class="quality-panel card"><h2>Créer un litige</h2>
+<form method="get" action="/litiges/mail/{{mail.id_import}}" class="quality-search"><label>Rechercher un client par N° dossier<input name="dossier" maxlength="100" value="{{prefill.dossier}}"></label><button class="btn" type="submit">Rechercher</button></form>
+<p class="quality-source">{% if prefill.clients|length == 1 %}Client proposé : {{prefill.client_source}}.{% elif prefill.clients|length > 1 %}Plusieurs clients dans {{prefill.client_source}} : choisissez ou renseignez le bon client.{% elif prefill.dossier %}Aucun client confirmé. {{prefill.client_source}}{% endif %}</p>
+<p class="quality-source">{{prefill.contact_source}}. {% if prefill.lieu_source %}{{prefill.lieu_source}}. {% endif %}{% if prefill.date_source %}{{prefill.date_source}}. {% else %}Date de l’incident non identifiée : renseignez-la si connue. {% endif %}Toutes les suggestions sont modifiables avant validation.</p>
 <form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}">
 <label>Intitulé<input name="titre" required maxlength="300" value="{{mail.objet_normalise[:300]}}"></label>
-<label>N° dossier à confirmer<input name="dossier" maxlength="100" value="{{mail.references_suggerees.dossiers[0] if mail.references_suggerees.dossiers|length == 1 else ''}}"></label>
-<label>Catégorie<select name="categorie"><option value="Autre">À préciser / Autre</option>{% for c in categories if c != 'Autre' %}<option>{{c}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Créer le litige</button></form></section>
-<section class="quality-panel card"><h2>Rattacher à un litige existant</h2><form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}"><label>Litige (100 derniers)<select name="existing" required><option value="">Sélectionner</option>{% for c in cases %}<option value="{{c.id}}">LIT-{{c.numero}} · {{c.dossier}} · {{c.titre}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Rattacher ce mail</button></form></section></div>
+{{fields(prefill,true)}}<button class="btn primary" type="submit">Créer le litige</button></form></section>
+<section class="quality-panel card"><h2>Rattacher à un litige existant</h2><form method="post" action="/litiges/mail/{{mail.id_import}}/qualifier"><input type="hidden" name="csrf" value="{{csrf}}"><label>Litige (100 derniers)<select name="existing" required><option value="">Sélectionner</option>{% for c in cases %}<option value="{{c.id}}">LIT-{{c.numero}} · {{c.dossier}} · {{c.titre}}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Rattacher ce mail</button></form></section>
 {% endif %}
+<section class="quality-panel card"><details open><summary>Mail original et pièces jointes</summary><pre class="quality-body">{{mail.contenu_texte}}</pre>
+<h3>Pièces jointes (inventaire uniquement)</h3><ul>{% for pj in mail.pieces_jointes %}<li>{{pj.nom}} · {{pj.octets}} octets{% if pj.inline_possible %} · image intégrée possible{% endif %}</li>{% else %}<li>Aucune</li>{% endfor %}</ul></details></section>
 {% else %}
 <section class="quality-panel card"><h2>Mails reçus</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>Objet / expéditeur</th><th>Réception</th><th>Dossier suggéré</th><th>Qualification</th></tr></thead><tbody>
 {% for m in mails %}<tr><td><a href="/litiges/mail/{{m.id_import}}">{{m.objet}}</a><small>{{m.declarant_nom}}</small></td><td>{{m.date_reception[:16]|replace('T',' ')}}</td><td>{{m.references_suggerees.dossiers|join(', ') or '—'}}</td><td>{% if m.litige_id %}<span class="quality-tag done">Rattaché</span>{% else %}<span class="quality-tag">À qualifier</span>{% endif %}</td></tr>{% else %}<tr class="quality-empty"><td colspan="4">Aucun signalement importé.</td></tr>{% endfor %}
 </tbody></table></div>{% if page > 1 or more %}<div class="quality-pager">{% if page>1 %}<a href="/litiges?page={{page-1}}">Précédent</a>{% else %}<span></span>{% endif %}<span>Page {{page}}</span>{% if more %}<a href="/litiges?page={{page+1}}">Suivant</a>{% else %}<span></span>{% endif %}</div>{% endif %}</section>
-<section class="quality-panel card"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Statut</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td><span class="quality-tag {% if c.statut == 'Clôturé' %}closed{% elif c.statut == 'En cours' %}running{% else %}open{% endif %}">{{c.statut}}</span></td></tr>{% else %}<tr class="quality-empty"><td colspan="4">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div>{% if cases|length >= 100 %}<p class="quality-sub">100 derniers litiges affichés.</p>{% endif %}</section>
+<section class="quality-panel card"><h2>Litiges qualifiés</h2><div class="quality-scroll"><table class="quality-table"><thead><tr><th>N° litige</th><th>Intitulé</th><th>Dossier</th><th>Client</th><th>Date du litige</th><th>Statut</th></tr></thead><tbody>{% for c in cases %}<tr><td><a href="/litiges/dossier/{{c.id}}">LIT-{{c.numero}}</a></td><td>{{c.titre}}</td><td>{{c.dossier or '—'}}</td><td>{{c.client or '—'}}</td><td>{{c.date_incident or '—'}}</td><td><span class="quality-tag {% if c.statut == 'Clôturé' %}closed{% elif c.statut == 'En cours' %}running{% else %}open{% endif %}">{{c.statut}}</span></td></tr>{% else %}<tr class="quality-empty"><td colspan="6">Aucun litige qualifié.</td></tr>{% endfor %}</tbody></table></div>{% if cases|length >= 100 %}<p class="quality-sub">100 derniers litiges affichés.</p>{% endif %}</section>
 {% endif %}
 </main></body></html>
