@@ -152,7 +152,7 @@ def register_litiges(app, db):
             abort(400)
         try:
             rows = db("GET", table, urlencode({"select":"id_import,objet,date_reception,declarant_nom,references_suggerees,categories_suggerees,litige_id",
-                "order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
+                "litige_id":"is.null","order":"created_at.desc,id_import.asc","limit":51,"offset":(page-1)*50})) or []
             dossiers = db("GET", cases, "select=id,numero,titre,dossier,client,date_incident,statut&order=created_at.desc&limit=100") or []
         except Exception:
             return "Service qualité indisponible. Vérifier la migration SQL.", 503
@@ -250,4 +250,4 @@ def register_litiges(app, db):
             abort(400)
         except Exception:
             return "Qualification indisponible ou mail déjà rattaché. Recharger la fiche.", 409
-        return redirect("/litiges/mail/"+mail_id, code=303)
+        return redirect("/litiges", code=303)
