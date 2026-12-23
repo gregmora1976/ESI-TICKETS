@@ -1,0 +1,212 @@
+/*
+ * ESI TICKETS — fenêtres de travail. Ne pas modifier le mode d'ouverture,
+ * le niveau de superposition ou le positionnement des fenêtres imbriquées.
+ * Les identités articles, les fiches RD et les visionneuses client ont déjà
+ * leur propre mise en page. Ne pas leur imposer celle d'un formulaire.
+ */
+@layer esiDialogs {
+@media screen {
+:is(.modal-backdrop,.ref-modal-backdrop,.esi-chat-modal,.caisse-article-modal-backdrop,
+    .esi-colis-type-backdrop,#ficheModal,.modal:has(> .modalinner)) {
+  background:rgb(13 32 49 / 54%)!important;
+}
+dialog::backdrop {background:rgb(13 32 49 / 54%)!important}
+
+/* Les variables restent locales, y compris pour les cartes injectées en JS. */
+:is(.modal-backdrop > :is(.modal:not(.article-modal),.modal-card,.ticket-modal:not(.rd-window),.bl-modal),
+    .modal > .modalinner,.caisse-article-modal,.esi-colis-type-modal,.esi-chat-dialog,
+    .ref-modal-card,#ficheModal > div,dialog:not(#viewer,#photoViewer,#cameraPanel)) {
+  --esi-primary:#172e43;--esi-ink:#172e43;--esi-accent:#075e8a;
+  --esi-page:#f3f5f7;--esi-surface:#fff;--esi-field:#f8fafb;
+  --esi-line:#dce3e9;--esi-muted:#546677;--esi-block-outline:#dce3e9;
+  --esi-radius-field:6px;--esi-radius-button:6px;--esi-radius-block:8px;
+  --esi-radius-item:6px;--dlg-pad:18px;
+  background:#fff!important;color:#172e43!important;
+  font:14px/1.45 Arial,Helvetica,sans-serif!important;
+  box-sizing:border-box!important;max-width:calc(100vw - 24px)!important;
+  border:1px solid #d5dee4!important;border-radius:11px!important;
+  outline:none!important;box-shadow:0 16px 48px #071a3030!important;
+  overscroll-behavior:contain;
+}
+:is(#ficheModal > div,#esiToolsDialog,#target_dialog,#supplierTransmission,
+    #finishPanel,.ref-modal-card,.esi-colis-type-modal,dialog.p-dialog,
+    dialog:has([data-action="done"]),.modalinner:has(> h2)) {
+  max-height:92dvh!important;overflow:auto!important;padding:var(--dlg-pad)!important;
+}
+.esi-chat-dialog {padding:var(--dlg-pad)!important;max-height:92dvh!important}
+.modalinner.viewer {padding:0!important}
+.modalinner.viewer iframe {min-height:0}
+:is(#esiToolsDialog > .section-title,#ficheModal > div > div:first-child,
+    #target_dialog > .row:first-child,#finishPanel > .row:first-child,
+    .esi-colis-type-modal > h3,.ref-modal-card > div:first-child,
+    .esi-chat-dialog-bar,#supplierTransmission > .tx-head,dialog.p-dialog > .p-panelhead,
+    dialog:has([data-action="done"]) > h2:first-child,.modalinner > h2:first-child) {
+  margin:calc(-1 * var(--dlg-pad)) calc(-1 * var(--dlg-pad)) 16px!important;
+  width:auto!important;
+}
+/* Le bandeau suit les titres longs sans chasser la fermeture hors du cadre. */
+:is(.modal-card > .modal-head,.modal:not(.article-modal) > .modal-head,
+    .ticket-modal > .ticket-modal-head,.bl-modal > .ticket-modal-head,
+    .modalinner > :is(.modalhead,.bar,h2:first-child),.caisse-article-modal-head,
+    #esiToolsDialog > .section-title,#ficheModal > div > div:first-child,
+    .ref-modal-card > div:first-child,.esi-chat-dialog-bar,
+    .esi-colis-type-modal > h3,#supplierTransmission > .tx-head,
+    #finishPanel > .row:first-child,#target_dialog > .row:first-child,
+    #ctCreate > .row:first-child,#annotationEditor > .ae-head,
+    #tw-card-dialog > .tw-dialog-header,dialog.p-dialog > .p-panelhead,
+    dialog:has([data-action="done"]) > h2:first-child,dialog#modal > .head) {
+  background:#172e43!important;color:white!important;
+  border:0!important;border-radius:9px 9px 0 0!important;outline:none!important;
+  padding:14px var(--dlg-pad)!important;box-sizing:border-box!important;
+  font:bold 17px/1.3 Arial,Helvetica,sans-serif!important;
+  letter-spacing:normal!important;text-transform:none!important;
+  gap:12px!important;align-items:center!important;flex-shrink:0;
+  overflow-wrap:anywhere;box-shadow:none!important;
+}
+:is(.modal-card > .modal-head,.modal:not(.article-modal) > .modal-head,
+    .ticket-modal-head,.modalinner > :is(.modalhead,.bar),.caisse-article-modal-head,
+    #ficheModal > div > div:first-child,.ref-modal-card > div:first-child,.esi-chat-dialog-bar,
+    #supplierTransmission > .tx-head,#finishPanel > .row:first-child,
+    #target_dialog > .row:first-child,#ctCreate > .row:first-child,
+    #annotationEditor > .ae-head,#tw-card-dialog > .tw-dialog-header,
+    dialog.p-dialog > .p-panelhead,dialog#modal > .head) {
+  & > div:first-child {min-width:0;flex:1 1 auto}
+  & :is(h2,.modal-title,.ticket-modal-title,.caisse-article-modal-title,#viewTitle,
+        #esiChatModalTitle,#referentielsTitle) {
+    font:bold 17px/1.3 Arial,Helvetica,sans-serif!important;
+    color:#fff!important;letter-spacing:normal!important;margin:0!important;
+    text-transform:none!important;overflow-wrap:anywhere;
+  }
+  & :is(.modal-sub,.ticket-modal-sub,.caisse-article-modal-sub,.small,.muted,.tx-muted,
+        .section-title:not(#referentielsTitle)) {
+    font:13px/1.4 Arial,Helvetica,sans-serif!important;
+    color:#d5e2ed!important;letter-spacing:normal!important;
+  }
+  & :is(button,a.btn,.modal-close) {
+    flex:none;min-height:36px!important;min-width:36px!important;
+    width:auto!important;height:auto!important;padding:7px 10px!important;
+    font:600 13px/1.3 Arial,Helvetica,sans-serif!important;
+    border:1px solid #ffffff50!important;border-radius:6px!important;
+    background:transparent!important;color:white!important;box-shadow:none!important;
+    text-decoration:none;cursor:pointer;
+  }
+  & :is(button,a.btn):hover {background:#ffffff20!important}
+  & :is(.modal-close,.caisse-article-modal-close):not(#closeDoneModal,#closeAvisArticleModal,#modalClose) {
+    padding:4px 9px!important;font-size:19px!important;
+  }
+}
+#ficheModal > div > div:first-child .section-title {color:#fff!important;font-size:17px!important;font-weight:700!important}
+#supplierTransmission .tx-icon {background:#ffffff16!important;border-radius:6px!important;padding:8px!important}
+:is(.modal-card,.modal:not(.article-modal),.ticket-modal:not(.rd-window),.bl-modal,
+    .caisse-article-modal,.esi-colis-type-modal,.esi-chat-dialog,.ref-modal-card,
+    #ficheModal > div,.modalinner,dialog:not(#viewer,#photoViewer,#cameraPanel)) {
+  & :is(.card,.panel,.tx-card,.tx-file,.tx-data,.modal-section,.esi-chat,.esi-chat-feed,
+        .esi-chat-msg,.import-box,.bl-upload,.caisse-article-field,.detail-grid,
+        .detail-box,.day-ticket,.section-card,.avis-picker-empty,.ticket-row):not(:focus-visible) {
+    outline:none!important;border-radius:7px!important;box-shadow:none!important;
+  }
+  & :is(.card,.panel,.modal-section,.tx-card,.esi-chat,.caisse-article-field):not(.active,.selected,.warning,.success,.error,.danger) {
+    border:1px solid #dce3e9!important;background:white!important;
+  }
+  & :is(input:not([type]),input[type=text],input[type=date],input[type=time],input[type=number],
+        input[type=search],input[type=email],input[type=tel],input[type=password],select,textarea):not([aria-invalid=true],.error,.invalid,:user-invalid,:disabled,[readonly]) {
+    background-color:#f8fafb!important;border:1px solid #d5dee4!important;
+    border-radius:6px!important;color:#172e43!important;
+    font:14px/1.4 Arial,sans-serif!important;box-sizing:border-box!important;
+    max-width:100%;padding:8px 10px!important;min-height:37px;
+  }
+  & :is(input,textarea,select):focus {border-color:#2178a4!important}
+  & :is(input,textarea,select,button,a,[tabindex]):focus-visible {
+    outline:3px solid #49a2ce!important;outline-offset:2px!important;
+  }
+  & :is(input[type=checkbox],input[type=radio]) {accent-color:#075e8a}
+  & :is(.modal-actions,.ticket-modal-foot,.avis-picker-footer,.tx-footer,
+        .p-dialogfooter,.esi-colis-type-actions,.bl-footer,.ae-footer) {
+    gap:8px!important;align-items:center;flex-wrap:wrap;
+    background:white!important;border-top:1px solid #dce3e9!important;
+    border-radius:0!important;outline:none!important;
+  }
+  & :is(.btn,button,.quiet):not(.round,.dot,.swatch,.icon-btn,.ae-tool,.day,.chip,.pill,.color,.circle,.tag) {
+    border-radius:6px!important;box-shadow:none!important;font-family:Arial,sans-serif!important;
+  }
+  & :is(.btn.primary,button.primary,button[data-action=done],button[data-action=search],
+        #manualArticleSave,#target_search_btn,#editSave,#loginSubmit,#save):not(:disabled,.danger,.success,.green,.warning,.delete,.active) {
+    background:#172e43!important;color:white!important;border-color:#172e43!important;
+    border-radius:6px!important;font-size:13px!important;font-weight:600!important;
+  }
+  & :is(.btn.primary,button.primary,button[data-action=done],button[data-action=search]):not(:disabled,.danger,.success,.green,.warning,.delete,.active):hover {
+    background:#254660!important;border-color:#254660!important;
+  }
+  & :is(.ticket-modal-foot,.modal-actions,.avis-picker-footer,.p-dialogfooter,.tx-footer,
+        .esi-colis-type-actions,.bl-footer,.actions,.ae-footer,[data-selected],[data-results]) :is(button,.btn),
+  & :is(button[data-action],#closeTools,#manualArticleCancel) {
+    font:600 13px/1.3 Arial,sans-serif!important;min-height:37px;padding:8px 12px!important;
+    border-radius:6px!important;box-sizing:border-box;cursor:pointer;
+  }
+  & :is(.ticket-modal-foot,.modal-actions,.avis-picker-footer,.p-dialogfooter,.tx-footer,
+        .esi-colis-type-actions,.bl-footer) :is(button,.btn):not(.primary,.success,.green,.warning,.danger,.delete,.red,.delivery,.active,:disabled),
+  & :is(button[data-action=cancel],button[data-action=add],#closeTools,#manualArticleCancel) {
+    background:white!important;color:#172e43!important;border:1px solid #d5dee4!important;
+  }
+  & :is(button,.btn):disabled {cursor:not-allowed}
+}
+dialog:has([data-action=done]) > div:last-child {flex-wrap:wrap;border-top:1px solid #dce3e9;padding-top:12px}
+dialog:has([data-action=done]) button {border:1px solid #d5dee4}
+.esi-colis-type-actions {padding-top:12px}
+.esi-chat-dialog .esi-chat-msg.mine {background:#e8f3fa!important}
+.esi-chat-dialog .esi-chat-feed {background:#f5f7f9!important}
+.esi-chat-dialog .esi-chat {margin-top:0!important}
+#target_dialog #target_summary {background:#f4f7fa!important;border:1px solid #dce3e9!important;border-radius:6px!important}
+/* Prise de vue et comparaison : conserver le noir autour de la photo,
+   le déclencheur et les couleurs choisies pour l'annotation. */
+:is(#cameraPanel .camera-header,#photoViewer .viewer-head,#photoViewer .viewer-controls) {
+  background:#172e43!important;color:white!important;padding:8px 12px!important;
+}
+:is(#cameraPanel .camera-header,#photoViewer .viewer-head,#photoViewer .viewer-controls) button {
+  background:#ffffff12!important;color:white!important;border:1px solid #ffffff45!important;
+  border-radius:6px!important;
+}
+/* Détails, recherche et messages flottants. */
+#doneModal .info-box,#ficheModal .info-box,
+:is(#editModalBackdrop,#manualArticleModalBackdrop) .section,
+#target_dialog .target_scroll {
+  border:1px solid #dce3e9!important;border-radius:6px!important;outline:none!important;
+  background:#f8fafb!important;
+}
+#target_dialog thead th {color:#40576a!important;background:#edf2f6!important}
+#doneModal .info-label,#ficheModal .info-label {font:12px/1.35 Arial!important;color:#546677!important}
+#doneModal .info-value,#ficheModal .info-value {font-size:14px!important;overflow-wrap:anywhere}
+#dayModalBody .day-list-ticket {border-radius:6px!important;padding:10px 12px!important;text-align:left}
+#dayModalBody .day-list-ticket-title {font:bold 14px/1.35 Arial!important}
+#dayModalBody .day-list-ticket-meta {font:13px/1.4 Arial!important}
+:is(#loginModal,#editModal) :is(#loginCancel,#editCancel) {
+  color:#172e43!important;border:1px solid #d5dee4!important;background:#fff!important;
+}
+#notice.notice {
+  font:600 14px/1.4 Arial!important;padding:12px 16px!important;
+  max-width:min(420px,calc(100vw - 36px))!important;box-sizing:border-box;
+  background:#172e43!important;color:white!important;border-radius:7px!important;
+  box-shadow:0 6px 20px #0f233324!important;overflow-wrap:anywhere;
+}
+.autocomplete-menu {
+  border:1px solid #d5dee4!important;background:white!important;
+  border-radius:7px!important;box-shadow:0 6px 20px #0f233324!important;
+}
+.autocomplete-item:is(.active,:hover) {background:#eaf3f9!important;box-shadow:inset 3px 0 #075e8a!important}
+@media (max-width:680px) {
+  :is(.modal-card,.modalinner,.ticket-modal:not(.rd-window),.bl-modal,.modal:not(.article-modal),
+      .esi-chat-dialog,.ref-modal-card,.caisse-article-modal,.esi-colis-type-modal,#ficheModal > div,
+      dialog:not(#viewer,#photoViewer,#cameraPanel)) {--dlg-pad:13px}
+  :is(.ticket-modal-foot,.modal-actions,.esi-colis-type-actions,.bl-footer,.avis-picker-footer) {
+    flex-wrap:wrap!important;gap:7px!important;
+  }
+  :is(.modalinner > .modalhead,.modalinner > .bar,.esi-chat-dialog-bar) {flex-wrap:wrap}
+  :is(.modal-card,.modal:not(.article-modal),.ticket-modal:not(.rd-window),.bl-modal)
+    :is(.modal-body,.ticket-modal-body,.bl-body) {padding:13px!important}
+  :is(.modal-card,.modal:not(.article-modal),.ticket-modal:not(.rd-window),.bl-modal,
+      .modalinner,dialog:not(#viewer,#photoViewer,#cameraPanel)) :is(input,textarea,select):not([type=checkbox],[type=radio],[type=hidden]) {
+    font-size:16px!important;
+  }
+}
+}
+}
