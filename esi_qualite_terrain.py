@@ -17,6 +17,7 @@ from esi_operateur_home import current_operator, operator_identity_page
 
 BUCKET = "qualite-terrain"
 ROLES = {"OPERATEUR", "ADMIN"}
+TERRAIN_NATURES = ("CAISSE", "DOCUMENTS", "MATERIEL", "CAMION", "SECURITE", "OEUVRE", "AUTRE")
 MAX_PHOTOS = 3
 MAX_REQUEST = 25 * 1024 * 1024
 MAX_IMAGE = 8 * 1024 * 1024
@@ -43,12 +44,15 @@ def validate_report(form):
     dossier = form.get("dossier", "").strip()
     if dossier and not re.fullmatch(r"[0-9]{5,8}", dossier):
         raise ValueError("Le numéro de dossier doit comporter 5 à 8 chiffres.")
-    categories = confirmed_list(form, "categories", NATURES)
+    # Preserve submissions from a previous page still open during deployment.
+    categories = confirmed_list(form, "categories", TERRAIN_NATURES + NATURES)
+    if any(c in TERRAIN_NATURES for c in categories) and any(c in NATURES for c in categories):
+        raise ValueError("Actualisez le formulaire : catégories incompatibles.")
     if not categories:
         raise ValueError("Sélectionnez au moins une nature d'incident.")
     activities = confirmed_list(form, "activites", ACTIVITES)
     description = form.get("description", "").strip()
-    reference = form.get("reference", "").strip()
+    reference = form.get("packing_reference", form.get("reference", "")).strip()
     if len(description) > 20000 or len(reference) > 100 or "\x00" in description + reference:
         raise ValueError("Description ou référence trop longue.")
     return dossier, categories, activities, description, reference
@@ -90,19 +94,32 @@ def compress_image(file):
         raise ValueError("Photo illisible : utilisez JPEG, PNG ou WebP.") from None
 
 
+def photo_files(files):
+    bon = [f for f in files.getlist("photo_bon") if f.filename]
+    litige = [f for f in files.getlist("photo_litige") if f.filename]
+    legacy = [f for f in files.getlist("photos") if f.filename]
+    if len(bon)>1 or len(litige)>2 or len(bon)+len(litige)+len(legacy)>MAX_PHOTOS or (legacy and (bon or litige)):
+        raise ValueError("Trois photos maximum : un bon et deux photos du litige.")
+    return [(f,"bon") for f in bon] + [(f,"litige") for f in litige] + [(f,"photo") for f in legacy]
+
+
 def save_photos(report_id, files):
     if len(files) > MAX_PHOTOS:
         raise ValueError("Ajoutez au maximum trois photos.")
-    images = [compress_image(file) for file in files]
+    images = [(compress_image(file), kind) for file,kind in files]
     if images:
         private_bucket()
     result = []
-    for index, content in enumerate(images):
+    incident_index = 0
+    for index, (content, kind) in enumerate(images):
         digest = hashlib.sha256(content).hexdigest()
         path = f"{report_id}/{digest}.jpg"
         storage_request("POST", "object/" + BUCKET + "/" + path, content,
                         {"Content-Type": "image/jpeg", "x-upsert": "true"})
-        result.append({"nom": f"Photo {index + 1}.jpg", "octets": len(content), "terrain_path": path})
+        if kind == "litige":
+            incident_index += 1
+        label = "Photo du bon" if kind == "bon" else f"Photo du litige {incident_index}" if kind == "litige" else f"Photo {index + 1}"
+        result.append({"nom": label + ".jpg", "type": kind, "octets": len(content), "terrain_path": path})
     return result
 
 
@@ -115,10 +132,10 @@ def register_terrain(app, db):
         operator = current_operator()
         if not operator:
             return operator_identity_page(user, session["esi_csrf"], "Qualité terrain")
-        return render_template("qualite_terrain.html", categories=NATURES, activities=ACTIVITES, operator=operator,
+        return render_template("qualite_terrain.html", categories=TERRAIN_NATURES, activities=ACTIVITES, operator=operator,
                                csrf=session["esi_csrf"], nonce=str(uuid4()), user=user,
-                               initial_reference=request.args.get("reference", "")[:100],
-                               initial_dossier=request.args.get("dossier", "")[:8]), 200, {"Cache-Control": "private, no-store"}
+                               initial_dossier=request.args.get("dossier", "")[:8],
+                               initial_reference=request.args.get("reference", "")[:100]), 200, {"Cache-Control": "private, no-store"}
 
     @app.get("/api/qualite-terrain/client")
     def qualite_terrain_client():
@@ -149,7 +166,7 @@ def register_terrain(app, db):
         try:
             report_id = make_report_id(str(user["id"]), request.form.get("nonce", ""))
             dossier, cats, acts, description, reference = validate_report(request.form)
-            files = [f for f in request.files.getlist("photos") if f.filename]
+            files = photo_files(request.files)
         except (ValueError, AttributeError) as exc:
             return jsonify(ok=False, error=str(exc)), 400
         try:
@@ -163,9 +180,10 @@ def register_terrain(app, db):
             now = datetime.now(timezone.utc).isoformat()
             title = "Signalement terrain · " + (dossier or "Sans dossier") + " · " + cats[0]
             refs = {"dossiers": [dossier] if dossier else [],
-                    "articles": [reference] if re.fullmatch(r"ESI-[0-9]{1,12}", reference) else [],
+                    "articles": [reference] if "packing_reference" not in request.form and re.fullmatch(r"ESI-[0-9]{1,12}", reference) else [],
                     "terrain": {"user_id": str(user["id"]), "operateur": operator, "categories": cats, "activites": acts,
-                                "reference": reference}}
+                                "reference": reference,
+                                "reference_type": "packing" if "packing_reference" in request.form else "legacy"}}
             row = {"id_import": report_id, "objet": title, "objet_normalise": title,
                    "date_reception": now, "declarant_nom": operator,
                    "declarant_adresse": "", "contenu_texte": description, "references_suggerees": refs,

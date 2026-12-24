@@ -311,10 +311,16 @@ def register_litiges(app, db):
         prefill=suggest_mail(mail)
         terrain=terrain_data(mail)
         if terrain:
+            # Terrain buttons describe the object/subject, not the formal nature of the loss.
+            # Only unambiguous equivalences are proposed; the administrator qualifies the rest.
+            declared=terrain.get("categories", [])
+            direct={"SECURITE":"Sécurité","AUTRE":"Autre"}
+            mapped=[direct.get(c,c) for c in declared if c in NATURES or c in direct]
+            categories=list(dict.fromkeys(mapped + prefill.get("categories", [])))
             prefill.update(description=mail.get("contenu_texte", ""),
-                           categories=[c for c in terrain.get("categories", []) if c in NATURES],
+                           categories=[c for c in categories if c in NATURES],
                            activites=[a for a in terrain.get("activites", []) if a in ACTIVITES],
-                           message_source="Déclaration terrain : classification proposée par l’opérateur",
+                           message_source="Déclaration terrain : natures signalées à qualifier par le service qualité",
                            date_incident="", date_source="", etablissement="", lieu_source="")
         refs=(mail.get("references_suggerees") or {}).get("dossiers",[])
         dossier=request.args.get("dossier",refs[0] if len(refs)==1 else "").strip()

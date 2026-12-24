@@ -4,25 +4,25 @@
   const form = $('incident'), dossier = $('dossier'), noDossier = $('noDossier'), note = $('description');
   const draftKey = 'esi-quality-draft-v2:' + form.dataset.owner + ':' + form.dataset.operator;
   const checks = name => [...form.querySelectorAll('input[name="'+name+'"]')];
-  let pending = false, lookupSeq = 0, lookupTimer, recognition = null, stream = null, qrGeneration = 0;
+  let pending = false, lookupSeq = 0, lookupTimer, recognition = null;
   function showStatus(message, bad=false){$('sendStatus').textContent=message;$('sendStatus').className=bad?'error':'status';}
   function remember(){
     try {sessionStorage.setItem(draftKey, JSON.stringify({
       nonce: form.elements.nonce.value, dossier: dossier.value, noDossier: noDossier.checked,
       categories: checks('categories').filter(x=>x.checked).map(x=>x.value),
       activites: checks('activites').filter(x=>x.checked).map(x=>x.value),
-      description: note.value, reference: $('reference').value
+      description: note.value, packing_reference: $('reference').value
     }));} catch(e){}
   }
   function restore(){
     try{
       const data=JSON.parse(sessionStorage.getItem(draftKey)||'null');
       if(!data || dossier.value || $('reference').value) return;
-      for(const field of ['nonce','dossier','description','reference']) if(typeof data[field]==='string') form.elements[field].value=data[field];
+      for(const field of ['nonce','dossier','description','packing_reference']) if(typeof data[field]==='string') form.elements[field].value=data[field];
       noDossier.checked=data.noDossier===true;
       for(const name of ['categories','activites']) checks(name).forEach(el=>{el.checked=Array.isArray(data[name])&&data[name].includes(el.value)});
       if(checks('activites').some(x=>x.checked)) checks('activites')[0].closest('details').open=true;
-      if($('reference').value) $('refDetails').open=true;
+
     } catch(e){}
   }
   function syncDossier(){
@@ -67,54 +67,31 @@
       }catch(e){recognition=null;$('speechStatus').textContent='Dictée indisponible. Utilisez le micro du clavier.';}
     };
   }
-  // Native QR scanning where supported. Existing ESI scan workflow remains the fallback.
-  function stopQR(){
-    qrGeneration++; if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('qrVideo').srcObject=null;$('qrVideo').hidden=true;$('qrButton').textContent='Scanner un QR code';
+  // One camera capture per slot, with a removable preview.
+  const photoInputs=[...form.querySelectorAll('.photo-input')];
+  const photoUrls=new Map();
+  function updatePhoto(input){
+    if(photoUrls.has(input.id)){URL.revokeObjectURL(photoUrls.get(input.id));photoUrls.delete(input.id);}
+    const img=$(input.id+'Preview'),remove=form.querySelector('[data-remove="'+input.id+'"]');
+    const file=input.files[0];
+    img.hidden=!file;remove.hidden=!file;
+    if(file){const url=URL.createObjectURL(file);photoUrls.set(input.id,url);img.src=url;}else img.removeAttribute('src');
   }
-  function useReference(raw){
-    let ref=raw.trim();
-    try{
-      const url=new URL(ref,location.origin);
-      if(url.origin===location.origin && /^\/(article|pre-packing|colis)\/[^/]+\/?$/.test(url.pathname)) ref=decodeURIComponent(url.pathname.split('/')[2]);
-      else if(url.origin===location.origin && url.pathname==='/operateur')ref=url.searchParams.get('packing')||'';
-      else if(/^https?:\/\//i.test(ref)) return false;
-    }catch(e){return false;}
-    if(!/^(?:ESI-\d{1,12}|(?:C-)?\d{5,8}-[A-Za-z0-9-]{1,60})$/i.test(ref))return false;
-    $('reference').value=ref.toUpperCase();
-    const m=ref.match(/^(?:C-)?(\d{5,8})-/i);
-    if(m&&!dossier.value&&!noDossier.checked){dossier.value=m[1];lookupClient();}
-    remember();return true;
-  }
-  if('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia){
-    $('qrButton').hidden=false;
-    $('qrButton').onclick=async()=>{
-      if(stream){stopQR();return;}
-      const gen=++qrGeneration;
-      try{
-        const detector=new BarcodeDetector({formats:['qr_code']});
-        const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-        if(gen!==qrGeneration){media.getTracks().forEach(t=>t.stop());return;}
-        stream=media;$('qrVideo').srcObject=media;$('qrVideo').hidden=false;$('qrButton').textContent='Arrêter le scan';await $('qrVideo').play();
-        const tick=async()=>{
-          if(gen!==qrGeneration)return;
-          try{
-            const codes=await detector.detect($('qrVideo'));
-            if(gen!==qrGeneration)return;
-            if(codes.length){if(useReference(codes[0].rawValue)){stopQR();$('qrHint').textContent='Référence récupérée : à vérifier.';return;}$('qrHint').textContent='Code non reconnu : saisissez la référence imprimée.';stopQR();return;}
-            requestAnimationFrame(tick);
-          }catch(e){stopQR();$('qrHint').textContent='Scan indisponible : saisissez la référence imprimée.';}
-        };tick();
-      }catch(e){stopQR();$('qrHint').textContent='Caméra indisponible : saisissez la référence imprimée.';}
-    };
-  }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopQR();if(recognition)recognition.stop();}});
-  window.addEventListener('pagehide',()=>{stopQR();if(recognition)recognition.abort();});
+  photoInputs.forEach(input=>{
+    input.addEventListener('change',()=>{
+      if(input.files[0]?.size>8*1024*1024){input.value='';showStatus('Une photo dépasse 8 Mo.',true);}
+      updatePhoto(input);
+    });
+    form.querySelector('[data-remove="'+input.id+'"]').onclick=()=>{input.value='';updatePhoto(input);};
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&recognition)recognition.stop();});
+  window.addEventListener('pagehide',()=>{if(recognition)recognition.abort();});
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(pending)return;
     if(!checks('categories').some(el=>el.checked)){showStatus('Sélectionnez au moins une nature d’incident.',true);checks('categories')[0].focus();return;}
     if(recognition){recognition.stop();showStatus('Attendez la fin de la dictée, relisez puis envoyez.',true);return;}
-    if($('photos').files.length>3||[...$('photos').files].some(f=>f.size>8*1024*1024)){showStatus('3 photos de 8 Mo maximum.',true);return;}
-    stopQR();remember();const payload=new FormData(form);pending=true;const disabledBefore=[...form.elements].filter(el=>el.disabled);for(const el of form.elements)el.disabled=true;showStatus('Envoi en cours…');
+    if(photoInputs.some(input=>input.files.length>1||[...input.files].some(f=>f.size>8*1024*1024))){showStatus('3 photos de 8 Mo maximum.',true);return;}
+    remember();const payload=new FormData(form);pending=true;const disabledBefore=[...form.elements].filter(el=>el.disabled);for(const el of form.elements)el.disabled=true;showStatus('Envoi en cours…');
     try{
       const r=await fetch('/api/qualite-terrain',{method:'POST',headers:{'X-ESI-CSRF':form.dataset.csrf},body:payload,cache:'no-store'});
       if(r.status===401||r.status===403||r.redirected) throw Error('Session expirée. Reconnectez-vous dans un autre onglet puis rechargez cette page (les photos devront être ajoutées de nouveau).');
