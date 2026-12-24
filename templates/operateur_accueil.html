@@ -20,7 +20,7 @@ h2{font-size:21px;margin:0 0 12px;font-weight:700;letter-spacing:-.3px}.operator
 @media(min-width:650px){main{max-width:620px;padding:26px 20px}.operator-action{min-height:120px}}@media(max-width:350px){.operator-action .tile-label{font-size:16px}.operator-action .tile-icon{width:48px;height:48px}}
 </style><link rel="stylesheet" href="/static/esi-terrain-mobile.css?v=2"></head>
 <body class="esi-terrain-mobile operateur-accueil">{% from 'terrain_header.html' import terrain_header %}
-{{ terrain_header('Opérateur', operator, csrf=csrf, show_logout=true) }}
+{{ terrain_header('Opérateur', 'Bonjour ' ~ operator, csrf=csrf, show_logout=true) }}
 <main>
 
 <div class="operator-heading"><h2>Accueil opérateur</h2><button class="change-operator" type="button" id="changeOperator" data-owner="{{user.id}}" data-csrf="{{csrf}}">Changer d’opérateur</button></div><p id="identityStatus" role="status" hidden></p>
