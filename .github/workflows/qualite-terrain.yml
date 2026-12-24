@@ -1,0 +1,40 @@
+name: Recette qualité terrain (données fictives)
+on:
+  push:
+    branches: ['feature/qualite-terrain']
+  pull_request:
+    paths:
+      - 'esi_qualite_terrain.py'
+      - 'esi_operateur_home.py'
+      - 'esi_navigation.py'
+      - 'templates/operateur_accueil.html'
+      - 'tests/test_esi_operateur_home.py'
+      - 'esi_litiges*.py'
+      - 'esi_auth.py'
+      - 'templates/qualite_terrain.html'
+      - 'templates/esi_litiges.html'
+      - 'static/qualite-terrain.js'
+      - 'tests/test_esi_qualite_terrain.py'
+      - '.github/workflows/qualite-terrain.yml'
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: python -m pip install Flask Pillow
+      - name: Tests de non-régression et signalements
+        run: |
+          python -m unittest discover -s tests -p 'test_esi_litiges*.py' -v
+          python -m unittest discover -s tests -p 'test_esi_qualite_terrain.py' -v
+          python -m unittest discover -s tests -p 'test_esi_operateur_home.py' -v
+          python -m unittest -v test_esi_navigation.NavAuthMatrix.test_operator_home_and_direct_links test_esi_navigation.NavAuthMatrix.test_six_profile_homes test_esi_navigation.NavAuthMatrix.test_access_denied
+          node --check static/qualite-terrain.js
