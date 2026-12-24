@@ -6,7 +6,8 @@ body.esi-terrain-mobile{--terrain-navy:#172e43;--terrain-bg:#f3f5f7;--terrain-li
 #esiTerrainHeader{--terrain-navy:#172e43;background:#f3f5f7;color:#172e43;font:13px/1.45 Arial,Helvetica,sans-serif}
 #esiTerrainHeader *{box-sizing:border-box}
 #esiTerrainHeader .g-header{min-height:62px;background:var(--terrain-navy)!important;color:#fff!important;padding:10px 24px!important;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
-#esiTerrainHeader .g-brand,#esiTerrainHeader .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+#esiTerrainHeader .g-brand,#esiTerrainHeader .g-account{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;max-width:100%}
+#esiTerrainHeader .g-account>div{flex:0 1 auto;min-width:0}
 #esiTerrainHeader .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
 #esiTerrainHeader .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
 #esiTerrainHeader .g-logo img{width:60px!important;height:35px!important;object-fit:contain;display:block}

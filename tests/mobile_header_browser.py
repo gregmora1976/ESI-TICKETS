@@ -59,6 +59,9 @@ def run():
                                   "button": "rgb(255, 255, 255)", "width": width,
                                   "visible": True, "overflow": False}, (name, width, actual)
                 assert page.locator("main > #esiTerrainHeader").count() == 0
+                assert header.evaluate("""e=>{const b=e.querySelector('.g-brand').getBoundingClientRect(),
+                    a=e.querySelector('.g-account').getBoundingClientRect();
+                    return a.top>=b.bottom||a.left>=b.right;}"""), (name,width,"brand/account overlap")
                 print(f"{name} · {width}px · bandeau conforme")
             page.close()
         browser.close()
