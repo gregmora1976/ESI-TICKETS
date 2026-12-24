@@ -177,6 +177,9 @@ def screen_group(path):
 
 
 def style_screen(body, group, user):
+    # Les nouveaux gabarits Reporting reprennent directement la charte Demandeur.
+    if group == "report" and 'data-esi-visual-pilot="reporting"' in body:
+        return body
     if not group or 'data-esi-ui=' in body or not re.search(r'<html\b', body, re.I):
         return body
     if group == "scan" and not re.search(r'<main\b', body, re.I):

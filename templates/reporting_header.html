@@ -1,0 +1,11 @@
+<header id="reporting-header">
+  <div class="r-brand"><span class="r-logo"><img src="/static/logo.png" alt="ESI"></span><span class="r-divider" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+  {% set account=g.esi_user|default({},true) %}
+  {% if account %}<div class="r-account-wrap" aria-label="Utilisateur connecté">
+    <span class="r-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
+    <div class="r-account"><strong>{{ ((account.prenom or '') ~ ' ' ~ (account.nom or ''))|trim or account.email }}</strong><small>{{ 'Administrateur' if account.profil == 'ADMIN' else account.profil|replace('_',' ')|title }}</small></div>
+  </div>{% endif %}
+</header>
+<script>
+(()=>{const nav=document.getElementById('esi-shell'),header=document.getElementById('reporting-header');if(nav&&header)header.appendChild(nav);})();
+</script>
