@@ -15832,58 +15832,10 @@ def reporting_utilisateurs_page():
 
 @app.route('/reporting')
 def reporting_page():
-    page = """<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reporting - ESI Tickets</title>
-<style>
-:root{--blue:#0f2f4f;--blue2:#174f79;--cyan:#0284c7;--bg:#f4f8fb;--line:#d7e4ec;--muted:#64748b;--green:#15803d;--orange:#c96a12}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:#17324a}
-.wrap{max-width:1320px;margin:0 auto;padding:24px}.hero{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;border-radius:20px;padding:26px;display:flex;justify-content:space-between;gap:18px;align-items:center;box-shadow:0 10px 28px rgba(15,47,79,.13)}
-.hero h1{margin:0 0 6px;font-size:31px}.hero p{margin:0;opacity:.86}.back{display:inline-flex;align-items:center;text-decoration:none;background:#fff;color:var(--blue);font-weight:900;border-radius:11px;padding:10px 14px;white-space:nowrap}
-.section{margin-top:22px}.section h2{font-size:16px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:18px;min-height:180px;display:flex;flex-direction:column;box-shadow:0 3px 14px rgba(15,47,79,.05)}
-.card.active{border-top:5px solid var(--cyan)}.card.future{opacity:.7}.eyebrow{font-size:10px;font-weight:950;letter-spacing:.06em;text-transform:uppercase;color:var(--cyan)}
-.card h3{margin:8px 0 8px;font-size:20px}.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}.meta{margin-top:12px;font-size:11px;color:var(--muted)}
-.actions{margin-top:auto;padding-top:16px}.btn{display:inline-flex;text-decoration:none;border:0;border-radius:10px;padding:10px 13px;font-weight:900;font-size:12px;background:var(--cyan);color:#fff}.soon{display:inline-block;border-radius:999px;background:#eef2f6;color:#64748b;padding:6px 9px;font-size:10px;font-weight:900;text-transform:uppercase}
-.rule{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--muted);font-size:12px;line-height:1.45}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.wrap{padding:12px}}
-
-/* ESI : habillage commun avec DEMANDEUR. Ne change pas les calculs. */
-body{background:linear-gradient(180deg,#e0f2fe 0%,#f1f5f9 220px)!important;color:#1e293b!important;font-family:Arial,Helvetica,sans-serif!important}
-.wrap{max-width:1400px!important;padding:32px 18px 60px!important}
-.esi-report-header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:30px;padding:22px 24px;box-shadow:0 8px 30px rgba(15,23,42,.06);margin-bottom:22px;color:#1e293b}
-.esi-report-header img{width:98px;height:70px;object-fit:contain;flex:none}
-.esi-report-heading{flex:1;min-width:210px}
-.esi-report-header .esi-eyebrow{color:#0284c7;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
-.esi-report-header h1{color:#1e293b!important;margin:2px 0!important;font-size:34px!important;line-height:1.2}
-.esi-report-header p{color:#64748b!important;font-size:15px!important;line-height:1.45;margin:7px 0 0!important;opacity:1!important}
-.esi-report-header .esi-return{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#fff;color:#1e293b!important;border:1px solid #e2e8f0;border-radius:16px;padding:12px 16px;font-weight:700;font-size:14px;white-space:nowrap;min-height:44px}
-.esi-report-header .esi-return:hover{background:#eaf6ff;border-color:#7dd3fc}
-.filters,.group,.table-wrap,.rule{border-radius:20px!important;border-color:#e2e8f0!important}
-.filters input,.filters select,.field input,.field select{background:#eaf6ff!important;border-radius:14px!important}
-.card{border-radius:20px!important;border-color:#e2e8f0!important}
-@media(max-width:720px){.wrap{padding:12px!important}.esi-report-header{padding:18px;gap:12px}.esi-report-header h1{font-size:26px!important}.esi-report-header .esi-return{margin-left:0}}
-</style></head><body><div class="wrap">
-<header class="esi-report-header"><img src="/static/logo.png" alt="Logo ESI"><div class="esi-report-heading"><div class="esi-eyebrow">ESI TICKETS</div><h1>REPORTING</h1><p>Indicateurs de suivi opérationnel ESI TICKETS</p></div><a class="esi-return" href="/administrateur">RETOUR ADMINISTRATION</a></header>
-<section class="section"><h2>Reportings disponibles</h2><div class="grid">
-<article class="card active"><div class="eyebrow">Disponible</div><h3>ALLER VOIR</h3><p>Mesure le délai entre la date du RDV et le premier passage du ticket au statut « Terminé ».</p><div class="meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><div class="actions"><a class="btn" href="/reporting/aller-voir">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>DEVIS</h3><p>Compare le délai accordé entre la demande et la date de rendu demandée avec le délai réel jusqu’au passage au statut « Terminé ».</p><div class="meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><div class="actions"><a class="btn" href="/reporting/devis">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>CAISSE</h3><p>Suivi des Packings, prix d’achat, prix de cession et marge.</p><div class="meta">Tickets annulés exclus · marge calculée sur le prix d’achat</div><div class="actions"><a class="btn" href="/reporting/caisse">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>UTILISATEURS</h3><p>Activité par créateur connecté ou chargé de projet, y compris les anciens tickets.</p><div class="meta">Tickets annulés exclus · filtres par période et type</div><div class="actions"><a class="btn" href="/reporting/utilisateurs">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>STOCKAGE</h3><p>Volumes et surfaces par dossier, sans double comptage.</p><div class="actions"><a class="btn" href="/reporting/stockage">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>SCANS PACKING / PRE-PACKING</h3><p>Contenants uniques scannés, opérations validées et historique individuel.</p><div class="meta">Filtres par catégorie, période, dossier, opérateur et opération</div><div class="actions"><a class="btn" href="/reporting/scans-caisses">Ouvrir le reporting</a></div></article>
-<article class="card active"><div class="eyebrow">Disponible</div><h3>QUALITÉ · ANOMALIES</h3><p>Analyse des signalements qualifiés, nature des problèmes, activités, clients et établissements.</p><div class="meta">Filtres par période · Export Excel</div><div class="actions"><a class="btn" href="/reporting/qualite">Ouvrir le reporting</a></div></article>
-<article class="card future"><div class="eyebrow">À construire</div><h3>RECEPTION</h3><p>Suivi des réceptions, délais, volumes et activité par période.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
-<article class="card future"><div class="eyebrow">À construire</div><h3>EXPEDITION</h3><p>Suivi des enlèvements et expéditions ainsi que de leurs délais de traitement.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
-<article class="card future"><div class="eyebrow">À construire</div><h3>COLISAGE</h3><p>Suivi des opérations de mise en caisse et de la composition des Packings.</p><div class="actions"><span class="soon">Prochainement</span></div></article>
-</div></section>
-<div class="rule"><strong>Principe commun :</strong> les tickets annulés sont exclus des reportings de tickets. Le reporting des scans conserve les opérations physiques enregistrées. Les calculs utilisent les dates réellement enregistrées dans ESI TICKETS afin d'éviter de recalculer les délais à partir d'une simple date de dernière modification.</div>
-</div></body></html>"""
-    response = app.make_response(page)
+    response = app.make_response(render_template('reporting_home.html'))
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma'] = 'no-cache'
     return response
-
 
 @app.route('/reporting/aller-voir')
 def reporting_aller_voir_page():

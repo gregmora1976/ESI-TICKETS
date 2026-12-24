@@ -1,0 +1,32 @@
+name: Recette accueil Reporting (données fictives)
+on:
+  push:
+    branches: ['feature/reporting-accueil']
+  pull_request:
+    paths:
+      - 'app.py'
+      - 'esi_navigation.py'
+      - 'templates/reporting_home.html'
+      - 'templates/reporting_header.html'
+      - 'static/reporting-home.css'
+      - 'tests/test_reporting_theme.py'
+      - 'tests/reporting_home_browser.py'
+      - '.github/workflows/reporting-home.yml'
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Flask Jinja2 playwright
+      - run: python -m unittest discover -s tests -p test_reporting_theme.py -v
+      - run: python -m py_compile app.py esi_navigation.py
+      - run: python -m playwright install chromium
+      - run: python tests/reporting_home_browser.py

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reporting · ESI TICKETS</title><link rel="icon" href="/static/logo.png"><link rel="stylesheet" href="/static/reporting-home.css?v=1"></head>
+<body class="reporting-pilot" data-esi-visual-pilot="reporting">
+<div id="reporting-app">
+{% include "reporting_header.html" %}
+<main class="r-content">
+  <div class="r-heading"><div><h1>Reporting</h1><p>Indicateurs de suivi opérationnel ESI TICKETS</p></div><a class="r-button" href="/administrateur">‹ Retour administration</a></div>
+  <section class="report-group" aria-labelledby="available-reporting"><h2 id="available-reporting">Reportings disponibles</h2><div class="report-grid">
+<article class="report-card"><h3>ALLER VOIR</h3><p>Mesure le délai entre la date du RDV et le premier passage du ticket au statut « Terminé ».</p><div class="report-meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><a class="r-button" href="/reporting/aller-voir">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>DEVIS</h3><p>Compare le délai accordé entre la demande et la date de rendu demandée avec le délai réel jusqu’au passage au statut « Terminé ».</p><div class="report-meta">Calcul en jours ouvrés · samedi et dimanche exclus</div><a class="r-button" href="/reporting/devis">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>CAISSE</h3><p>Suivi des Packings, prix d’achat, prix de cession et marge.</p><div class="report-meta">Tickets annulés exclus · marge calculée sur le prix d’achat</div><a class="r-button" href="/reporting/caisse">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>UTILISATEURS</h3><p>Activité par créateur connecté ou chargé de projet, y compris les anciens tickets.</p><div class="report-meta">Tickets annulés exclus · filtres par période et type</div><a class="r-button" href="/reporting/utilisateurs">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>STOCKAGE</h3><p>Volumes et surfaces par dossier, sans double comptage.</p><a class="r-button" href="/reporting/stockage">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>SCANS PACKING / PRE-PACKING</h3><p>Contenants uniques scannés, opérations validées et historique individuel.</p><div class="report-meta">Filtres par catégorie, période, dossier, opérateur et opération</div><a class="r-button" href="/reporting/scans-caisses">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+<article class="report-card"><h3>QUALITÉ · ANOMALIES</h3><p>Analyse des signalements qualifiés, nature des problèmes, activités, clients et établissements.</p><div class="report-meta">Filtres par période · Export Excel</div><a class="r-button" href="/reporting/qualite">Ouvrir le reporting <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></article>
+  </div></section>
+  <section class="report-group" aria-labelledby="future-reporting"><h2 id="future-reporting">Prochainement</h2><div class="report-grid">
+<article class="report-card future"><h3>RECEPTION</h3><p>Suivi des réceptions, délais, volumes et activité par période.</p></article>
+<article class="report-card future"><h3>EXPEDITION</h3><p>Suivi des enlèvements et expéditions ainsi que de leurs délais de traitement.</p></article>
+<article class="report-card future"><h3>COLISAGE</h3><p>Suivi des opérations de mise en caisse et de la composition des Packings.</p></article>
+  </div></section>
+  <p class="report-note"><strong>Principe commun :</strong> les tickets annulés sont exclus des reportings de tickets. Le reporting des scans conserve les opérations physiques enregistrées. Les calculs utilisent les dates réellement enregistrées dans ESI TICKETS afin d'éviter de recalculer les délais à partir d'une simple date de dernière modification.</p>
+</main></div></body></html>
