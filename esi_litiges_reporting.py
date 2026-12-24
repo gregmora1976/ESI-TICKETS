@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from flask import abort, render_template, request, send_file
 from esi_litiges_classification import NATURES, ACTIVITES
 
-BASES={"signalement":"Date du signalement","incident":"Date du litige","qualification":"Date de qualification"}
+BASES={"signalement":"Date du signalement","incident":"Date du litige","qualification":"Date de qualification","reporting":"Date du signalement (ou qualification si absente)"}
 STATUSES=("Ouvert","En cours","Clôturé")
 UNSET="— Non renseigné —"
 
@@ -164,25 +164,85 @@ def excel_export(rows,summary,filters):
     buf=BytesIO();wb.save(buf);buf.seek(0)
     return buf
 
+MONTHS=("Jan.","Fév.","Mars","Avr.","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc.")
+MONTH_NAMES=("Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre")
+
+def annual_parameters(args, current_year):
+    # Strictly parse chart drill-down, never affect the annual headline.
+    try:
+        year=int(args.get("annee",current_year))
+        month=int(args.get("mois",0))
+    except (TypeError,ValueError):
+        raise ValueError("Année ou mois invalide.")
+    nature=args.get("nature","")
+    if not 1<=year<=9999 or not 0<=month<=12 or nature not in ("",UNSET,*NATURES):
+        raise ValueError("Filtre invalide.")
+    return year,month,nature
+
+def annual_data(all_rows,year):
+    """A date of first signalement when known; otherwise date of creation."""
+    dated=[dict(r,reporting=r.get("signalement") or r.get("qualification")) for r in all_rows]
+    rows=sorted((r for r in dated if r["reporting"] and r["reporting"].year==year),
+                key=lambda r:(r["reporting"],r["numero"]),reverse=True)
+    stats=summarize(rows,"reporting")
+    by_month={m["month"]:m for m in stats["monthly"]}
+    series=[]
+    for i,label in enumerate(MONTHS,1):
+        key=f"{year:04d}-{i:02d}"
+        m=by_month.get(key,{"total":0,"closed":0})
+        series.append(dict(month=key,number=i,label=label,name=MONTH_NAMES[i-1],
+                           total=m["total"],closed=m["closed"]))
+    # The annual total and all twelve points always use the same cohort.
+    stats["monthly"]=series
+    top=4*max(1,(max((m["total"] for m in series),default=0)+3)//4)
+    for i,m in enumerate(series):
+        m["x"]=round(100*i/11,5)
+        m["y"]=round(100*(1-m["total"]/top),5)
+    segments=[{"left":series[i]["x"],"width":round(series[i+1]["x"]-series[i]["x"],5),
+               "y1":series[i]["y"],"y2":series[i+1]["y"]} for i in range(11)]
+    ticks=[{"value":top-i*top//4,"y":i*25} for i in range(5)]
+    return rows,stats,segments,ticks
+
+def annual_detail(rows,month,nature):
+    return [r for r in rows if (not month or r["reporting"].month==month)
+            and (not nature or nature in (r["categories"] or [UNSET]))]
+
 def register_quality_reporting(app,db,admin):
     @app.get("/reporting/qualite")
     def quality_reporting():
         admin()
+        current_year=datetime.now(ZoneInfo("Europe/Paris")).year
         try:
-            filters=report_filters(request.args)
+            year,month,nature=annual_parameters(request.args,current_year)
         except (ValueError,TypeError):
-            return "Filtres invalides : vérifier les dates et les valeurs choisies.",400
+            return "Année, mois ou catégorie invalide.",400
         try:
             all_rows=load_cases(db)
-            rows=select_cases(all_rows,filters)
-            stats=summarize(rows,filters["base"])
+            rows,stats,segments,ticks=annual_data(all_rows,year)
+            filters=report_filters({"base":"reporting","du":f"{year:04d}-01-01","au":f"{year:04d}-12-31"})
             if request.args.get("export")=="xlsx":
-                response=send_file(excel_export(rows,stats,filters),as_attachment=True,download_name="ESI-Reporting-Qualite.xlsx",mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                response=send_file(excel_export(rows,stats,filters),as_attachment=True,
+                                   download_name=f"ESI-Reporting-Qualite-{year}.xlsx",
+                                   mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 response.headers["Cache-Control"]="private, no-store"
                 return response
-            options={key:sorted({str(r.get(key) or "").strip() for r in all_rows if str(r.get(key) or "").strip()},key=str.casefold) for key in ("client","etablissement","dossier")}
-            return render_template("reporting_qualite.html",stats=stats,rows=rows[:200],filters=filters,options=options,
-                                   bases=BASES,natures=(*NATURES,UNSET),activities=(*ACTIVITES,UNSET),statuses=STATUSES,
-                                   export_url="/reporting/qualite?"+urlencode({**filters,"export":"xlsx"})),200,{"Cache-Control":"private, no-store"}
+            years={year,current_year,current_year-1}
+            for r in all_rows:
+                d=r.get("signalement") or r.get("qualification")
+                if d: years.add(d.year)
+            detail=annual_detail(rows,month,nature) if month or nature else []
+            def url(**params):
+                return "/reporting/qualite?"+urlencode({"annee":year,**params})
+            for m in stats["monthly"]:
+                m["url"]=url(mois=m["number"])+"#detail"
+            for item in stats["natures"]:
+                item["url"]=url(nature=item["label"])+"#detail"
+            detail_title=" · ".join([v for v in (MONTH_NAMES[month-1] if month else "",nature) if v])
+            return render_template("reporting_qualite.html",stats=stats,annee=year,years=sorted(years,reverse=True),
+                                   segments=segments,ticks=ticks,month=month,nature=nature,
+                                   detail=detail[:200],detail_total=len(detail),detail_title=detail_title,
+                                   clear_url=url(),export_url=url(export="xlsx"),
+                                   undated=sum(not (r.get("signalement") or r.get("qualification")) for r in all_rows)),200,{"Cache-Control":"private, no-store"}
         except Exception:
+            app.logger.exception("Erreur reporting qualité annuel")
             return "Reporting qualité indisponible. Vérifier la migration SQL.",503
