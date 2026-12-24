@@ -1,33 +1,85 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporting qualité · ESI TICKETS</title>
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporting qualité · ESI TICKETS</title><link rel="icon" href="/static/logo.png">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#172e43;font-family:Arial,Helvetica,sans-serif}
-.quality-report{max-width:1640px;margin:auto;padding:16px 24px 32px;display:grid;gap:14px}
-.qhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.qhead h1{font-size:27px;margin:0}.qhead a{text-decoration:none}
-.qpanel{background:#fff;border:1px solid #dce3e9;border-left:4px solid #172e43;border-radius:8px;padding:14px 18px;min-width:0}
-.qpanel h2{font-size:18px;margin:0 0 12px}.qfilter{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
-.qfilter label{display:grid;gap:4px;font-size:13px;font-weight:700;color:#354c5d;min-width:0}.qfilter select,.qfilter input{width:100%;min-width:0;padding:9px;border:1px solid #d5dee4;border-radius:6px;background:#f8fafb;font:inherit;color:#172e43}
-.qaction{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.qbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#fff;color:#172e43;border:1px solid #d5dee4;border-radius:6px;padding:9px 13px;font:700 13px Arial;cursor:pointer}.qbtn.primary{background:#172e43;color:#fff}
-.qstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.qstat{padding:12px;border:1px solid #dce3e9;border-radius:6px;background:#f8fafb}.qstat span{font-size:13px;color:#516778}.qstat strong{font-size:27px;display:block;margin-top:4px}.qtiny{font-size:12px;color:#526878;margin:8px 0 0;line-height:1.55}.qcolumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.qbar{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px 10px;margin:10px 0;align-items:center;font-size:13px}.qbar .rail{grid-column:1/-1;background:#edf1f4;border-radius:3px;height:7px;overflow:hidden}.qbar .fill{height:100%;background:#167da5;border-radius:3px}.qbar b{text-align:right}.qbar small{font-size:12px;color:#536879}
-.qmonthly{display:grid;gap:9px}.qmonth{display:grid;grid-template-columns:76px minmax(0,1fr) 58px;align-items:center;gap:8px;font-size:13px}.qmonth .rail{height:13px;background:#edf1f4;border-radius:3px;overflow:hidden}.qmonth .fill{height:100%;background:#167da5}.qmonth .closed{height:100%;background:#2b805d}.qmonth b{text-align:right}
-.qscroll{overflow:auto;max-height:620px}.qtable{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.qtable th,.qtable td{padding:9px 10px;border-bottom:1px solid #e0e5e9;white-space:normal;vertical-align:top}.qtable th{background:#e8eef2;position:sticky;top:0;white-space:nowrap}.qtable a{color:#075e8a;font-weight:700;text-decoration:none}.qtable .tag{display:inline-block;background:#eaf1f6;border-radius:4px;padding:3px 6px;margin:2px;white-space:nowrap}
-@media(max-width:800px){.quality-report{padding:12px}.qcolumns{grid-template-columns:1fr}.qpanel{padding:12px}.qhead h1{font-size:22px}}
-</style></head><body><main class="quality-report">
-<header class="qhead"><h1>Reporting · Qualité et litiges</h1><a class="qbtn" href="/reporting">‹ Reporting</a></header>
-<section class="qpanel"><h2>Filtres d’analyse</h2><form method="get" action="/reporting/qualite"><div class="qfilter">
-<label>Période basée sur<select name="base">{% for value,label in bases.items() %}<option value="{{value}}" {% if filters.base==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
-<label>Du<input type="date" name="du" value="{{filters.du}}"></label><label>Au<input type="date" name="au" value="{{filters.au}}"></label>
-{% for key,label in [('client','Client'),('etablissement','Établissement'),('dossier','N° dossier')] %}<label>{{label}}<select name="{{key}}"><option value="">Tous</option>{% for o in options[key] %}<option value="{{o}}" {% if filters[key]==o %}selected{% endif %}>{{o}}</option>{% endfor %}</select></label>{% endfor %}
-{% for key,label,values in [('nature','Nature',natures),('activite','Activité',activities),('statut','Statut',statuses)] %}<label>{{label}}<select name="{{key}}"><option value="">Tous</option>{% for o in values %}<option value="{{o}}" {% if filters[key]==o %}selected{% endif %}>{{o}}</option>{% endfor %}</select></label>{% endfor %}
-</div><div class="qaction"><button class="qbtn primary" type="submit">Appliquer</button><a class="qbtn" href="/reporting/qualite">Réinitialiser</a><a class="qbtn" href="{{export_url}}">Exporter Excel</a></div></form></section>
-<section class="qpanel"><h2>Indicateurs</h2><div class="qstats">
-{% for label,value in [('Litiges uniques',stats.total),('Ouverts',stats.open),('En cours',stats.running),('Clôturés',stats.closed),('Taux de clôture',('%.1f'|format(stats.rate)|replace('.',',') ~ ' %') if stats.rate is not none else '—'),('Classification à revoir',stats.to_review)] %}<div class="qstat"><span>{{label}}</span><strong>{{value}}</strong></div>{% endfor %}
-</div><p class="qtiny">Litiges qualifiés non supprimés. Statut actuel du litige, pas un taux d’incident par opération. {% if stats.undated %}{{stats.undated}} sans date sur la base de période choisie.{% endif %}</p></section>
-{% macro bar_panel(title,values) %}<section class="qpanel"><h2>{{title}}</h2>{% for item in values %}<div class="qbar"><span>{{item.label}}</span><b>{{item.count}}</b><div class="rail"><div class="fill" style="width:{{item.width}}%"></div></div></div>{% else %}<p class="qtiny">Aucun litige.</p>{% endfor %}</section>{% endmacro %}
-<div class="qcolumns">{{bar_panel('Nature des problèmes',stats.natures)}}{{bar_panel('Activités concernées',stats.activities)}}</div>
-<p class="qtiny">Chaque litige est compté une seule fois dans le total, mais peut appartenir à plusieurs catégories et activités.</p>
-<section class="qpanel"><h2>Évolution mensuelle · {{bases[filters.base]}}</h2><div class="qmonthly">{% for m in stats.monthly %}<div class="qmonth"><span>{{m.month}}</span><div class="rail"><div class="fill" style="width:{{m.width}}%"><div class="closed" style="width:{{m.closed_width}}%"></div></div></div><b>{{m.closed}} / {{m.total}}</b></div>{% else %}<p class="qtiny">Aucune date exploitable.</p>{% endfor %}</div><p class="qtiny">Vert : litiges du mois clôturés actuellement · Bleu : autres litiges du mois. Ce graphique ne représente pas les clôtures intervenues pendant le mois.</p></section>
-<div class="qcolumns">{{bar_panel('Clients',stats.clients)}}{{bar_panel('Établissements',stats.sites)}}</div>
-<section class="qpanel"><h2>Détail des litiges</h2><div class="qscroll"><table class="qtable"><thead><tr><th>Litige</th><th>Dossier</th><th>Client</th><th>Établissement</th><th>Signalement</th><th>Incident</th><th>Qualification</th><th>Nature</th><th>Activités</th><th>Statut</th></tr></thead><tbody>
-{% for r in rows %}<tr><td><a href="/litiges/dossier/{{r.id}}">LIT-{{r.numero}}</a><div>{{r.titre}}</div></td><td>{{r.dossier or '—'}}</td><td>{{r.client or '—'}}</td><td>{{r.etablissement or '—'}}</td><td>{{r.signalement.strftime('%d/%m/%Y') if r.signalement else '—'}}</td><td>{{r.incident.strftime('%d/%m/%Y') if r.incident else '—'}}</td><td>{{r.qualification.strftime('%d/%m/%Y') if r.qualification else '—'}}</td><td>{% for v in r.categories %}<span class="tag">{{v}}</span>{% else %}—{% endfor %}{% if not r.classification_confirmee %}<small>À revoir</small>{% endif %}</td><td>{% for v in r.activites %}<span class="tag">{{v}}</span>{% else %}—{% endfor %}</td><td>{{r.statut}}</td></tr>{% else %}<tr><td colspan="10">Aucun litige pour ces filtres.</td></tr>{% endfor %}</tbody></table></div>{% if stats.total>200 %}<p class="qtiny">200 premiers litiges affichés. L'export Excel contient tous les résultats filtrés.</p>{% endif %}</section>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f7;color:#172e43;font:14px/1.45 Arial,Helvetica,sans-serif}
+.quality-report{width:100%;max-width:1450px;margin:0 auto;padding:10px 24px 30px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.quality-report .qhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.quality-report .qhead h1{flex:1;min-width:0;margin:0;font:700 27px/1.25 Arial;letter-spacing:-.7px;overflow-wrap:anywhere;text-transform:none!important}
+.quality-report .qhead h1::before{display:none!important}
+.quality-report .qpanel{background:#fff;border:1px solid #dce3e9;border-left:3px solid #172e43;border-radius:8px;padding:12px 16px;min-width:0}
+.quality-report .qpanel>h2{font:700 16px/1.35 Arial;color:#172e43;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #e7ecef;overflow-wrap:anywhere}
+.quality-report .qbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#fff;color:#172e43;border:1px solid #d5dee4;border-radius:6px;min-height:38px;padding:8px 11px;font:600 12px/1.25 Arial;cursor:pointer;max-width:100%;white-space:normal;text-align:center}
+.quality-report .qbtn:hover{background:#edf5fa;border-color:#83a8bc}
+.qsummary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
+.qyear{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:0}
+.qyear label{display:grid;gap:4px;font-size:12px;font-weight:600;color:#31495b;min-width:100px;flex:1}
+.quality-report .qyear select{min-width:0;width:100%;min-height:36px;font:13px/1.35 Arial;padding:7px 9px;border:1px solid #d5dfe6;border-radius:6px;background:#f8fafb;color:#172e43}
+.quality-report .qtotal{background:#172e43;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid #172e43;border-radius:8px;min-width:0}
+.qtotal span{font-size:13px;font-weight:600}.qtotal strong{font:700 30px/1.2 Arial;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.qtiny{font-size:12px;color:#546677;margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
+.qchart-scroll{overflow-x:auto;max-width:100%;min-width:0}
+.qchart{min-width:650px;padding:26px 26px 35px 48px}
+.qplot{height:clamp(170px,19vw,250px);position:relative}
+.qgridline{position:absolute;inset-inline:0;height:1px;background:#dce3e9;pointer-events:none}
+.qtick{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);white-space:nowrap;font-size:11px;color:#546677;line-height:1}
+.qsegment{position:absolute;top:0;height:100%;background:#167da5;pointer-events:none}
+.qpoint{position:absolute;z-index:2;display:grid;place-items:center;transform:translate(-50%,-50%);width:32px;height:32px;border:0;border-radius:50%;text-decoration:none;color:#172e43;overflow:visible}
+.qpoint::before{content:"";width:10px;height:10px;background:#167da5;border:2px solid white;box-shadow:0 0 0 1px #167da5;border-radius:50%}
+.qpoint:hover::before,.qpoint.selected::before{background:#172e43;box-shadow:0 0 0 2px #172e43;width:13px;height:13px}
+.qpoint b{position:absolute;bottom:calc(50% + 9px);font-size:12px;line-height:1.1;font-variant-numeric:tabular-nums}
+.qmonth-label{position:absolute;top:calc(100% + 17px);transform:translateX(-50%);font-size:12px;color:#546677;white-space:nowrap}
+.qmonth-label.selected{font-weight:700;color:#172e43}
+.qbars{display:grid;gap:3px}
+.qbar{display:grid;grid-template-columns:minmax(135px,240px) minmax(0,1fr) 32px;align-items:center;gap:10px;min-height:29px;padding:3px 4px;color:#172e43;text-decoration:none;border:1px solid transparent;border-radius:5px;font-size:12px;line-height:1.35}
+.qbar:hover,.qbar.selected{background:#e8f1f7;border-color:#a8c0d0}
+.qbar>span:first-child{min-width:0;overflow-wrap:anywhere}
+.qbar .rail{height:17px;background:#edf2f6;border-radius:3px;overflow:hidden}
+.qbar .fill{display:block;height:100%;background:#172e43;border-radius:3px}
+.qbar b{text-align:right;font-variant-numeric:tabular-nums}
+.qdetail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #e7ecef;padding-bottom:8px;margin-bottom:10px}
+.qdetail-head h2{font:700 16px/1.35 Arial;margin:0;overflow-wrap:anywhere;min-width:0}
+.qscroll{overflow:auto;max-height:620px;max-width:100%;min-width:0}
+.qtable{width:100%;min-width:750px;border-collapse:collapse;font-size:12px;text-align:left;line-height:1.35}
+.qtable th,.qtable td{padding:7px 8px;border-bottom:1px solid #dce3e9;vertical-align:middle;overflow-wrap:anywhere}
+.qtable th{background:#edf2f6;color:#40576a;font-size:12px;position:sticky;top:0;z-index:1}
+.qtable a{color:#075e8a;font-weight:700;text-decoration:none}
+.qtable a:hover{text-decoration:underline}.qtable tbody tr:hover{background:#f8fafb}
+.qtag{display:inline-block;background:#eaf1f6;border-radius:4px;padding:3px 5px;margin:1px;color:#254660;font-size:11px}
+.qtable small{display:block;color:#546677;font-size:11px;margin-top:3px}
+.quality-report :is(a,button,select):focus-visible{outline:2px solid #087db3!important;outline-offset:2px!important}
+@media(max-width:850px){.quality-report{padding:10px 18px 24px;gap:12px}.qsummary{gap:12px}}
+@media(max-width:690px){.quality-report{padding:8px 15px 20px}.quality-report .qpanel{padding:12px}.quality-report .qhead h1{font-size:24px;flex-basis:100%}.qsummary{grid-template-columns:minmax(0,1fr)}.qbar{grid-template-columns:minmax(110px,44%) minmax(0,1fr) 25px;gap:6px}.qyear label{min-width:80px}}
+@media(pointer:coarse){.quality-report .qbtn,.quality-report .qyear select{min-height:44px}.quality-report .qyear select{font-size:16px}.qbar{min-height:44px}.qpoint{width:44px;height:44px}}
+</style></head>
+<body><main class="quality-report">
+<header class="qhead home-header"><h1>Reporting · Qualité</h1><a class="qbtn btn" href="/reporting">‹ Reporting</a><a class="qbtn btn" href="{{export_url}}">Exporter Excel</a></header>
+<div class="qsummary">
+  <section class="qpanel card" aria-label="Année de reporting"><form class="qyear" method="get" action="/reporting/qualite">
+    <label>Année<select name="annee" aria-label="Année">{% for y in years %}<option value="{{y}}"{% if y==annee %} selected{% endif %}>{{y}}</option>{% endfor %}</select></label>
+    <button class="qbtn btn primary" type="submit">Afficher</button>
+  </form></section>
+  <div class="qtotal"><span>Nombre total de litiges · {{annee}}</span><strong>{{stats.total}}</strong></div>
+</div>
+<section class="qpanel card"><h2>Évolution annuelle des litiges</h2>
+  <div class="qchart-scroll"><div class="qchart"><div class="qplot" aria-label="Nombre de litiges par mois en {{annee}}">
+    {% for tick in ticks %}<div class="qgridline" style="top:{{tick.y}}%"><span class="qtick">{{tick.value}}</span></div>{% endfor %}
+    {% for s in segments %}<div aria-hidden="true" class="qsegment" style="left:{{s.left}}%;width:{{s.width}}%;clip-path:polygon(0 calc({{s.y1}}% - 1.5px),100% calc({{s.y2}}% - 1.5px),100% calc({{s.y2}}% + 1.5px),0 calc({{s.y1}}% + 1.5px))"></div>{% endfor %}
+    {% for m in stats.monthly %}<a class="qpoint{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%;top:{{m.y}}%" href="{{m.url}}" aria-label="{{m.name}} : {{m.total}} litige(s), afficher le détail"{% if month==m.number %} aria-current="true"{% endif %}><b aria-hidden="true">{{m.total}}</b></a><span aria-hidden="true" class="qmonth-label{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%">{{m.label}}</span>{% endfor %}
+  </div></div></div>
+  <p class="qtiny">Date du premier signalement, ou date de qualification si le signalement est absent. Clique sur un mois pour afficher son détail.{% if undated %} {{undated}} litige(s) sans aucune date exploitable, exclus des totaux annuels.{% endif %}</p>
+</section>
+<section class="qpanel card"><h2>Répartition par nature de litige</h2>
+  <div class="qbars">{% for item in stats.natures %}<a class="qbar{% if nature==item.label %} selected{% endif %}" href="{{item.url}}" aria-label="{{item.label}} : {{item.count}} litige(s), afficher le détail"{% if nature==item.label %} aria-current="true"{% endif %}><span>{{item.label}}</span><span class="rail" aria-hidden="true"><span class="fill" style="width:{{item.width}}%"></span></span><b>{{item.count}}</b></a>{% endfor %}</div>
+  <p class="qtiny">Un litige peut concerner plusieurs catégories. Clique sur une catégorie pour afficher son détail.</p>
+</section>
+{% if month or nature %}
+<section class="qpanel card" id="detail" tabindex="-1">
+  <div class="qdetail-head"><h2>{{detail_title}} · {{annee}}</h2><a class="qbtn btn" href="{{clear_url}}">Fermer le détail</a></div>
+  <div class="qscroll"><table class="qtable"><thead><tr><th>Litige</th><th>Dossier</th><th>Client</th><th>Établissement</th><th>Date retenue</th><th>Nature</th><th>Statut</th></tr></thead><tbody>
+  {% for r in detail %}<tr><td><a href="/litiges/dossier/{{r.id}}">LIT-{{r.numero}}</a><div>{{r.titre}}</div></td><td>{{r.dossier or '—'}}</td><td>{{r.client or '—'}}</td><td>{{r.etablissement or '—'}}</td><td>{{r.reporting.strftime('%d/%m/%Y')}}</td><td>{% for v in r.categories %}<span class="qtag">{{v}}</span>{% else %}—{% endfor %}{% if not r.classification_confirmee %}<small>À revoir</small>{% endif %}</td><td><span class="qtag">{{r.statut}}</span></td></tr>{% else %}<tr><td colspan="7">Aucun litige pour cette sélection.</td></tr>{% endfor %}
+  </tbody></table></div>{% if detail_total>200 %}<p class="qtiny">200 premiers litiges affichés. L'export Excel contient tous les litiges de l'année.</p>{% endif %}
+</section>
+{% endif %}
 </main></body></html>
