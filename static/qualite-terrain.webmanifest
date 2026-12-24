@@ -1,0 +1,11 @@
+{
+  "id": "/operateur/accueil",
+  "name": "ESI OPÉRATEUR",
+  "short_name": "ESI Opérateur",
+  "start_url": "/operateur/accueil",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f5f7",
+  "theme_color": "#172e43",
+  "icons": [{"src":"/static/logo.png","sizes":"any","type":"image/png","purpose":"any"}]
+}

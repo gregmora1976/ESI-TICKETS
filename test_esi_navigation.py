@@ -25,7 +25,7 @@ class NavPureTests(unittest.TestCase):
     def test_home(self):
         for role in ("ADMIN", "DEMANDEUR", "GESTIONNAIRE"):
             self.assertEqual(home_for(role), "/demandeur")
-        self.assertEqual(home_for("OPERATEUR"), "/operateur")
+        self.assertEqual(home_for("OPERATEUR"), "/operateur/accueil")
         self.assertEqual(home_for("CAISSERIE"), "/caisserie")
         self.assertEqual(home_for("AGENT_PYMO"), "/agent-pymo")
 
@@ -104,6 +104,13 @@ class NavAuthMatrix(unittest.TestCase):
             with self.subTest(role=role):
                 self.assertIsNone(self.check(role,home_for(role)))
                 self.assertIsNone(self.check(role,'/api/esi/me'))
+
+    def test_operator_home_and_direct_links(self):
+        self.assertEqual(self.check('OPERATEUR','/accueil'), ('redirect','/operateur/accueil'))
+        for path in ('/operateur/accueil','/operateur','/constats','/qualite-terrain'):
+            self.assertIsNone(self.check('OPERATEUR',path),path)
+        self.assertEqual(self.check('OPERATEUR','/litiges'),403)
+        self.assertEqual(self.check('CLIENT_PYMO','/operateur/accueil'),403)
 
     def test_access_denied(self):
         for role,path in (('DEMANDEUR','/gestionnaire'),('GESTIONNAIRE','/reporting'),('OPERATEUR','/articles'),('CAISSERIE','/gestionnaire'),('AGENT_PYMO','/articles')):

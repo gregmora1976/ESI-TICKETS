@@ -7,6 +7,7 @@ from functools import wraps
 from urllib.parse import quote, urlsplit
 from flask import request, session, jsonify, redirect, url_for, render_template_string, abort, g
 from werkzeug.security import check_password_hash, generate_password_hash
+from esi_operateur_home import operator_next_path, register_operator_home
 
 ROLES = {'DEMANDEUR', 'GESTIONNAIRE', 'ADMIN', 'OPERATEUR', 'CAISSERIE', 'AGENT_PYMO', 'CLIENT_PYMO'}
 AUTH_ENABLED = os.environ.get('ESI_AUTH_ENABLED', '0').strip() == '1'
@@ -32,6 +33,9 @@ def register_security(app, db_request, load_ticket):
 
     from esi_litiges import register_litiges
     register_litiges(app, db_request)
+    from esi_qualite_terrain import register_terrain
+    register_terrain(app, db_request)
+    register_operator_home(app)
 
     def find_user(email):
         email = (email or '').strip().lower()
@@ -167,9 +171,11 @@ def register_security(app, db_request, load_ticket):
                 if rows and is_pymo(rows[0].get('client')):
                     return None
             return forbidden()
+        if path in ('/qualite-terrain', '/api/qualite-terrain', '/api/qualite-terrain/client') and role in ('ADMIN', 'OPERATEUR'):
+            return None
         if role == 'OPERATEUR':
-            if path in ('/', '/demandeur', '/accueil'): return redirect('/operateur')
-            if not (path == '/constats' or path.startswith('/constats/')) and path not in ('/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe', '/api/esi/me'):
+            if path in ('/', '/demandeur', '/accueil'): return redirect('/operateur/accueil')
+            if not (path == '/constats' or path.startswith('/constats/')) and path not in ('/operateur/accueil', '/operateur', '/api/operateur/identify', '/api/operateur/lookup', '/api/operateur/action', '/packing/historique', '/changer-mot-de-passe', '/api/esi/me'):
                 return forbidden()
         if path.startswith(('/cleaner','/api/cleaner')) and role != 'ADMIN':
             return forbidden()
@@ -337,7 +343,7 @@ def register_security(app, db_request, load_ticket):
                                 return redirect('/agent-pymo')
                             if user['profil']=='DEMANDEUR' and urlsplit(next_path).path in ('/', '/accueil'):
                                 return redirect('/demandeur')
-                            return redirect('/operateur' if user['profil']=='OPERATEUR' and not (next_path.startswith('/article/') or urlsplit(next_path).path == '/operateur') else next_path)
+                            return redirect(operator_next_path(next_path) if user['profil']=='OPERATEUR' else next_path)
                         error = 'Mot de passe incorrect.'
                     else:
                         stage = 'activate'
@@ -503,6 +509,8 @@ def register_security(app, db_request, load_ticket):
         next_path = safe_next(request.args.get('next'))
         if user['profil'] == 'DEMANDEUR' and urlsplit(next_path).path in ('/', '/accueil'):
             next_path = '/demandeur'
+        if user['profil'] == 'OPERATEUR':
+            next_path = operator_next_path(next_path)
         if request.method == 'POST':
             if not hmac.compare_digest(request.form.get('csrf',''), session.get('esi_csrf','')): abort(403)
             old = request.form.get('ancien',''); new = request.form.get('nouveau','')
@@ -926,4 +934,5 @@ def register_security(app, db_request, load_ticket):
         app.view_functions['login'] = auth_login
 
     return {'find_user':find_user,'current_user':current_user,'audit':audit}
+
 

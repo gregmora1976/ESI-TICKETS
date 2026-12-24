@@ -12,6 +12,7 @@ from flask import abort, g, jsonify, redirect, render_template, request, session
 from esi_litiges_prefill import resolve_client, suggest_mail
 from esi_litiges_classification import NATURES, ACTIVITES, COLLECTOR_CATEGORIES, confirmed_list
 from esi_litiges_reporting import register_quality_reporting
+from esi_qualite_terrain import terrain_data
 
 MAX_MAIL = 2 * 1024 * 1024
 PREFIX = re.compile(r'^\s*(?:TR|FW|FWD|RE|RÉP)\s*:\s*', re.I)
@@ -308,6 +309,13 @@ def register_litiges(app, db):
             if not linked:
                 abort(404)
         prefill=suggest_mail(mail)
+        terrain=terrain_data(mail)
+        if terrain:
+            prefill.update(description=mail.get("contenu_texte", ""),
+                           categories=[c for c in terrain.get("categories", []) if c in NATURES],
+                           activites=[a for a in terrain.get("activites", []) if a in ACTIVITES],
+                           message_source="Déclaration terrain : classification proposée par l’opérateur",
+                           date_incident="", date_source="", etablissement="", lieu_source="")
         refs=(mail.get("references_suggerees") or {}).get("dossiers",[])
         dossier=request.args.get("dossier",refs[0] if len(refs)==1 else "").strip()
         if len(dossier)>100:
@@ -340,3 +348,4 @@ def register_litiges(app, db):
         except Exception:
             return "Qualification indisponible ou mail déjà rattaché. Recharger la fiche.", 409
         return redirect("/litiges", code=303)
+
