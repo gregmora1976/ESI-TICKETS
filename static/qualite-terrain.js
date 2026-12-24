@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const form = $('incident'), dossier = $('dossier'), noDossier = $('noDossier'), note = $('description');
-  const draftKey = 'esi-quality-draft-v1:' + form.dataset.owner;
+  const draftKey = 'esi-quality-draft-v2:' + form.dataset.owner + ':' + form.dataset.operator;
   const checks = name => [...form.querySelectorAll('input[name="'+name+'"]')];
   let pending = false, lookupSeq = 0, lookupTimer, recognition = null, stream = null, qrGeneration = 0;
   function showStatus(message, bad=false){$('sendStatus').textContent=message;$('sendStatus').className=bad?'error':'status';}

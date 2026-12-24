@@ -11,6 +11,7 @@ from PIL import Image
 from esi_litiges import register_litiges
 from esi_litiges_classification import NATURES, ACTIVITES
 from esi_qualite_terrain import register_terrain, compress_image, make_report_id
+from esi_operateur_home import register_operator_home
 
 class TerrainTests(unittest.TestCase):
     def setUp(self):
@@ -23,7 +24,7 @@ class TerrainTests(unittest.TestCase):
         @self.app.before_request
         def principal():
             if self.role:
-                g.esi_user = {"id":"operator-test", "profil":self.role, "prenom":"Test", "nom":"Opérateur"}
+                g.esi_user = {"id":"operator-test", "profil":self.role, "prenom":"Compte", "nom":"Générique"}
         def db(method, table, query="", payload=None, prefer=None):
             self.calls.append((method,table,query,payload))
             if method == "POST" and table == "qualite_mails":
@@ -41,10 +42,13 @@ class TerrainTests(unittest.TestCase):
             return []
         register_litiges(self.app,db)
         register_terrain(self.app,db)
+        register_operator_home(self.app)
         self.client=self.app.test_client()
-        with self.client.session_transaction() as s:s["esi_csrf"]="csrf-test"
+        with self.client.session_transaction() as s:
+            s["esi_csrf"]="csrf-test"
+            s["packing_operator"]="Test Opérateur"
     def submit(self, **fields):
-        defaults=[("nonce",self.nonce),("dossier","123456"),("categories",NATURES[0]),("categories",NATURES[1]),("activites",ACTIVITES[0])]
+        defaults=[("operator_name","Test Opérateur"),("nonce",self.nonce),("dossier","123456"),("categories",NATURES[0]),("categories",NATURES[1]),("activites",ACTIVITES[0])]
         data=MultiDict([(k,v) for k,v in defaults if k not in fields])
         for k,v in fields.items():
             for item in v if isinstance(v,list) else [v]:data.add(k,item)
@@ -79,6 +83,36 @@ class TerrainTests(unittest.TestCase):
         self.assertIn(b"Observation exacte",r.data)
         self.assertIn(b"Client fictif",r.data)
         self.assertIn(b'value="Retard" checked',r.data)
+    def test_generic_login_needs_individual_identity(self):
+        with self.client.session_transaction() as session:
+            session.pop("packing_operator",None)
+        for path in ("/operateur/accueil","/qualite-terrain"):
+            response=self.client.get(path)
+            self.assertEqual(response.status_code,200)
+            self.assertIn(b'id="operatorIdentity"',response.data)
+            self.assertNotIn(b'Compte G',response.data)
+        self.assertEqual(self.submit().status_code,403)
+        self.assertEqual(self.client.get("/api/qualite-terrain/client?dossier=123456").status_code,403)
+        with self.client.session_transaction() as session:
+            session["packing_operator"]="Test Opérateur"
+        self.assertIn(b"Bonjour Test Op",self.client.get("/operateur/accueil").data)
+        self.assertEqual(self.submit().status_code,201)
+        row=next(iter(self.rows.values()))
+        self.assertEqual(row["declarant_nom"],"Test Opérateur")
+        self.assertEqual(row["references_suggerees"]["terrain"]["operateur"],"Test Opérateur")
+        self.assertEqual(row["references_suggerees"]["terrain"]["user_id"],"operator-test")
+
+    def test_change_operator_invalidates_stale_form(self):
+        self.assertEqual(self.submit().status_code,201)
+        with self.client.session_transaction() as session:
+            session["packing_operator"]="Second Opérateur"
+        self.assertEqual(self.submit().status_code,409)
+        self.assertEqual(self.submit(operator_name="Second Opérateur").status_code,409)
+        self.nonce=str(uuid4())
+        self.assertEqual(self.submit(operator_name="Second Opérateur").status_code,201)
+        self.assertEqual(len(self.rows),2)
+        self.assertEqual(list(self.rows.values())[-1]["declarant_nom"],"Second Opérateur")
+
     def test_page_and_client(self):
         r=self.client.get("/qualite-terrain")
         self.assertEqual(r.status_code,200)
