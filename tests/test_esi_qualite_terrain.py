@@ -161,11 +161,11 @@ class TerrainTests(unittest.TestCase):
         self.assertEqual(r.status_code,201)
         row=next(iter(self.rows.values()))
         self.assertEqual([p["type"] for p in row["pieces_jointes"]],["bon","litige","litige"])
-        self.assertEqual([p["nom"] for p in row["pieces_jointes"]],["Photo du bon.jpg","Photo du litige 1.jpg","Photo du litige 2.jpg"])
+        self.assertEqual([p["nom"] for p in row["pieces_jointes"]],["Photo du bon.jpg","Photo de l’anomalie 1.jpg","Photo de l’anomalie 2.jpg"])
         self.role="ADMIN"
         detail=self.client.get("/litiges/mail/"+row["id_import"])
         self.assertIn(b"Photo du bon.jpg",detail.data)
-        self.assertIn(b"Photo du litige 2.jpg",detail.data)
+        self.assertIn("Photo de l’anomalie 2.jpg".encode(),detail.data)
 
     def test_photo_limits_and_legacy_compatibility(self):
         self.assertEqual(self.submit(photo_bon=[self.photo(),self.photo()]).status_code,400)

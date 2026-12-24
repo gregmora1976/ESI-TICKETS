@@ -1,7 +1,7 @@
 name: Recette qualité terrain (données fictives)
 on:
   push:
-    branches: ['feature/qualite-terrain', 'feature/qualite-identification', 'feature/qualite-formulaire-terrain']
+    branches: ['feature/qualite-terrain', 'feature/qualite-identification', 'feature/qualite-formulaire-terrain', 'feature/qualite-anomalies']
   pull_request:
     paths:
       - 'esi_qualite_terrain.py'
@@ -17,6 +17,10 @@ on:
       - 'templates/qualite_terrain.html'
       - 'templates/packing_operator.html'
       - 'templates/esi_litiges.html'
+      - 'templates/reporting_qualite.html'
+      - 'templates/esi_accueil.html'
+      - 'static/esi-terrain-mobile.css'
+      - 'app.py'
       - 'static/qualite-terrain.js'
       - 'tests/test_esi_qualite_terrain.py'
       - '.github/workflows/qualite-terrain.yml'

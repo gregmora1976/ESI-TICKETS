@@ -49,7 +49,7 @@ def validate_report(form):
     if any(c in TERRAIN_NATURES for c in categories) and any(c in NATURES for c in categories):
         raise ValueError("Actualisez le formulaire : catégories incompatibles.")
     if not categories:
-        raise ValueError("Sélectionnez au moins une nature d'incident.")
+        raise ValueError("Sélectionnez au moins une nature d’anomalie.")
     activities = confirmed_list(form, "activites", ACTIVITES)
     description = form.get("description", "").strip()
     reference = form.get("packing_reference", form.get("reference", "")).strip()
@@ -99,7 +99,7 @@ def photo_files(files):
     litige = [f for f in files.getlist("photo_litige") if f.filename]
     legacy = [f for f in files.getlist("photos") if f.filename]
     if len(bon)>1 or len(litige)>2 or len(bon)+len(litige)+len(legacy)>MAX_PHOTOS or (legacy and (bon or litige)):
-        raise ValueError("Trois photos maximum : un bon et deux photos du litige.")
+        raise ValueError("Trois photos maximum : un bon et deux photos de l’anomalie.")
     return [(f,"bon") for f in bon] + [(f,"litige") for f in litige] + [(f,"photo") for f in legacy]
 
 
@@ -118,7 +118,7 @@ def save_photos(report_id, files):
                         {"Content-Type": "image/jpeg", "x-upsert": "true"})
         if kind == "litige":
             incident_index += 1
-        label = "Photo du bon" if kind == "bon" else f"Photo du litige {incident_index}" if kind == "litige" else f"Photo {index + 1}"
+        label = "Photo du bon" if kind == "bon" else f"Photo de l’anomalie {incident_index}" if kind == "litige" else f"Photo {index + 1}"
         result.append({"nom": label + ".jpg", "type": kind, "octets": len(content), "terrain_path": path})
     return result
 

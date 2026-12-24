@@ -88,7 +88,7 @@
   window.addEventListener('pagehide',()=>{if(recognition)recognition.abort();});
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(pending)return;
-    if(!checks('categories').some(el=>el.checked)){showStatus('Sélectionnez au moins une nature d’incident.',true);checks('categories')[0].focus();return;}
+    if(!checks('categories').some(el=>el.checked)){showStatus('Sélectionnez au moins une nature d’anomalie.',true);checks('categories')[0].focus();return;}
     if(recognition){recognition.stop();showStatus('Attendez la fin de la dictée, relisez puis envoyez.',true);return;}
     if(photoInputs.some(input=>input.files.length>1||[...input.files].some(f=>f.size>8*1024*1024))){showStatus('3 photos de 8 Mo maximum.',true);return;}
     remember();const payload=new FormData(form);pending=true;const disabledBefore=[...form.elements].filter(el=>el.disabled);for(const el of form.elements)el.disabled=true;showStatus('Envoi en cours…');

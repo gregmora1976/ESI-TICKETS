@@ -51,8 +51,8 @@ class ReportingTests(unittest.TestCase):
         f=report_filters({})
         rows=load_cases(self.db)
         wb=load_workbook(excel_export(rows,summarize(rows,f["base"]),f))
-        self.assertEqual(wb["Litiges"].max_row,3)
-        self.assertEqual(wb["Litiges"]["B2"].data_type,"s")
+        self.assertEqual(wb["Anomalies"].max_row,3)
+        self.assertEqual(wb["Anomalies"]["B2"].data_type,"s")
         self.assertIn("Synthèse",wb.sheetnames)
     def test_annual_cohort_and_zero_months(self):
         rows=load_cases(self.db)
@@ -85,7 +85,7 @@ class ReportingTests(unittest.TestCase):
         rows,stats,_,_=annual_data(load_cases(self.db),2026)
         f=report_filters({"base":"reporting","du":"2026-01-01","au":"2026-12-31"})
         wb=load_workbook(excel_export(rows,stats,f))
-        self.assertEqual(wb["Litiges"].max_row,stats["total"]+1)
+        self.assertEqual(wb["Anomalies"].max_row,stats["total"]+1)
         self.assertEqual(wb["Évolution"].max_row,13)
         self.assertEqual(sum(row[1] for row in wb["Évolution"].iter_rows(min_row=2,values_only=True)),stats["total"])
     def test_classification(self):

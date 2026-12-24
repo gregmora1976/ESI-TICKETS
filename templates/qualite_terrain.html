@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ESI · Qualité terrain</title>
+<title>ESI · Signaler une anomalie</title>
 <meta name="theme-color" content="#172e43"><link rel="icon" href="/static/logo.png">
 <link rel="apple-touch-icon" href="/static/logo.png"><link rel="manifest" href="/static/qualite-terrain.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,8 +11,8 @@ header{display:flex;align-items:center;gap:12px;background:#172e43;color:#fff;pa
 section,fieldset{background:#fff;margin:0 0 10px;padding:12px;border:1px solid #dce3e9;border-left:3px solid #172e43;border-radius:8px;min-width:0}h2,legend{font-size:15px;margin:0 0 8px;font-weight:700}legend{padding:0 4px}label{font-weight:600}input:not([type=hidden],[type=checkbox],[type=file]),textarea{width:100%;min-width:0;border:1px solid #bacbd9;border-radius:6px;padding:11px;font:inherit;background:#f8fafb;color:#172e43}textarea{resize:vertical;min-height:90px}input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6ab5df;outline-offset:2px}
 .categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.choice{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:55px;border:1px solid #cbd9e4;background:#edf2f6;border-radius:7px;padding:9px 5px;color:#172e43;font-size:14px;cursor:pointer;overflow-wrap:anywhere}.choice:has(input:checked){background:#172e43;color:white;border-color:#172e43}.choice:has(input:focus-visible){outline:3px solid #6ab5df;outline-offset:2px}.choice input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}.choice:has(input:checked)::after{content:"✓";position:absolute;right:4px;top:3px;font-size:11px}.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.muted{color:#546677;font-size:12px;margin:5px 0}.client{min-height:18px;font-size:13px;margin:5px 0 0;overflow-wrap:anywhere}.secondary,button, a.action{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid #cbd9e4;border-radius:7px;padding:11px 12px;min-height:44px;background:#edf2f6;color:#172e43;font:bold 14px Arial;cursor:pointer}.wide{width:100%}.submit{width:100%;background:#177446!important;color:#fff!important;border-color:#177446!important;min-height:52px;font-size:16px}button:disabled{opacity:.55;cursor:default}#mic{margin:6px 0;width:100%;min-height:54px;background:#172e43;color:white}#mic.recording{background:#a82a30}#mic svg{margin-right:8px}details summary{cursor:pointer;font-weight:bold;font-size:14px;min-height:36px;padding:8px 0}details[open] summary{margin-bottom:5px}.error{background:#fce7e7;color:#8f2222;padding:10px;border-radius:6px;margin:8px 0}.good{color:#19633c;background:#e6f4ea;padding:12px;border-radius:6px}.status{overflow-wrap:anywhere}#qrVideo{display:block;width:100%;max-height:230px;background:#172e43;border-radius:7px;margin:8px 0}#photos{width:100%;font-size:14px;margin-top:8px}[hidden]{display:none!important}.receipt h2{font-size:20px}.receipt strong{font-size:19px;letter-spacing:1px}#sendStatus{margin:8px 0}.hint{font-size:12px;margin:4px 0;color:#526679}.optional{font-size:12px;font-weight:400;color:#546677}.no-dossier{display:flex;align-items:center;gap:7px;font-size:13px;margin-top:8px}
 .photo-slots{display:grid;gap:8px}.photo-slot{border:1px solid #d5dfe6;border-radius:7px;overflow:hidden}.photo-actions{display:flex;align-items:center;gap:6px;position:relative;padding:6px}.photo-button{display:flex;min-height:48px;flex:1;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #cbd9e4;background:#edf2f6;border-radius:6px;font-size:14px;cursor:pointer}.photo-icon{font-size:22px;line-height:1}.photo-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.photo-input:focus-visible+.photo-remove,.photo-actions:focus-within .photo-button{outline:2px solid #6ab5df}.photo-remove{font-size:12px;padding:8px;min-height:44px}.photo-preview{display:block;width:100%;height:100px;object-fit:contain;background:#f8fafb;margin:0 auto}
-</style></head>
-<body><main>
+</style><link rel="stylesheet" href="/static/esi-terrain-mobile.css?v=1"></head>
+<body class="esi-terrain-mobile qualite-terrain"><main>
 <header><img src="/static/logo.png" alt="ESI"><div><h1>ESI · QUALITÉ</h1><small>{{operator}}</small></div><a href="{{ '/litiges' if user.profil == 'ADMIN' else '/operateur/accueil' }}">Retour</a></header>
 <div class="row"><button class="secondary" type="button" id="changeOperator" data-owner="{{user.id}}" data-csrf="{{csrf}}">Changer d’opérateur</button><p id="identityStatus" role="status" hidden></p></div>
 <form id="incident" data-owner="{{user.id}}" data-csrf="{{csrf}}" data-operator="{{operator}}">
@@ -21,10 +21,10 @@ section,fieldset{background:#fff;margin:0 0 10px;padding:12px;border:1px solid #
 <section><h2><label for="dossier">N° de dossier</label></h2>
 <input id="dossier" name="dossier" inputmode="numeric" pattern="[0-9]{5,8}" maxlength="8" value="{{initial_dossier}}" placeholder="Ex. 123456" autocomplete="off" required>
 <p class="client" id="client" aria-live="polite"></p>
-<label class="no-dossier"><input id="noDossier" type="checkbox"> Incident sans dossier</label></section>
+<label class="no-dossier"><input id="noDossier" type="checkbox"> Anomalie sans dossier</label></section>
 <section><h2><label for="reference">Packing / Pre-packing <span class="optional">(facultatif)</span></label></h2>
 <input id="reference" name="packing_reference" maxlength="100" value="{{initial_reference}}" placeholder="Ex. C-123456-01" autocomplete="off"></section>
-<fieldset><legend>Nature de l'incident</legend><div class="categories">{% for cat in categories %}<label class="choice"><input type="checkbox" name="categories" value="{{cat}}"><span>{{cat}}</span></label>{% endfor %}</div></fieldset>
+<fieldset><legend>Nature de l’anomalie</legend><div class="categories">{% for cat in categories %}<label class="choice"><input type="checkbox" name="categories" value="{{cat}}"><span>{{cat}}</span></label>{% endfor %}</div></fieldset>
 <section><details><summary>Activité concernée <span class="optional">(facultatif)</span></summary><div class="categories">{% for act in activities %}<label class="choice"><input type="checkbox" name="activites" value="{{act}}"><span>{{act}}</span></label>{% endfor %}</div></details></section>
 <section><h2><label for="description">Observation <span class="optional">(facultatif)</span></label></h2>
 <button type="button" id="mic" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><span id="micLabel">Dicter mon observation</span></button>
@@ -33,12 +33,12 @@ section,fieldset{background:#fff;margin:0 0 10px;padding:12px;border:1px solid #
 <p id="speechStatus" class="muted" aria-live="polite"></p></section>
 <section><h2>Photos <span class="optional">(facultatif · 3 maximum)</span></h2>
 <div class="photo-slots">
-{% for id,name,label in [('photoBon','photo_bon','Photo du bon'),('photoLitige1','photo_litige','Photo du litige'),('photoLitige2','photo_litige','Photo supplémentaire du litige')] %}
+{% for id,name,label in [('photoBon','photo_bon','Photo du bon'),('photoLitige1','photo_litige','Photo de l’anomalie'),('photoLitige2','photo_litige','Photo complémentaire de l’anomalie')] %}
 <div class="photo-slot"><div class="photo-actions"><label class="photo-button" for="{{id}}"><span>{{label}}</span><span class="photo-icon" aria-hidden="true">＋</span></label><input class="photo-input" type="file" id="{{id}}" name="{{name}}" accept="image/jpeg,image/png,image/webp" capture="environment"><button type="button" class="photo-remove" data-remove="{{id}}" hidden>Supprimer</button></div><img class="photo-preview" id="{{id}}Preview" alt="{{label}}" hidden></div>
 {% endfor %}
-</div><p class="hint">1 bon + 2 photos du litige · 8 Mo maximum par photo.</p></section>
+</div><p class="hint">1 bon + 2 photos de l’anomalie · 8 Mo maximum par photo.</p></section>
 <p id="sendStatus" role="status" aria-live="polite"></p><button class="submit" id="send" type="submit">Envoyer au service qualité</button>
 <noscript><p class="error">Activez JavaScript pour transmettre le signalement.</p></noscript>
 </form>
-<section id="receipt" class="receipt" hidden><h2>Signalement transmis</h2><p class="good">Reçu par le service qualité, à qualifier.</p><p>Référence : <strong id="reportNo"></strong></p><button type="button" class="submit" id="newReport">Nouveau signalement</button></section>
+<section id="receipt" class="receipt" hidden><h2>Signalement transmis</h2><p class="good">Reçu par le service qualité, à qualifier.</p><p>Référence : <strong id="reportNo"></strong></p><button type="button" class="submit" id="newReport">Nouvelle anomalie</button></section>
 </main><script src="/static/qualite-terrain.js" defer></script><script src="/static/operateur-identification.js" defer></script></body></html>

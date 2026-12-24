@@ -52,7 +52,7 @@ body{margin:0;background:#f3f5f7;color:#172e43;font:14px/1.45 Arial,Helvetica,sa
 @media(max-width:850px){.quality-report{padding:10px 18px 24px;gap:12px}.qsummary{gap:12px}}
 @media(max-width:690px){.quality-report{padding:8px 15px 20px}.quality-report .qpanel{padding:12px}.quality-report .qhead h1{font-size:24px;flex-basis:100%}.qsummary{grid-template-columns:minmax(0,1fr)}.qbar{grid-template-columns:minmax(110px,44%) minmax(0,1fr) 25px;gap:6px}.qyear label{min-width:80px}}
 @media(pointer:coarse){.quality-report .qbtn,.quality-report .qyear select{min-height:44px}.quality-report .qyear select{font-size:16px}.qbar{min-height:44px}.qpoint{width:44px;height:44px}}
-</style></head>
+@media(max-width:690px){.quality-report .qhead{background:#172e43;color:#fff;border-radius:8px;padding:12px}.quality-report .qhead h1{font-size:19px;color:#fff;letter-spacing:0}.quality-report .qhead .qbtn{min-height:44px;background:#edf2f6;color:#172e43}}\n</style></head>
 <body><main class="quality-report">
 <header class="qhead home-header"><h1>Reporting · Qualité</h1><a class="qbtn btn" href="/reporting">‹ Reporting</a><a class="qbtn btn" href="{{export_url}}">Exporter Excel</a></header>
 <div class="qsummary">
@@ -60,26 +60,26 @@ body{margin:0;background:#f3f5f7;color:#172e43;font:14px/1.45 Arial,Helvetica,sa
     <label>Année<select name="annee" aria-label="Année">{% for y in years %}<option value="{{y}}"{% if y==annee %} selected{% endif %}>{{y}}</option>{% endfor %}</select></label>
     <button class="qbtn btn primary" type="submit">Afficher</button>
   </form></section>
-  <div class="qtotal"><span>Nombre total de litiges · {{annee}}</span><strong>{{stats.total}}</strong></div>
+  <div class="qtotal"><span>Nombre total d’anomalies · {{annee}}</span><strong>{{stats.total}}</strong></div>
 </div>
-<section class="qpanel card"><h2>Évolution annuelle des litiges</h2>
-  <div class="qchart-scroll"><div class="qchart"><div class="qplot" aria-label="Nombre de litiges par mois en {{annee}}">
+<section class="qpanel card"><h2>Évolution annuelle des anomalies</h2>
+  <div class="qchart-scroll"><div class="qchart"><div class="qplot" aria-label="Nombre d’anomalies par mois en {{annee}}">
     {% for tick in ticks %}<div class="qgridline" style="top:{{tick.y}}%"><span class="qtick">{{tick.value}}</span></div>{% endfor %}
     {% for s in segments %}<div aria-hidden="true" class="qsegment" style="left:{{s.left}}%;width:{{s.width}}%;clip-path:polygon(0 calc({{s.y1}}% - 1.5px),100% calc({{s.y2}}% - 1.5px),100% calc({{s.y2}}% + 1.5px),0 calc({{s.y1}}% + 1.5px))"></div>{% endfor %}
-    {% for m in stats.monthly %}<a class="qpoint{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%;top:{{m.y}}%" href="{{m.url}}" aria-label="{{m.name}} : {{m.total}} litige(s), afficher le détail"{% if month==m.number %} aria-current="true"{% endif %}><b aria-hidden="true">{{m.total}}</b></a><span aria-hidden="true" class="qmonth-label{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%">{{m.label}}</span>{% endfor %}
+    {% for m in stats.monthly %}<a class="qpoint{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%;top:{{m.y}}%" href="{{m.url}}" aria-label="{{m.name}} : {{m.total}} anomalie(s), afficher le détail"{% if month==m.number %} aria-current="true"{% endif %}><b aria-hidden="true">{{m.total}}</b></a><span aria-hidden="true" class="qmonth-label{% if month==m.number %} selected{% endif %}" style="left:{{m.x}}%">{{m.label}}</span>{% endfor %}
   </div></div></div>
-  <p class="qtiny">Date du premier signalement, ou date de qualification si le signalement est absent. Clique sur un mois pour afficher son détail.{% if undated %} {{undated}} litige(s) sans aucune date exploitable, exclus des totaux annuels.{% endif %}</p>
+  <p class="qtiny">Date du premier signalement, ou date de qualification si le signalement est absent. Clique sur un mois pour afficher son détail.{% if undated %} {{undated}} anomalie(s) sans aucune date exploitable, exclus des totaux annuels.{% endif %}</p>
 </section>
-<section class="qpanel card"><h2>Répartition par nature de litige</h2>
-  <div class="qbars">{% for item in stats.natures %}<a class="qbar{% if nature==item.label %} selected{% endif %}" href="{{item.url}}" aria-label="{{item.label}} : {{item.count}} litige(s), afficher le détail"{% if nature==item.label %} aria-current="true"{% endif %}><span>{{item.label}}</span><span class="rail" aria-hidden="true"><span class="fill" style="width:{{item.width}}%"></span></span><b>{{item.count}}</b></a>{% endfor %}</div>
-  <p class="qtiny">Un litige peut concerner plusieurs catégories. Clique sur une catégorie pour afficher son détail.</p>
+<section class="qpanel card"><h2>Répartition par nature d’anomalie</h2>
+  <div class="qbars">{% for item in stats.natures %}<a class="qbar{% if nature==item.label %} selected{% endif %}" href="{{item.url}}" aria-label="{{item.label}} : {{item.count}} anomalie(s), afficher le détail"{% if nature==item.label %} aria-current="true"{% endif %}><span>{{item.label}}</span><span class="rail" aria-hidden="true"><span class="fill" style="width:{{item.width}}%"></span></span><b>{{item.count}}</b></a>{% endfor %}</div>
+  <p class="qtiny">Une anomalie peut concerner plusieurs catégories. Clique sur une catégorie pour afficher son détail.</p>
 </section>
 {% if month or nature %}
 <section class="qpanel card" id="detail" tabindex="-1">
   <div class="qdetail-head"><h2>{{detail_title}} · {{annee}}</h2><a class="qbtn btn" href="{{clear_url}}">Fermer le détail</a></div>
-  <div class="qscroll"><table class="qtable"><thead><tr><th>Litige</th><th>Dossier</th><th>Client</th><th>Établissement</th><th>Date retenue</th><th>Nature</th><th>Statut</th></tr></thead><tbody>
+  <div class="qscroll"><table class="qtable"><thead><tr><th>Anomalie</th><th>Dossier</th><th>Client</th><th>Établissement</th><th>Date retenue</th><th>Nature</th><th>Statut</th></tr></thead><tbody>
   {% for r in detail %}<tr><td><a href="/litiges/dossier/{{r.id}}">LIT-{{r.numero}}</a><div>{{r.titre}}</div></td><td>{{r.dossier or '—'}}</td><td>{{r.client or '—'}}</td><td>{{r.etablissement or '—'}}</td><td>{{r.reporting.strftime('%d/%m/%Y')}}</td><td>{% for v in r.categories %}<span class="qtag">{{v}}</span>{% else %}—{% endfor %}{% if not r.classification_confirmee %}<small>À revoir</small>{% endif %}</td><td><span class="qtag">{{r.statut}}</span></td></tr>{% else %}<tr><td colspan="7">Aucun litige pour cette sélection.</td></tr>{% endfor %}
-  </tbody></table></div>{% if detail_total>200 %}<p class="qtiny">200 premiers litiges affichés. L'export Excel contient tous les litiges de l'année.</p>{% endif %}
+  </tbody></table></div>{% if detail_total>200 %}<p class="qtiny">200 premières anomalies affichées. L'export Excel contient toutes les anomalies de l'année.</p>{% endif %}
 </section>
 {% endif %}
 </main></body></html>

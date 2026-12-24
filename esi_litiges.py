@@ -16,7 +16,7 @@ from esi_qualite_terrain import terrain_data
 
 MAX_MAIL = 2 * 1024 * 1024
 PREFIX = re.compile(r'^\s*(?:TR|FW|FWD|RE|RÉP)\s*:\s*', re.I)
-SUBJECT = re.compile(r'^LITIGE(?:\s|$|[-:–—])', re.I)
+SUBJECT = re.compile(r'^(?:LITIGE|ANOMALIE)(?:\s|$|[-:–—])', re.I)
 HEX = re.compile(r'[a-f0-9]{64}')
 CATEGORIES = NATURES
 STATUSES = ("Ouvert", "En cours", "Clôturé")
@@ -43,7 +43,7 @@ def validate_mail(data):
     original = string(data.get("objet"), 1000, True)
     subject = normalize_subject(original)
     if not SUBJECT.match(subject):
-        raise ValueError("Objet hors périmètre LITIGE.")
+        raise ValueError("Objet hors périmètre du signalement qualité.")
     source_id = string(data.get("id_import"), 64, True)
     if not HEX.fullmatch(source_id):
         raise ValueError("Identifiant import invalide.")
