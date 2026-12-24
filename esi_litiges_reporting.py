@@ -1,4 +1,4 @@
-"""Reporting qualité : données des litiges actifs, sans texte des emails ni contacts."""
+"""Reporting qualité : données des anomalies actives, sans texte des emails ni contacts."""
 from collections import Counter
 from datetime import date, datetime
 from io import BytesIO
@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from flask import abort, render_template, request, send_file
 from esi_litiges_classification import NATURES, ACTIVITES
 
-BASES={"signalement":"Date du signalement","incident":"Date du litige","qualification":"Date de qualification","reporting":"Date du signalement (ou qualification si absente)"}
+BASES={"signalement":"Date du signalement","incident":"Date de l’anomalie","qualification":"Date de qualification","reporting":"Date du signalement (ou qualification si absente)"}
 STATUSES=("Ouvert","En cours","Clôturé")
 UNSET="— Non renseigné —"
 
@@ -126,7 +126,7 @@ def excel_export(rows,summary,filters):
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
     wb=Workbook()
-    ws=wb.active;ws.title="Litiges"
+    ws=wb.active;ws.title="Anomalies"
     def append(sheet,values):
         sheet.append(values)
         # Force les textes métier en chaînes, même s'ils commencent par "=".
@@ -140,7 +140,7 @@ def excel_export(rows,summary,filters):
         sheet.freeze_panes="A2"
         for i,width in enumerate(widths,1):
             sheet.column_dimensions[get_column_letter(i)].width=width
-    append(ws,["N° litige","Intitulé","Dossier","Client","Établissement","Date signalement","Date incident","Date qualification","Nature","Activités","Statut","Classification validée"])
+    append(ws,["N° anomalie","Intitulé","Dossier","Client","Établissement","Date signalement","Date incident","Date qualification","Nature","Activités","Statut","Classification validée"])
     for r in rows:
         append(ws,["LIT-"+str(r["numero"]),r["titre"],r["dossier"],r["client"],r["etablissement"],r["signalement"],r["incident"],r["qualification"]," · ".join(r["categories"])," · ".join(r["activites"]),r["statut"],"Oui" if r.get("classification_confirmee") else "À revoir"])
     style(ws,[14,48,15,28,30,18,18,20,45,45,16,24]);ws.auto_filter.ref=ws.dimensions
@@ -151,14 +151,14 @@ def excel_export(rows,summary,filters):
         append(syn,[label,filters[key] or "Tous"])
     for label,key in (("Total","total"),("Ouverts","open"),("En cours","running"),("Clôturés","closed"),("Taux de clôture (%)","rate"),("À revoir","to_review"),("Sans date","undated")):
         append(syn,[label,summary[key]])
-    append(syn,["Note","Un litige peut être compté dans plusieurs catégories. État de clôture actuel."])
+    append(syn,["Note","Une anomalie peut être comptée dans plusieurs catégories. État de clôture actuel."])
     for label,key in (("Nature","natures"),("Activité","activities"),("Client","clients"),("Établissement","sites")):
         sheet=wb.create_sheet(label)
-        append(sheet,[label,"Litiges concernés"])
+        append(sheet,[label,"Anomalies concernées"])
         for r in summary[key]:append(sheet,[r["label"],r["count"]])
         style(sheet,[48,24])
     sheet=wb.create_sheet("Évolution")
-    append(sheet,["Mois","Litiges","Dont clôturés actuellement"])
+    append(sheet,["Mois","Anomalies","Dont clôturées actuellement"])
     for m in summary["monthly"]:append(sheet,[m["month"],m["total"],m["closed"]])
     style(sheet,[18,18,32]);style(syn,[34,80])
     buf=BytesIO();wb.save(buf);buf.seek(0)

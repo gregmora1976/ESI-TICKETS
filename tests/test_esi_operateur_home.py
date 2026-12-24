@@ -25,6 +25,15 @@ class OperatorHomeTests(unittest.TestCase):
     def test_exact_three_destinations(self):
         parser=MenuParser();parser.feed((ROOT/'templates/operateur_accueil.html').read_text())
         self.assertEqual(parser.actions,['/operateur','/constats','/qualite-terrain'])
+    def test_mobile_anomaly_labels_and_shared_theme(self):
+        for name in ('operateur_accueil','operateur_identification','qualite_terrain','packing_operator'):
+            source=(ROOT/'templates'/f'{name}.html').read_text()
+            self.assertIn('/static/esi-terrain-mobile.css',source)
+        home=(ROOT/'templates'/'operateur_accueil.html').read_text()
+        scan=(ROOT/'templates'/'packing_operator.html').read_text()
+        for source in (home,scan):
+            self.assertIn('Signaler une anomalie',source)
+        self.assertIn('background:var(--terrain-navy)',(ROOT/'static'/'esi-terrain-mobile.css').read_text())
     def test_login_default(self):
         for path in ('/accueil','/','/demandeur','/litiges','https://external.invalid'):
             self.assertEqual(operator_next_path(path),'/operateur/accueil')

@@ -34,7 +34,9 @@ class LitigeTests(unittest.TestCase):
     def test_subjects(self):
         for subject in ("LITIGE","TR: LITIGE 123456","FW: RE: LITIGE 123456","LITIGE-123456"):
             self.assertTrue(validate_mail(fixture(subject))["objet_normalise"].startswith("LITIGE"))
-        for subject in ("Réunion LITIGE","LITIGES","LITIGEUX","TR: Réunion LITIGE"):
+        for subject in ("ANOMALIE", "TR: ANOMALIE 123456", "ANOMALIE-123456"):
+            self.assertTrue(validate_mail(fixture(subject))["objet_normalise"].startswith("ANOMALIE"))
+        for subject in ("Réunion ANOMALIE", "ANOMALIES", "Réunion LITIGE","LITIGES","LITIGEUX","TR: Réunion LITIGE"):
             with self.assertRaises(ValueError): validate_mail(fixture(subject))
 
     def test_duplicate_and_token(self):
