@@ -33,7 +33,16 @@ class OperatorHomeTests(unittest.TestCase):
         scan=(ROOT/'templates'/'packing_operator.html').read_text()
         for source in (home,scan):
             self.assertIn('Signaler une anomalie',source)
-        self.assertIn('background:var(--terrain-navy)',(ROOT/'static'/'esi-terrain-mobile.css').read_text())
+        theme=(ROOT/'static'/'esi-terrain-mobile.css').read_text()
+        self.assertIn('background:var(--terrain-navy)!important',theme)
+        self.assertIn('border-radius:0!important',theme)
+        self.assertIn('width:60px!important;height:35px!important',theme)
+        partial=(ROOT/'templates'/'terrain_header.html').read_text()
+        self.assertIn('id="esiTerrainHeader"',partial)
+        for name in ('operateur_accueil','operateur_identification','qualite_terrain','packing_operator'):
+            source=(ROOT/'templates'/f'{name}.html').read_text()
+            self.assertLess(source.index('terrain_header('),source.index('<main>'))
+        self.assertIn('terrainHeaderName',scan)
     def test_login_default(self):
         for path in ('/accueil','/','/demandeur','/litiges','https://external.invalid'):
             self.assertEqual(operator_next_path(path),'/operateur/accueil')

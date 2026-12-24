@@ -1,12 +1,28 @@
 /* Mobile workspaces: same navy, panels and touch targets as Quality / Constats. */
 body.esi-terrain-mobile{--terrain-navy:#172e43;--terrain-bg:#f3f5f7;--terrain-line:#dce3e9;--terrain-green:#177446;background:var(--terrain-bg);color:var(--terrain-navy);font-family:Arial,Helvetica,sans-serif}
 .esi-terrain-mobile main{width:100%;max-width:520px;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
-.esi-terrain-mobile main>header{display:flex;align-items:center;gap:12px;background:var(--terrain-navy);color:#fff;border:0;border-radius:8px;padding:13px;margin:0 0 12px;box-shadow:none}
-.esi-terrain-mobile main>header>img{width:62px;height:40px;object-fit:contain;flex:0 0 62px;background:white;border-radius:4px;padding:3px}
-.esi-terrain-mobile main>header>div{min-width:0;flex:1}
-.esi-terrain-mobile main>header h1{color:#fff;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:0;margin:0;overflow-wrap:anywhere}
-.esi-terrain-mobile main>header small{display:block;color:#e3edf4;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
-.esi-terrain-mobile main>header .logout,.esi-terrain-mobile main>header .quiet,.esi-terrain-mobile main>header>a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:transparent;color:#fff;border:1px solid #728494;border-radius:6px;padding:7px;font-size:13px;flex-shrink:0;text-decoration:none}
+/* Same isolated banner structure and dimensions as #ctHeader on Constats.
+   Outside main, so the global main > header visual theme does not target it. */
+#esiTerrainHeader{--terrain-navy:#172e43;background:#f3f5f7;color:#172e43;font:13px/1.45 Arial,Helvetica,sans-serif}
+#esiTerrainHeader *{box-sizing:border-box}
+#esiTerrainHeader .g-header{min-height:62px;background:var(--terrain-navy)!important;color:#fff!important;padding:10px 24px!important;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+#esiTerrainHeader .g-brand,#esiTerrainHeader .g-account{display:flex;align-items:center;gap:12px;min-width:0}
+#esiTerrainHeader .g-brand{margin-right:auto;white-space:nowrap;font-size:13px;letter-spacing:.065em}
+#esiTerrainHeader .g-logo{display:flex;align-items:center;justify-content:center;padding:3px 6px;border-radius:4px;background:white}
+#esiTerrainHeader .g-logo img{width:60px!important;height:35px!important;object-fit:contain;display:block}
+#esiTerrainHeader .g-sep{height:28px;width:1px;background:#ffffff35}
+#esiTerrainHeader .g-avatar{display:grid;place-items:center;width:34px;height:34px;flex-shrink:0;border-radius:50%;border:1px solid #ffffff24;background:#ffffff17}
+#esiTerrainHeader .g-avatar svg{width:17px;height:17px}
+#esiTerrainHeader .g-account strong,#esiTerrainHeader .g-account small{display:block;color:#fff!important;overflow-wrap:anywhere;line-height:1.35}
+#esiTerrainHeader .g-account strong{font-size:13px;font-weight:700}
+#esiTerrainHeader .g-account small{font-size:11px;color:#c1d0dd!important}
+#esiTerrainHeader .g-nav{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px;min-height:0;padding:0;margin:0;max-width:100%}
+#esiTerrainHeader .g-nav form{margin:0}
+#esiTerrainHeader .g-nav :is(a,button){display:inline-flex;align-items:center;justify-content:center;background:transparent!important;color:#fff!important;border:1px solid #ffffff35!important;border-radius:6px!important;padding:8px 10px!important;min-height:40px;font-size:12px!important;font-weight:600!important;width:auto;text-decoration:none;box-shadow:none!important;cursor:pointer}
+#esiTerrainHeader .g-nav :is(a,button):hover{background:#ffffff18!important}
+#esiTerrainHeader .g-nav :is(a,button):focus-visible{outline:2px solid #90cdf4!important;outline-offset:2px!important}
+@media(max-width:690px){#esiTerrainHeader .g-nav{width:100%;justify-content:flex-start}}
+.esi-terrain-mobile .terrain-page-title{font:700 18px/1.3 Arial,Helvetica,sans-serif;color:var(--terrain-navy);margin:0 0 10px}
 .esi-terrain-mobile .panel,.esi-terrain-mobile .operator-action{background:#fff;border:1px solid var(--terrain-line);border-left:3px solid var(--terrain-navy);border-radius:8px;box-shadow:none}
 .esi-terrain-mobile .operator-action{min-height:86px;padding:12px;gap:12px}
 .esi-terrain-mobile .operator-action .tile-icon{background:var(--terrain-navy);width:48px;height:48px;border-radius:7px}
@@ -17,4 +33,4 @@ body.esi-terrain-mobile{--terrain-navy:#172e43;--terrain-bg:#f3f5f7;--terrain-li
 .esi-terrain-mobile.packing-operator .panel{border-radius:8px}
 .esi-terrain-mobile.packing-operator #qualityLink{min-height:48px;background:var(--terrain-navy);color:white;border-color:var(--terrain-navy)}
 .esi-terrain-mobile :is(button,input,textarea,a):focus-visible{outline:2px solid #087db3;outline-offset:2px}
-@media(max-width:360px){.esi-terrain-mobile main>header{gap:8px;padding:10px}.esi-terrain-mobile main>header h1{font-size:16px}.esi-terrain-mobile main>header>img{width:48px;flex-basis:48px}.esi-terrain-mobile main>header .logout{font-size:11px}}
+

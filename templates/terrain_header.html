@@ -1,0 +1,13 @@
+{% macro terrain_header(page, operator='', return_url='', return_label='Retour', csrf='', show_logout=false, dynamic_operator=false) -%}
+<div id="esiTerrainHeader">
+<header class="g-header">
+  <div class="g-brand"><span class="g-logo"><img src="/static/logo.png" alt="ESI"></span><span class="g-sep" aria-hidden="true"></span><strong>ESI TICKETS</strong></div>
+  <div class="g-account"><span class="g-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 11a4 4 0 1 1 8 0a4 4 0 1 1-8 0M5 22q0-6 7-6t7 6"/></svg></span>
+    <div><strong{% if dynamic_operator %} id="terrainHeaderName"{% endif %}>{{ operator or 'Opérateur' }}</strong><small>{{page}}</small></div>
+  </div>
+  {% if return_url or show_logout %}<nav class="g-nav" aria-label="Navigation opérateur">
+    {% if return_url %}<a href="{{return_url}}">{{return_label}}</a>{% endif %}
+    {% if show_logout %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit">Déconnexion</button></form>{% endif %}
+  </nav>{% endif %}
+</header></div>
+{%- endmacro %}
