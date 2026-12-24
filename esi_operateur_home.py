@@ -20,6 +20,16 @@ def operator_next_path(next_path):
     return HOME
 
 
+def current_operator():
+    """Name already validated by the scanner identification endpoint in this ESI session."""
+    name = session.get("packing_operator")
+    return name if isinstance(name, str) and name.strip() and len(name) <= 201 else ""
+
+
+def operator_identity_page(user, csrf, title="Accueil opérateur"):
+    return render_template("operateur_identification.html", user=user, csrf=csrf, title=title), 200, {"Cache-Control": "private, no-store"}
+
+
 def register_operator_home(app):
     @app.get(HOME)
     def operator_home():
@@ -28,4 +38,7 @@ def register_operator_home(app):
             abort(403)
         if not session.get("esi_csrf"):
             session["esi_csrf"] = secrets.token_urlsafe(32)
-        return render_template("operateur_accueil.html", user=user, csrf=session["esi_csrf"]), 200, {"Cache-Control": "private, no-store"}
+        operator = current_operator()
+        if not operator:
+            return operator_identity_page(user, session["esi_csrf"])
+        return render_template("operateur_accueil.html", user=user, csrf=session["esi_csrf"], operator=operator), 200, {"Cache-Control": "private, no-store"}

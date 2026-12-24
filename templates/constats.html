@@ -242,7 +242,7 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
           </div>
           <div class="field span2"><label for="titre">Titre du constat</label><input id="titre" name="titre" value="{{prefill.titre}}" required maxlength="250"></div>
           <div class="field {{ '' if operator else 'span2' }}"><label for="lieu">Lieu</label><input id="lieu" name="lieu" maxlength="250"></div>
-          {% if operator %}<div class="field"><label for="op">Nom de l'opérateur</label><input name="operator" id="op" required maxlength="150" autocomplete="name"></div>{% endif %}
+          {% if operator %}<div class="field"><label for="op">Nom de l'opérateur</label><input name="operator" id="op" value="{{session.get('packing_operator','') or ''}}" required maxlength="150" autocomplete="name"></div>{% endif %}
         </div>
         <div class="actions"><button type="submit">Commencer le constat →</button></div>
       </form>
@@ -261,7 +261,7 @@ body.ct-focus #ctWorkspace .detail-gallery{grid-template-columns:repeat(4,minmax
   }
   tabs.addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){active=b.dataset.status;filter();}});
   search.addEventListener('input',filter);
-  const op=document.getElementById('op');if(op){try{op.value=localStorage.getItem('esi_constats_operator')||'';op.addEventListener('change',()=>localStorage.setItem('esi_constats_operator',op.value));}catch(e){}}
+  const op=document.getElementById('op');if(op){try{if(!op.value)op.value=localStorage.getItem('esi_constats_operator')||'';op.addEventListener('change',()=>localStorage.setItem('esi_constats_operator',op.value));}catch(e){}}
   const list=document.getElementById('reportList'),create=document.getElementById('ctCreate');
   const expand=document.getElementById('ctExpand');
   document.getElementById('ctNew').onclick=()=>create.showModal();

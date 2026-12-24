@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from flask import abort, g, jsonify, render_template, request, session, Response
 from esi_litiges_classification import NATURES, ACTIVITES, confirmed_list
 from esi_litiges_prefill import resolve_client
+from esi_operateur_home import current_operator, operator_identity_page
 
 BUCKET = "qualite-terrain"
 ROLES = {"OPERATEUR", "ADMIN"}
@@ -111,7 +112,10 @@ def register_terrain(app, db):
         user = identity()
         if not session.get("esi_csrf"):
             session["esi_csrf"] = secrets.token_urlsafe(32)
-        return render_template("qualite_terrain.html", categories=NATURES, activities=ACTIVITES,
+        operator = current_operator()
+        if not operator:
+            return operator_identity_page(user, session["esi_csrf"], "Qualité terrain")
+        return render_template("qualite_terrain.html", categories=NATURES, activities=ACTIVITES, operator=operator,
                                csrf=session["esi_csrf"], nonce=str(uuid4()), user=user,
                                initial_reference=request.args.get("reference", "")[:100],
                                initial_dossier=request.args.get("dossier", "")[:8]), 200, {"Cache-Control": "private, no-store"}
@@ -119,6 +123,8 @@ def register_terrain(app, db):
     @app.get("/api/qualite-terrain/client")
     def qualite_terrain_client():
         identity()
+        if not current_operator():
+            return jsonify(ok=False, error="Identifiez l’opérateur."), 403
         dossier = request.args.get("dossier", "")
         if not re.fullmatch(r"[0-9]{5,8}", dossier):
             return jsonify(ok=False, error="Numéro de dossier invalide."), 400
@@ -132,8 +138,14 @@ def register_terrain(app, db):
         token = session.get("esi_csrf", "")
         if not token or not hmac.compare_digest(token, request.headers.get("X-ESI-CSRF", "")):
             abort(403)
+        operator = current_operator()
+        if not operator:
+            return jsonify(ok=False, error="Identifiez l’opérateur avant d’envoyer."), 403
         if request.content_length is None or request.content_length > MAX_REQUEST:
             return jsonify(ok=False, error="Taille maximale : 25 Mo."), 413
+        # Protect an older tab against misattribution if a colleague changed identity.
+        if request.form.get("operator_name") != operator:
+            return jsonify(ok=False, error="L’opérateur a changé. Rechargez la page pour vérifier votre identité."), 409
         try:
             report_id = make_report_id(str(user["id"]), request.form.get("nonce", ""))
             dossier, cats, acts, description, reference = validate_report(request.form)
@@ -142,27 +154,31 @@ def register_terrain(app, db):
             return jsonify(ok=False, error=str(exc)), 400
         try:
             # Retry safe even when the response was lost. Report ID is scoped to the logged-in user.
-            existing = db("GET", "qualite_mails", "select=id_import&id_import=eq." + report_id + "&limit=1") or []
+            existing = db("GET", "qualite_mails", "select=id_import,declarant_nom&id_import=eq." + report_id + "&limit=1") or []
             if existing:
+                if existing[0].get("declarant_nom") != operator:
+                    return jsonify(ok=False, error="Ce signalement appartient à un autre opérateur."), 409
                 return jsonify(ok=True, numero=report_id[:12].upper(), duplicate=True)
             photos = save_photos(report_id, files)
             now = datetime.now(timezone.utc).isoformat()
             title = "Signalement terrain · " + (dossier or "Sans dossier") + " · " + cats[0]
             refs = {"dossiers": [dossier] if dossier else [],
                     "articles": [reference] if re.fullmatch(r"ESI-[0-9]{1,12}", reference) else [],
-                    "terrain": {"user_id": str(user["id"]), "categories": cats, "activites": acts,
+                    "terrain": {"user_id": str(user["id"]), "operateur": operator, "categories": cats, "activites": acts,
                                 "reference": reference}}
             row = {"id_import": report_id, "objet": title, "objet_normalise": title,
-                   "date_reception": now, "declarant_nom": " ".join(str(user.get(k) or "") for k in ("prenom", "nom")).strip(),
+                   "date_reception": now, "declarant_nom": operator,
                    "declarant_adresse": "", "contenu_texte": description, "references_suggerees": refs,
                    "categories_suggerees": [], "pieces_jointes": photos}
             inserted = db("POST", "qualite_mails", "on_conflict=id_import", [row],
                           prefer="resolution=ignore-duplicates,return=representation")
             if not inserted:
                 # A concurrent retry may have won. Never acknowledge a missing row.
-                exists = db("GET", "qualite_mails", "select=id_import&id_import=eq." + report_id + "&limit=1") or []
+                exists = db("GET", "qualite_mails", "select=id_import,declarant_nom&id_import=eq." + report_id + "&limit=1") or []
                 if not exists:
                     raise RuntimeError("Report insertion not confirmed")
+                if exists[0].get("declarant_nom") != operator:
+                    return jsonify(ok=False, error="Ce signalement appartient à un autre opérateur."), 409
             return jsonify(ok=True, numero=report_id[:12].upper(), duplicate=not bool(inserted)), 201 if inserted else 200, {"Cache-Control": "private, no-store"}
         except ValueError as exc:
             return jsonify(ok=False, error=str(exc)), 400

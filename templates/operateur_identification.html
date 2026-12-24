@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ESI TICKETS · Identification opérateur</title><link rel="icon" href="/static/logo.png"><link rel="manifest" href="/static/qualite-terrain.webmanifest"><meta name="theme-color" content="#172e43">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#172e43;font:16px/1.35 Arial,sans-serif}main{max-width:520px;margin:auto;padding:12px}header,.panel{background:#fff;border:1px solid #dce3e9;border-left:3px solid #172e43;border-radius:8px;padding:14px;margin-bottom:12px}header{display:flex;align-items:center;gap:12px}header img{width:64px;height:44px;object-fit:contain}header h1{font-size:19px;margin:0}header small{font-size:12px;color:#546677}h2{font-size:20px;margin:0 0 8px}p{margin:0 0 12px;color:#546677;font-size:14px}label{display:block;font-weight:600;margin:12px 0 5px}input:not([type=checkbox]){width:100%;padding:12px;border:1px solid #bacbd9;background:#f8fafb;border-radius:6px;color:#172e43;font:inherit;min-height:46px}.remember{display:flex;gap:8px;align-items:center;font-size:14px;margin:16px 0}.remember input{width:20px;height:20px;accent-color:#172e43}button{font:700 16px Arial;min-height:50px;border:0;border-radius:6px;background:#172e43;color:#fff;width:100%;cursor:pointer}button:disabled{opacity:.6}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #6ab5df;outline-offset:2px}.error{color:#8f2222;background:#fce7e7;padding:8px;border-radius:6px;margin-top:8px}.logout{color:#172e43;background:#edf2f6;font-size:13px;width:auto;min-height:40px;padding:8px 12px}header div{flex:1}
+</style></head>
+<body><main><header><img src="/static/logo.png" alt="ESI"><div><h1>ESI TICKETS</h1><small>{{title}}</small></div><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{csrf}}"><button type="submit" class="logout">Déconnexion</button></form></header>
+<section class="panel"><h2>Qui utilise le téléphone ?</h2><p>Identifiez-vous pour que vos opérations soient enregistrées à votre nom.</p>
+<form id="operatorIdentity" data-owner="{{user.id}}" data-csrf="{{csrf}}">
+<label for="operatorFirst">Prénom</label><input id="operatorFirst" name="prenom" maxlength="100" required autocomplete="given-name">
+<label for="operatorLast">Nom</label><input id="operatorLast" name="nom" maxlength="100" required autocomplete="family-name">
+<label class="remember"><input id="operatorRemember" type="checkbox" checked> Mémoriser mon nom sur ce téléphone</label>
+<button type="submit" id="operatorContinue">Continuer</button><p id="identityStatus" role="status" hidden></p>
+<noscript><p>Activez JavaScript pour vous identifier.</p></noscript>
+</form></section></main><script src="/static/operateur-identification.js" defer></script></body></html>

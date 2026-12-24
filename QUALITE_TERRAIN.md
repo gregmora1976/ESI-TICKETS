@@ -15,6 +15,10 @@
 - Aucune notification e-mail ou push ajoutée dans cette V1 : remontée directe et visible dans la file Litiges (actualiser).
 - Périmètre pilote : OPERATEUR et ADMIN uniquement. Pas d'accès client externe ni Agent PYMO sans extension de droits.
 
+## Identité de l’opérateur
+
+Un compte générique peut être partagé : après connexion, l’accueil (ou l’accès direct Qualité) demande prénom et nom. Les champs sont préremplis depuis la mémoire du scanner sur ce téléphone, par compte connecté ; l’opérateur confirme en appuyant sur Continuer. La session commune du scanner est utilisée, et le constat préremplit ce même nom. Changer d’opérateur efface la mémoire de l'appareil et demande la nouvelle identité. Le service qualité reçoit ce nom déclaré et conserve l’identifiant du compte connecté séparément. Un ancien formulaire ouvert avant le changement d’opérateur ne peut pas être envoyé sous un autre nom.
+
 ## Tests
 
 `python -m unittest discover -s tests -p 'test_esi_litiges*.py'`

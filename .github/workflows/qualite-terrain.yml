@@ -1,13 +1,16 @@
 name: Recette qualité terrain (données fictives)
 on:
   push:
-    branches: ['feature/qualite-terrain']
+    branches: ['feature/qualite-terrain', 'feature/qualite-identification']
   pull_request:
     paths:
       - 'esi_qualite_terrain.py'
       - 'esi_operateur_home.py'
       - 'esi_navigation.py'
       - 'templates/operateur_accueil.html'
+      - 'templates/operateur_identification.html'
+      - 'templates/constats.html'
+      - 'static/operateur-identification.js'
       - 'tests/test_esi_operateur_home.py'
       - 'esi_litiges*.py'
       - 'esi_auth.py'
@@ -38,3 +41,4 @@ jobs:
           python -m unittest discover -s tests -p 'test_esi_operateur_home.py' -v
           python -m unittest -v test_esi_navigation.NavAuthMatrix.test_operator_home_and_direct_links test_esi_navigation.NavAuthMatrix.test_six_profile_homes test_esi_navigation.NavAuthMatrix.test_access_denied
           node --check static/qualite-terrain.js
+          node --check static/operateur-identification.js
